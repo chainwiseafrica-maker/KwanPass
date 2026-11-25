@@ -1,0 +1,21 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+.next/
+target/
+
+# env + secrets
+.env
+.env.*
+!.env.example
+
+# rust
+*.rs.bk
+Cargo.lock.bak
+
+# os
+.DS_Store
