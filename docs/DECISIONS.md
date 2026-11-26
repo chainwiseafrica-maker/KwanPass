@@ -179,3 +179,29 @@ footprint of 47 read-only plus 166 read-write entries (213). Caps are
 400,000,000 instructions, 400 footprint entries, 200 writes, 132,096 write
 bytes, and 16,384 event bytes. The live write set is the tight limit. Forty
 leaves about 30 write entries free. The transaction hash is in `docs/TESTNET.md`.
+
+## 2026-11-26 — Cedi collection stays with a licensed EMI
+
+A top-up credits a card only after `POST /api/webhooks/payment` passes an
+HMAC-SHA256 check over `timestamp.body` and the timestamp is within five
+minutes. The store is keyed by `payment_ref`, so a replay returns 200 and
+does not call `top_up` again. The relayer key that signs `FareEngine::top_up`
+stays on the server. Cash-out calls `Settlement::withdraw` for the driver or
+operator, then records a payout reference.
+
+The checkout shipped for the pitch is a sandbox. It is labelled SANDBOX / TEST.
+It imitates an MTN MoMo approve screen and a test-card token, then signs the
+webhook itself. SDF's public Testnet anchor at `https://testanchor.stellar.org`
+was checked on 26 Nov 2026. Its SEP-24 `/info` enables deposits for SRT, USDC,
+and native XLM only. It does not custody KGHS, so a deposit there would not
+credit a KwanPass card. `ANCHOR_SEP24_URL` remains available: when that anchor
+can start an interactive KGHS deposit, initiate returns that URL; otherwise it
+falls back to the sandbox.
+
+What a licensed institution replaces, under the Payment Systems and Services
+Act, 2019 (Act 987): an EMI or partner bank holds the cedi float, collects
+MoMo or card payments on its own licence, and notifies this API with the same
+signed webhook. The relayer then calls `FareEngine::top_up`. Cash-out is the
+reverse. `withdraw` moves KGHS to the driver or operator account, and the EMI
+pays the matching cedis to their MoMo wallet. The sandbox receipt is the
+stand-in for that payout instruction. KwanPass does not hold customer cedis.

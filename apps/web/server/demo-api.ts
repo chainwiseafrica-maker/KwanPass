@@ -83,6 +83,9 @@ export async function handleDemoApi(
     const keys = requireSecrets();
 
     if (pathname === "/api/demo/top-up") {
+      if (process.env.ALLOW_DEMO_TOPUP !== "1") {
+        return json(403, { error: "Direct demo top-up is off. Use MoMo or card top-up." });
+      }
       const card = parseCardId(asString(body, "card"));
       const amount = parseGhs(asString(body, "ghs"));
       const signer = signerFromSecret(keys.pool, defaultNetwork.networkPassphrase);

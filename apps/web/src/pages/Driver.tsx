@@ -18,9 +18,10 @@ import {
   withdrawnTotal,
   type MeterSample,
 } from "@kwanpass/clients";
-import { demoPayTrip, demoReady, demoWithdraw } from "../api";
+import { demoPayTrip, demoReady, demoWithdraw, requestCashout, type CashoutResult } from "../api";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
+import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 
@@ -40,8 +41,8 @@ export function DriverPage() {
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [payout, setPayout] = useState<string | null>(null);
-  const [momoOpen, setMomoOpen] = useState(false);
-  const [momoAmount, setMomoAmount] = useState<string | null>(null);
+  const [phone, setPhone] = useState("0244123456");
+  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const totals = useRef({ distanceMetres: 0, waitSeconds: 0 });
 
   const mirror = quoteTaxiFare(ECONOMICS.taxi, metres, waitSecs);
@@ -142,7 +143,6 @@ export function DriverPage() {
     try {
       if (demo) {
         const result = await demoWithdraw();
-        setMomoAmount(result.amount);
         setPending(BigInt(result.pending));
         setTxHash(result.txHash);
         setMessage(`Withdrew ${formatGhs(BigInt(result.amount))} KGHS.`);
@@ -150,12 +150,28 @@ export function DriverPage() {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const sent = await submitWithdraw(clients, signer);
         setPending(0n);
-        setMomoAmount(sent.result.toString());
         setTxHash(sent.hash);
         setMessage(`Withdrew ${formatGhs(sent.result)} KGHS.`);
       } else {
         throw new Error("Connect a wallet or turn demo mode on.");
       }
+    } catch (error) {
+      setBad(explainError(error, "settlement"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cashOut() {
+    setBusy(true);
+    setBad(null);
+    setReceipt(null);
+    try {
+      const result = await requestCashout({ role: "driver", phone });
+      setReceipt(result);
+      setTxHash(result.tx_hash);
+      setPending(0n);
+      setMessage(`Cashed out ${formatGhs(BigInt(result.amount))} KGHS.`);
     } catch (error) {
       setBad(explainError(error, "settlement"));
     } finally {
@@ -231,24 +247,18 @@ export function DriverPage() {
               <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatGhs(withdrawn)}</strong>
             </div>
           </div>
-          <button className="button wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw</button>
-          <button className="button secondary wide" type="button" data-testid="momo" onClick={() => setMomoOpen(true)}>
-            Cash out to MoMo (Mock)
+          <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
+          <label>
+            MoMo number
+            <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          </label>
+          <button className="button wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
+            {busy ? "Submitting…" : "Cash out to MoMo"}
           </button>
+          <p className="hint">Cash out runs Settlement withdraw, then writes a sandbox MoMo receipt.</p>
+          {receipt ? <CashoutReceipt result={receipt} /> : null}
         </section>
       </div>
-      {momoOpen ? (
-        <div className="modal-back" role="presentation" onClick={() => setMomoOpen(false)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="momo-title" data-testid="momo-modal" onClick={(event) => event.stopPropagation()}>
-            <p className="eyebrow">Mock receipt</p>
-            <h2 id="momo-title">Cash out to MoMo</h2>
-            <p>This is a mock. No mobile-money transfer was sent.</p>
-            <p><strong>{momoAmount ? `${formatGhs(BigInt(momoAmount))} KGHS` : "No withdrawal in this session yet."}</strong></p>
-            <p className="hint">Reference MOCK-{cardText}-MOMO</p>
-            <button className="button wide" type="button" onClick={() => setMomoOpen(false)}>Close</button>
-          </div>
-        </div>
-      ) : null}
     </Shell>
   );
 }

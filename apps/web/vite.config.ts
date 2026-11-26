@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:8787",
+      "/api/demo": "http://127.0.0.1:8787",
+      "/sandbox": "http://127.0.0.1:8788",
+      "/api": "http://127.0.0.1:8788",
     },
   },
   test: {

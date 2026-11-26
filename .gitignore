@@ -21,3 +21,9 @@ Cargo.lock.bak
 
 # os
 .DS_Store
+
+# api ledger
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+services/api/data/

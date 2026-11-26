@@ -39,7 +39,7 @@ union, and platform.
 - Build contract wasm: `stellar contract build`
 - Check scripts: `bash -n scripts/*.sh`
 - Deploy and demo: `scripts/testnet-setup.sh` then `scripts/testnet-demo.sh`
-- Web app: `pnpm install`, `scripts/export-demo-env.sh`, `pnpm --dir apps/web dev`
+- Web app and API: `pnpm install`, `scripts/export-demo-env.sh`, `pnpm dev`
 - Workspace checks: `pnpm -r typecheck`, `pnpm -r test`, `pnpm -r build`
 - Legacy Next app (do not edit): `pnpm --dir web install`, `pnpm --dir web dev`, `pnpm --dir web build`
 
@@ -54,6 +54,7 @@ union, and platform.
 - `web/` — legacy Next.js frontend. Do not edit it.
 - `packages/kwanpass-clients` — generated Testnet bindings and fare helpers.
 - `apps/web` — React + Vite PWA for commuter, validator, driver, and ops.
+- `services/api` — top-up webhooks, sandbox checkout, and cash-out.
 - `scripts/` — Testnet setup, demo, binding generation, and demo-key export.
 - `docs/` — acceptance, decisions, testnet record.
 
