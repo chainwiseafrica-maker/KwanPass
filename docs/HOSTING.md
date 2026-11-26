@@ -1,29 +1,28 @@
 # Hosting the judge demo
 
-Judges open the web app on GitHub Pages. The payment API and the demo signer run as two free web services. The browser calls those hosts. Signing keys stay in the host environment.
+One Render Blueprint serves the web app, the payment API, and the demo signer. The repository stays private. Signing keys stay in the API and signer environment.
 
-After the owner steps below, the site is:
+After the steps below, the dashboard shows three services:
 
-https://dr-winner.github.io/KwanPass/
-
-| Route | Page |
+| Service | What it is |
 |---|---|
-| `/` | Landing |
-| `/commuter` | Card, balance, sandbox top-up |
-| `/validator` | Bus and train tap |
-| `/driver` | Taxi meter and cash-out |
-| `/ops` | Fares and the live feed |
+| `kwanpass-web` | Static site. Routes `/`, `/commuter`, `/validator`, `/driver`, `/ops`. |
+| `kwanpass-api` | Top-up, sandbox checkout, cash-out. |
+| `kwanpass-signer` | Validator, driver, and admin signatures, plus the HMAC on top-up and cash-out. |
 
-The path prefix is `/KwanPass/` because this is a project site on `dr-winner.github.io`. A refresh of `/KwanPass/commuter` loads `404.html`, which is a copy of the built app, and the router reads the URL.
+The web URL looks like `https://kwanpass-web.onrender.com`. Render prints the real URL on the service page. Use that one if the name already exists and Render adds a suffix.
 
-This repository contains the workflow and the host blueprint. It does not create the Render account, change the repository visibility, or turn Pages on. Those steps are at the end.
+## What the blueprint does
 
-## What the repo already contains
+`render.yaml` defines all three.
 
-- `.github/workflows/pages.yml` builds `apps/web` and deploys `dist` to GitHub Pages on every push to `main`, and when someone runs the workflow by hand.
-- The Pages build sets `VITE_BASE=/KwanPass/`. `VITE_API_URL` and `VITE_SIGNER_URL` come from repository Actions variables. Empty values keep the relative paths used by `pnpm dev`.
-- `render.yaml` defines `kwanpass-api` and `kwanpass-signer` on Render's free plan, region Frankfurt.
-- `DEMO_MODE=1` on both services.
+- `kwanpass-web` is `type: web` with `runtime: static`. The build is `pnpm --filter @kwanpass/web build` (the package name is `@kwanpass/web`). The published directory is `apps/web/dist`. The Vite base is `/` because the build does not set `VITE_BASE`. A request that does not match a file is rewritten from `/*` to `/index.html`, so a refresh of `/commuter` still loads the app.
+- `VITE_API_URL` and `VITE_SIGNER_URL` are the public hostnames of `kwanpass-api` and `kwanpass-signer` (`RENDER_EXTERNAL_HOSTNAME`). Vite reads them at build time. A bare hostname is called over `https://`.
+- `APP_ORIGINS` on the API and the signer is the public hostname of `kwanpass-web`. A bare hostname is allowed as `https://` that host. There is no wildcard.
+- `PAYMENT_API_HOST` on the signer is the API's public hostname. The signer calls it over `https://`.
+- `DEMO_MODE=1` on the API and the signer.
+
+`fromService` `property: host` is the private-network name. The browser cannot use that name, so the blueprint uses `envVarKey: RENDER_EXTERNAL_HOSTNAME` instead.
 
 ## Demo limits
 
@@ -50,7 +49,7 @@ Recompute that reserve before a long judging window:
 curl -sS https://horizon-testnet.stellar.org/accounts/GD4DBWJRSYOEYMJGYLQC6HED52Y3SPZ3A3XYXAICKG5P3RVNETXZGGQJ
 ```
 
-Subtract the KGHS you are willing to spend from the `KGHS` balance, and set `DEMO_POOL_RESERVE_GHS` to that integer in the Render dashboard for `kwanpass-api`. Redeploy is not required for an environment variable change if you save it and restart the service.
+Subtract the KGHS you are willing to spend from the `KGHS` balance, and set `DEMO_POOL_RESERVE_GHS` to that integer on `kwanpass-api`. Save the variable and restart that service.
 
 Demo mode also refuses to start when `NETWORK_PASSPHRASE` is not `Test SDF Network ; September 2015` or when `RPC_URL` does not contain `testnet`. Leave both unset. The defaults in `packages/kwanpass-clients/src/default-network.json` are the canonical Testnet ids.
 
@@ -58,7 +57,7 @@ The yellow banner on every page reads "Stellar Testnet · demo KGHS is not real 
 
 ## Secrets
 
-The blueprint marks every secret `sync: false`. Render asks for the value in the dashboard. Paste from the canonical `demo.env`. Do not commit that file, and do not add any `*_SECRET` variable to the GitHub Actions build.
+The blueprint marks every secret `sync: false`. Render asks for the value in the dashboard. Paste from the canonical `demo.env`. Do not commit that file, and do not add any `*_SECRET` variable to `kwanpass-web`.
 
 `kwanpass-api`:
 
@@ -76,73 +75,56 @@ The blueprint marks every secret `sync: false`. Render asks for the value in the
 - `DRIVER_SECRET`
 - `OPERATOR_SECRET`
 
-`PAYMENT_API_HOST` is filled from the API service hostname. The signer calls `https://` that host. `APP_ORIGINS` is `https://dr-winner.github.io`, which is the browser origin of the Pages site. There is no wildcard.
-
 Contract ids do not need to be set. The published defaults are the canonical deployment in `docs/TESTNET.md`.
 
 ## Free-plan limits
 
-Render gives each workspace 750 free instance hours per calendar month. Both services draw from that pool while they are awake. A service with no requests for 15 minutes sleeps, and the next request takes about a minute to wake. Sleeping services do not consume hours. Leave both idle when judges are not clicking through the demo. Local SQLite and the in-memory rate limits reset on sleep. The pool reserve still holds.
+`kwanpass-api` and `kwanpass-signer` are free web services. Render gives each workspace 750 free instance hours per calendar month, shared by those two while they are awake. A service with no requests for 15 minutes sleeps, and the next request takes about a minute to wake. Sleeping services do not consume hours. The static site does not use those hours. Leave the API and the signer idle when judges are not clicking through the demo. Local SQLite and the in-memory rate limits reset on sleep. The pool reserve still holds.
 
 ## Owner steps
 
-### 1. Make the repository public
+### 1. Merge the hosting branch
 
-GitHub Pages on a free account serves a public repository. This repository is private.
+Merge pull request 9 into `main`. The Blueprint reads `render.yaml` from the branch you select. Use `main` after that merge.
 
-1. Open https://github.com/dr-winner/KwanPass/settings
-2. Under **Danger Zone**, choose **Change repository visibility**, then **Change to public**.
-3. Confirm.
-
-### 2. Turn on GitHub Pages
-
-1. Open https://github.com/dr-winner/KwanPass/settings/pages
-2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
-
-### 3. Create the Render services
+### 2. Create the Blueprint
 
 1. Create an account at https://render.com . The free web service plan does not ask for a card.
 2. In the dashboard, choose **New**, then **Blueprint**.
-3. Connect GitHub and select `dr-winner/KwanPass` on branch `main`. Apply `render.yaml`.
-4. Confirm both services use the **Free** plan.
+3. Connect GitHub and select `dr-winner/KwanPass`. The repository can stay private. Choose branch `main`.
+4. Render reads `render.yaml`. Confirm `kwanpass-web` is a static site, and `kwanpass-api` and `kwanpass-signer` use the **Free** plan.
 5. Paste the secret values listed above when Render prompts for them. Leave none of them empty.
-6. Deploy, and wait until both health checks at `/api/health` return `"network": "testnet"` and `"demo": true`.
+6. Apply the Blueprint.
 
-Copy the two `onrender.com` URLs. They look like `https://kwanpass-api.onrender.com` and `https://kwanpass-signer.onrender.com`.
+Wait until `kwanpass-api` and `kwanpass-signer` answer `/api/health` with `"network": "testnet"` and `"demo": true`.
 
-### 4. Set the Pages build variables
+### 3. Open the site
 
-Do this after the Render URLs exist. An earlier Pages build has empty API URLs and the buttons cannot reach Testnet.
+Open the `kwanpass-web` URL from the Render dashboard. The Testnet banner is on the landing page. Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. A 50 KGHS sandbox top-up on a fresh card should show a Stellar Expert link. An amount above 100 KGHS should show the cap error and should not move the pool balance.
 
-1. Open https://github.com/dr-winner/KwanPass/settings/variables/actions
-2. Add a repository variable `VITE_API_URL` with the API origin and no trailing slash.
-3. Add a repository variable `VITE_SIGNER_URL` with the signer origin and no trailing slash.
+The first request to the API or the signer after a sleep can take about a minute. The static site itself stays up. Wait for the Render wake-up page to finish, then retry the click.
 
-These are public origins, not secrets. Do not put a seed in either variable.
+### 4. If a fromService value is empty
 
-### 5. Deploy the site
+Render's public hostname reference is `RENDER_EXTERNAL_HOSTNAME`. If a Blueprint sync leaves one of these empty, set it on that service and save:
 
-Merge the hosting branch to `main`. The **pages** workflow builds and deploys.
+| Service | Key | Value |
+|---|---|---|
+| `kwanpass-web` | `VITE_API_URL` | public hostname of `kwanpass-api`, no scheme and no trailing slash |
+| `kwanpass-web` | `VITE_SIGNER_URL` | public hostname of `kwanpass-signer` |
+| `kwanpass-api` | `APP_ORIGINS` | public hostname of `kwanpass-web` |
+| `kwanpass-signer` | `APP_ORIGINS` | public hostname of `kwanpass-web` |
+| `kwanpass-signer` | `PAYMENT_API_HOST` | public hostname of `kwanpass-api` |
 
-If that build ran before the variables existed:
+Then choose **Manual Deploy** on `kwanpass-web` so Vite bakes the two URLs into the bundle. Restart the API and the signer after changing `APP_ORIGINS`.
 
-1. Open https://github.com/dr-winner/KwanPass/actions/workflows/pages.yml
-2. Choose **Run workflow** on `main`.
-
-Then open https://dr-winner.github.io/KwanPass/ . The Testnet banner is on the landing page. A 50 KGHS sandbox top-up on a fresh card should show a Stellar Expert link. An amount above 100 KGHS should show the cap error and should not move the pool balance.
-
-The first request after a sleep can take about a minute. Wait for the Render wake-up page to finish, then retry the click.
-
-## Build the Pages bundle locally
+## Build the static bundle locally
 
 ```bash
-VITE_BASE=/KwanPass/ \
-VITE_API_URL=https://kwanpass-api.onrender.com \
-VITE_SIGNER_URL=https://kwanpass-signer.onrender.com \
-pnpm --dir apps/web build
+pnpm --filter @kwanpass/web build
 ```
 
-`apps/web/dist/404.html` is the SPA fallback. `dist/` stays untracked.
+`apps/web/dist` is the publish directory. `dist/` stays untracked. Leave `VITE_API_URL` and `VITE_SIGNER_URL` unset for a local `pnpm dev` session. The Vite proxy covers `/api` and `/sandbox`.
 
 ## Still out of scope
 

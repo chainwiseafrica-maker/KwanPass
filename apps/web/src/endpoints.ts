@@ -1,6 +1,7 @@
-/** Join a host base with an absolute path. An empty base keeps the dev-server relative path. */
+/** Join a host base with an absolute path. An empty base keeps the dev-server relative path. A bare host gets https. */
 export function joinBase(base: string | undefined, path: string): string {
-  const trimmed = (base ?? "").trim().replace(/\/$/, "");
+  let trimmed = (base ?? "").trim().replace(/\/$/, "");
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) trimmed = `https://${trimmed}`;
   return `${trimmed}${path}`;
 }
 

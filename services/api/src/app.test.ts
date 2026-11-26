@@ -17,6 +17,7 @@ function harness(options?: {
   demo?: DemoPolicy | null;
   poolBalance?: bigint;
   poolBalanceError?: boolean;
+  allowedOrigins?: string[];
 }) {
   const store = new PaymentStore(new DatabaseSync(":memory:"));
   const calls = { topUp: 0, withdraw: 0 };
@@ -47,6 +48,7 @@ function harness(options?: {
     rateLimitPerMinute: 0,
     log: () => undefined,
     demo: options?.demo,
+    allowedOrigins: options?.allowedOrigins,
   });
   return { server, store, calls };
 }
@@ -315,6 +317,14 @@ describe("payments", () => {
       expect(preflight.headers["access-control-allow-origin"]).toBe("http://127.0.0.1:5173");
       const blocked = await request(server).get("/api/health").set("Origin", "https://evil.example");
       expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
+      const renderHost = harness({ allowedOrigins: ["kwanpass-web.onrender.com"] });
+      try {
+        const hosted = await request(renderHost.server).get("/api/health").set("Origin", "https://kwanpass-web.onrender.com");
+        expect(hosted.headers["access-control-allow-origin"]).toBe("https://kwanpass-web.onrender.com");
+      } finally {
+        renderHost.server.close();
+        renderHost.store.close();
+      }
     } finally {
       server.close();
       store.close();

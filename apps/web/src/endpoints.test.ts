@@ -12,4 +12,10 @@ describe("service URLs", () => {
       "https://kwanpass-api.onrender.com/api/health",
     );
   });
+
+  it("adds https to a bare Render hostname", () => {
+    expect(joinBase("kwanpass-api.onrender.com", "/api/health")).toBe(
+      "https://kwanpass-api.onrender.com/api/health",
+    );
+  });
 });

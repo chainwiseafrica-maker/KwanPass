@@ -1,7 +1,33 @@
-# Two free web services. Secrets are filled in the Render dashboard (sync: false).
-# A workspace has 750 free instance hours per month, shared by both services.
-# Each service sleeps after 15 idle minutes. See docs/HOSTING.md.
+# One Render Blueprint: static web app, payment API, and demo signer.
+# Secrets are filled in the Render dashboard (sync: false).
+# fromService envVarKey RENDER_EXTERNAL_HOSTNAME is the public hostname
+# (kwanpass-api.onrender.com), not the private-network host.
+# The app and CORS treat a bare hostname as https:// that host.
+# See docs/HOSTING.md.
 services:
+  - type: web
+    name: kwanpass-web
+    runtime: static
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile && pnpm --filter @kwanpass/web build
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        fromService:
+          name: kwanpass-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: VITE_SIGNER_URL
+        fromService:
+          name: kwanpass-signer
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+
   - type: web
     name: kwanpass-api
     runtime: node
@@ -28,7 +54,10 @@ services:
       - key: RATE_LIMIT_PER_MINUTE
         value: "20"
       - key: APP_ORIGINS
-        value: https://dr-winner.github.io
+        fromService:
+          name: kwanpass-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: WEBHOOK_SECRET
         sync: false
       - key: POOL_SECRET
@@ -58,12 +87,15 @@ services:
       - key: DEMO_RATE_LIMIT_PER_MINUTE
         value: "30"
       - key: APP_ORIGINS
-        value: https://dr-winner.github.io
+        fromService:
+          name: kwanpass-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: PAYMENT_API_HOST
         fromService:
           name: kwanpass-api
           type: web
-          property: host
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: WEBHOOK_SECRET
         sync: false
       - key: ADMIN_SECRET

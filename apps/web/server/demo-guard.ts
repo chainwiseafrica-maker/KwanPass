@@ -57,8 +57,17 @@ export function clientAddress(forwarded: string | undefined, socket: string | un
   return socket || "local";
 }
 
+/** `https://host` stays. A bare hostname becomes `https://host`. */
+export function normalizeOrigin(value: string): string {
+  const trimmed = value.trim().replace(/\/$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function originAllowed(origin: string | undefined, allowed: readonly string[]): string | null {
   if (!origin) return null;
-  const normalized = origin.replace(/\/$/, "");
-  return allowed.includes(normalized) ? normalized : null;
+  const normalized = normalizeOrigin(origin);
+  const ok = allowed.some((item) => normalizeOrigin(item) === normalized);
+  return ok ? normalized : null;
 }

@@ -13,7 +13,7 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 
 `cargo test --workspace` on this tree: fare_engine 20 passed, settlement 10 passed, taxi_tariff 7 passed (37).
 
-`pnpm -r test`: clients 32, web 11, api 21 (64).
+`pnpm -r test`: clients 32, web 12, api 21 (65).
 
 Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNET.md`: `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB.
 
@@ -78,18 +78,18 @@ Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNE
 
 ## Public demo
 
-- [x] The Pages workflow builds with base `/KwanPass/`, writes `404.html` from
-      `index.html`, and reads `VITE_API_URL` and `VITE_SIGNER_URL`.
-      Verify: `VITE_BASE=/KwanPass/ pnpm --dir apps/web build` then
-      `cmp apps/web/dist/index.html apps/web/dist/404.html`
+- [x] `render.yaml` publishes `apps/web` as a static site at base `/`, rewrites
+      `/*` to `/index.html`, and takes the API and signer hosts from the other
+      two services. `APP_ORIGINS` on those services is the web host. A bare
+      hostname is called and allowed as `https://` that host.
+      Verify: `pnpm --dir apps/web test` and `pnpm --dir services/api test`
 - [x] `DEMO_MODE=1` rejects a top-up above 100 KGHS, a card that has already
       used its daily demo allowance, a day that has used the global allowance,
       and a top-up that would cross the pool reserve. Health reports
       `network: testnet`. The app shows a Stellar Testnet banner.
       Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
-- [ ] The live URL https://dr-winner.github.io/KwanPass/ answers only after the
-      owner steps in `docs/HOSTING.md` (public repository, Pages source set to
-      GitHub Actions, Render services, and the two Actions variables).
+- [ ] The live `kwanpass-web` URL answers only after the owner applies the
+      Render Blueprint in `docs/HOSTING.md`. The repository stays private.
 
 ## Must not break
 

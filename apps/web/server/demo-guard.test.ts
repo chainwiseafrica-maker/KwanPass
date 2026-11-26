@@ -33,9 +33,9 @@ describe("demo guard", () => {
   it("reads the client address and the allowed origin", () => {
     expect(clientAddress("203.0.113.5, 10.0.0.1", "127.0.0.1")).toBe("203.0.113.5");
     expect(clientAddress(undefined, "127.0.0.1")).toBe("127.0.0.1");
-    expect(originAllowed("https://dr-winner.github.io/", ["https://dr-winner.github.io"])).toBe(
-      "https://dr-winner.github.io",
+    expect(originAllowed("https://kwanpass-web.onrender.com/", ["kwanpass-web.onrender.com"])).toBe(
+      "https://kwanpass-web.onrender.com",
     );
-    expect(originAllowed("https://evil.example", ["https://dr-winner.github.io"])).toBeNull();
+    expect(originAllowed("https://evil.example", ["kwanpass-web.onrender.com"])).toBeNull();
   });
 });

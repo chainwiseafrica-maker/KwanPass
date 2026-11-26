@@ -71,7 +71,9 @@ export function createApp(deps: AppDeps): Server {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? stdoutLog;
   const limit = deps.rateLimitPerMinute ?? 0;
-  const origins = new Set((deps.allowedOrigins ?? DEFAULT_ORIGINS).map((item) => item.replace(/\/$/, "")));
+  const origins = new Set(
+    (deps.allowedOrigins ?? DEFAULT_ORIGINS).map((item) => normalizeOrigin(item)).filter((item) => item.length > 0),
+  );
   const hits = new Map<string, number[]>();
   const inflight = new Map<string, Promise<WebhookResult>>();
 
@@ -97,9 +99,10 @@ export function createApp(deps: AppDeps): Server {
 
   function cors(req: IncomingMessage): Record<string, string> {
     const origin = header(req, "origin");
-    if (!origin || !origins.has(origin)) return {};
+    const normalized = origin ? normalizeOrigin(origin) : "";
+    if (!normalized || !origins.has(normalized)) return {};
     return {
-      "access-control-allow-origin": origin,
+      "access-control-allow-origin": normalized,
       vary: "Origin",
       "access-control-allow-methods": "GET, POST, OPTIONS",
       "access-control-allow-headers": "content-type, x-kwanpass-timestamp, x-kwanpass-signature",
@@ -397,6 +400,13 @@ async function enforceDemoTopUp(
   if (balance < amount + demo.poolReserve) {
     throw new ApiError(400, "The demo pool reserve would be crossed. Try a smaller top-up later.");
   }
+}
+
+function normalizeOrigin(value: string): string {
+  const trimmed = value.trim().replace(/\/$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
 function clientIp(req: IncomingMessage): string {
