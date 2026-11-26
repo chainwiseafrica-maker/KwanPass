@@ -44,8 +44,9 @@ export function LandingPage() {
           <button className="button secondary" type="button" onClick={dismiss}>Got it</button>
         </aside>
       ) : null}
-      <div className="hero">
-        <div>
+      <section className="hero-stage">
+        <RouteScene />
+        <div className="hero-copy">
           <p className="eyebrow">One card for the ride</p>
           <h1>Bus, train, and taxi on a single balance.</h1>
           <p className="lede">
@@ -53,8 +54,7 @@ export function LandingPage() {
           </p>
           <Link className="button xl" to="/commuter">Ride</Link>
         </div>
-        <RouteScene />
-      </div>
+      </section>
       <section className="facts" aria-label="Fares">
         <article className="fact"><Glyph kind="bus" /><span>Aayalolo bus</span><strong>5.00</strong><em>Flat fare</em></article>
         <article className="fact"><Glyph kind="train" /><span>Train</span><strong>8.00</strong><em>4.00 after a bus</em></article>

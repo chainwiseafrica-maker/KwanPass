@@ -74,6 +74,15 @@ export function DriverPage() {
   }, [running]);
 
   useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => {
+      totals.current = { ...totals.current, waitSeconds: totals.current.waitSeconds + 1 };
+      setWaitSecs(wholeSeconds(totals.current.waitSeconds));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  useEffect(() => {
     if (!clients) return;
     const timer = window.setTimeout(() => {
       readQuote(clients, metres, waitSecs).then(setQuote).catch(() => setQuote(null));
@@ -202,7 +211,7 @@ export function DriverPage() {
           <section className={`lcd${running ? " is-running" : ""}`} aria-label="Taxi meter">
             <div className="lcd-top">
               <span className="hint">TaxiTariff</span>
-              <span className="pulse-dot" aria-hidden="true" />
+              <span className="meter-tick" aria-hidden="true" />
             </div>
             <div className="lcd-grid">
               <div>
