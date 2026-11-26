@@ -1,4 +1,46 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { formatGhs, parseGhs } from "@kwanpass/clients";
+
+const ADMIN_ROUTES = new Set([
+  "/api/demo/set-cfg",
+  "/api/demo/set-tariff",
+  "/api/demo/set-split",
+  "/api/demo/register-validator",
+  "/api/demo/block",
+  "/api/demo/withdraw",
+  "/api/demo/withdraw-operator",
+]);
+
+export function isAdminRoute(pathname: string): boolean {
+  return ADMIN_ROUTES.has(pathname);
+}
+
+/** Equal-length SHA-256 digests, so a short header does not skip the compare. */
+export function tokensMatch(provided: string, expected: string): boolean {
+  const left = createHash("sha256").update(provided).digest();
+  const right = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(left, right);
+}
+
+/** `ok` when the header matches. `disabled` when the server has no token. `denied` otherwise. */
+export function adminAccess(header: string | undefined, env: NodeJS.ProcessEnv = process.env): "ok" | "disabled" | "denied" {
+  const expected = (env.ADMIN_TOKEN ?? "").trim();
+  if (!expected) return "disabled";
+  const provided = (header ?? "").trim();
+  if (!provided || !tokensMatch(provided, expected)) return "denied";
+  return "ok";
+}
+
+export function demoCardBounds(env: NodeJS.ProcessEnv = process.env): { start: bigint; end: bigint } {
+  const start = BigInt((env.DEMO_CARD_START || "1001").trim());
+  const end = BigInt((env.DEMO_CARD_END || "1040").trim());
+  return start <= end ? { start, end } : { start: end, end: start };
+}
+
+export function demoCardAllowed(card: bigint, env: NodeJS.ProcessEnv = process.env): boolean {
+  const { start, end } = demoCardBounds(env);
+  return card >= start && card <= end;
+}
 
 export function demoEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const flag = (env.DEMO_MODE ?? "").trim().toLowerCase();

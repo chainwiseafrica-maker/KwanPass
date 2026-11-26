@@ -285,7 +285,11 @@ export function DriverPage() {
                 <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatGhs(withdrawn)}</strong>
               </div>
             </div>
-            <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
+            {demo ? (
+              <p className="hint">On-chain withdraw stays off the public demo. Cash out still writes the sandbox receipt.</p>
+            ) : (
+              <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
+            )}
             <label>
               MoMo number
               <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />

@@ -24,6 +24,40 @@ describe("demo signer", () => {
     expect(JSON.stringify(result.body)).toMatch(/100\.00 KGHS/);
   });
 
+  it("refuses admin routes when no token is configured", async () => {
+    const previous = process.env.ADMIN_TOKEN;
+    delete process.env.ADMIN_TOKEN;
+    const result = await handleDemoApi(
+      "POST",
+      "/api/demo/set-cfg",
+      JSON.stringify({ busFare: "1", trainFare: "1", dailyCap: "1", discountBps: 5000, windowSecs: "60" }),
+      "anything",
+    );
+    if (previous === undefined) delete process.env.ADMIN_TOKEN;
+    else process.env.ADMIN_TOKEN = previous;
+    expect(result.status).toBe(403);
+    expect(JSON.stringify(result.body)).toMatch(/disabled/);
+  });
+
+  it("rejects a bad admin token and a card outside the demo range", async () => {
+    const previousToken = process.env.ADMIN_TOKEN;
+    process.env.ADMIN_TOKEN = "pitch-token";
+    const denied = await handleDemoApi("POST", "/api/demo/block", JSON.stringify({ card: "1001", blocked: true }), "wrong");
+    const allowedGate = await handleDemoApi("POST", "/api/demo/block", JSON.stringify({ card: "1001", blocked: true }), "pitch-token");
+    const foreign = await handleDemoApi("POST", "/api/demo/tap", JSON.stringify({ card: "9404", mode: 1, km: 3 }));
+    const batch = await handleDemoApi(
+      "POST",
+      "/api/demo/tap-batch",
+      JSON.stringify({ taps: [{ card: "2000", mode: 1, km: 1, clientSeq: "1" }] }),
+    );
+    if (previousToken === undefined) delete process.env.ADMIN_TOKEN;
+    else process.env.ADMIN_TOKEN = previousToken;
+    expect(denied.status).toBe(403);
+    expect(allowedGate.status).not.toBe(403);
+    expect(foreign.status).toBe(403);
+    expect(batch.status).toBe(403);
+  });
+
   it("labels health as Testnet", async () => {
     delete process.env.DEMO_MODE;
     const result = await handleDemoApi("GET", "/api/health", "");

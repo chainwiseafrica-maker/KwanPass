@@ -29,7 +29,7 @@ function corsHeaders(req: IncomingMessage): Record<string, string> {
     "access-control-allow-origin": origin,
     vary: "Origin",
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "content-type, x-admin-token",
     "access-control-max-age": "600",
   };
 }
@@ -65,7 +65,12 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ error: "Too many requests. Wait a minute and try again." }));
     return;
   }
-  const result = await handleDemoApi(method, url.pathname, Buffer.concat(chunks).toString("utf8"));
+  const result = await handleDemoApi(
+    method,
+    url.pathname,
+    Buffer.concat(chunks).toString("utf8"),
+    header(req, "x-admin-token"),
+  );
   res.writeHead(result.status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",

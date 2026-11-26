@@ -13,7 +13,7 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 
 `cargo test --workspace` on this tree: fare_engine 20 passed, settlement 10 passed, taxi_tariff 7 passed (37).
 
-`pnpm -r test`: clients 32, web 12, api 21 (65).
+`pnpm -r test`: clients 32, web 20, api 21 (73).
 
 Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNET.md`: `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB.
 
@@ -88,8 +88,8 @@ Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNE
       and a top-up that would cross the pool reserve. Health reports
       `network: testnet`. The app shows a Stellar Testnet banner.
       Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
-- [ ] The live `kwanpass-web` URL answers only after the owner applies the
-      Render Blueprint in `docs/HOSTING.md`. The repository stays private.
+- [x] The live site is https://kwanpass-web-rpq9.onrender.com . The repository
+      stays private.
 
 ## Must not break
 

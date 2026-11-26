@@ -70,6 +70,7 @@ The blueprint marks every secret `sync: false`. Render asks for the value in the
 
 - `WEBHOOK_SECRET` (the same value as the API)
 - `ADMIN_SECRET`
+- `ADMIN_TOKEN` (required before admin routes answer; leave it unset and those routes stay disabled)
 - `POOL_SECRET`
 - `VALIDATOR_SECRET`
 - `DRIVER_SECRET`

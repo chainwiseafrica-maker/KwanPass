@@ -1,7 +1,7 @@
 # Task brief
 
-Copy this, fill all five lines, paste into the agent. A vague brief is the
-single biggest cause of wasted work and wasted quota.
+Copy this, fill all five lines, and keep it with the task. A vague brief is the
+single biggest cause of wasted work.
 
 ```
 GOAL:        one sentence describing the outcome, not the activity

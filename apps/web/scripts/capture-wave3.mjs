@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
-const out = "/opt/cursor/artifacts";
+const out = "/tmp/kwanpass-shots";
 mkdirSync(out, { recursive: true });
 const hashes = {};
 const ride = process.env.WAVE3_CARD || "3301";

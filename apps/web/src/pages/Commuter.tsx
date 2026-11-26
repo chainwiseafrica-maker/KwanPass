@@ -13,7 +13,7 @@ import {
   type HistoryEntry,
   type HistoryKind,
 } from "@kwanpass/clients";
-import { demoBlock, initiateTopUp, paymentStatus } from "../api";
+import { initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
@@ -194,20 +194,6 @@ export function CommuterPage() {
     }
   }
 
-  async function setBlocked(blocked: boolean) {
-    setBusy(true);
-    setBad(null);
-    try {
-      const result = await demoBlock(card.toString(), blocked);
-      setTxHash(result.txHash);
-      setMessage(blocked ? `Card ${card.toString()} is blocked.` : `Card ${card.toString()} is open again.`);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "The card status did not change.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const trips = history.filter((entry) => entry.kind !== "withdraw");
 
   return (
@@ -326,14 +312,6 @@ export function CommuterPage() {
                 </li>
               ))}
             </ul>
-          </section>
-          <section className="panel stack">
-            <h2>Lost card</h2>
-            <p className="hint">Blocking is an admin action signed by the demo service.</p>
-            <div className="row">
-              <button className="button danger grow" type="button" data-testid="block" disabled={busy} onClick={() => setBlocked(true)}>Block</button>
-              <button className="button secondary grow" type="button" data-testid="unblock" disabled={busy} onClick={() => setBlocked(false)}>Unblock</button>
-            </div>
           </section>
         </div>
       </div>
