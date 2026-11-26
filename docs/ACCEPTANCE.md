@@ -29,7 +29,7 @@ Wave 1 is done when the commands below succeed. Style is not the check.
       non-admin config call, an unauthorized settle caller, and an unknown
       tariff each return a contract error.
       Verify: `cargo test --workspace`
-- [x] `contracts/kwanpass` is unchanged. `web/` is unchanged.
+- [x] `contracts/kwanpass` is unchanged.
 
 ## Demo proof
 

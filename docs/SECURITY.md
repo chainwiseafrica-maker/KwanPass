@@ -24,6 +24,7 @@ Checked against the source in `contracts/fare_engine`, `contracts/taxi_tariff`, 
 - Splits must sum to 10,000 bps. Each leg is floored, and the leftover stroops are added to the operator leg. The contract rejects the settlement if the four legs do not add up to the fare.
 - Time comes from `env.ledger().timestamp()` only. No function takes a timestamp. The cap day is `timestamp / 86400`. A bus-to-train discount uses that same clock. Offline taps are priced when `tap_batch` is included, not when the phone queued them.
 - The daily cap applies to bus and train only. `debit_for_taxi` does not write `Spent`. A taxi is charged in full or not at all.
+- A late `tap_batch` is priced on the ledger day it is included. One included day cannot charge a card more than `daily_cap`. Repeating a `client_seq` does not charge again. See `docs/DECISIONS.md`.
 - `Bal`, `Spent`, and `TapSeen` are persistent. Each write extends the TTL, and a later read extends it again. Settlement `Pending` balances do the same. `LastBus` is temporary on purpose: if it expires, the discount does not apply.
 - A repeated `client_seq` returns Duplicate and does not charge again. A repeated `trip_hash` is rejected by TaxiTariff and by `settle_instant`.
 - `tap_batch` stops at 40 rows, before the Testnet footprint cap.
@@ -40,7 +41,7 @@ Two TTL details are accepted for this deployment:
 `services/api` is the only component that holds the relayer seed.
 
 - Top-up, webhook, and cash-out bodies are checked with zod before any chain call. Amounts are integer stroops, with a ceiling of 10,000 KGHS. Cash-out phone numbers must be 10 digits.
-- Webhooks use HMAC-SHA256 over `timestamp.body`. The comparison is `timingSafeEqual` on equal-length buffers. A timestamp more than five minutes off is rejected.
+- `POST /api/topup/initiate`, `POST /api/cashout`, and `POST /api/webhooks/payment` use HMAC-SHA256 over `timestamp.body`. The comparison is `timingSafeEqual` on equal-length buffers. A timestamp more than five minutes off is rejected. The browser does not hold the key. The demo signer adds `X-KwanPass-Timestamp` and `X-KwanPass-Signature` before it forwards top-up and cash-out.
 - `payment_ref` is claimed once. A second webhook returns 200 and does not call `top_up`. A decline applies only while the payment is still pending, so it cannot mark a payment failed after credit has started.
 - Posts are limited per client address (60 per minute by default). The limit is in memory and resets when the process restarts.
 - Logs drop fields whose names look like secrets, and they strip Stellar seeds from values. Cash-out logs the last four digits of the phone number. Responses that echo a chain error pass through the same redaction.

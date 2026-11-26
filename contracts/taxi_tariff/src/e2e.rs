@@ -59,7 +59,7 @@ fn quote_equals_pay_trip_and_replay_is_rejected() {
 
     settle.set_callers(&admin, &fare_id, &taxi_id);
     settle.set_union(&admin, &union_addr);
-    settle.set_split(&admin, &operator, &9750, &0, &100, &150);
+    settle.set_split(&admin, &operator, &9000, &0, &100, &150);
     settle.set_split(&admin, &driver, &0, &9750, &100, &150);
     fare.set_taxi_tariff(&admin, &taxi_id);
     fare.register_validator(&admin, &validator, &operator, &true);
@@ -111,7 +111,7 @@ fn top_up_bus_discounted_train_taxi_and_withdraw() {
 
     settle.set_callers(&admin, &fare_id, &taxi_id);
     settle.set_union(&admin, &union_addr);
-    settle.set_split(&admin, &operator, &9750, &0, &100, &150);
+    settle.set_split(&admin, &operator, &9000, &0, &100, &150);
     settle.set_split(&admin, &driver, &0, &9750, &100, &150);
     fare.set_taxi_tariff(&admin, &taxi_id);
     fare.register_validator(&admin, &validator, &operator, &true);

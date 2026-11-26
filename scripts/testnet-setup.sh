@@ -138,7 +138,7 @@ run_stellar stellar contract invoke \
   set_split \
   --admin "$ADMIN" \
   --operator "$OPERATOR1" \
-  --operator_bps 9750 \
+  --operator_bps 9000 \
   --driver_bps 0 \
   --union_bps 100 \
   --platform_bps 150

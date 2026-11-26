@@ -48,7 +48,7 @@ flowchart LR
   ops --> settle
 ```
 
-The 20 GHS daily cap is bus and train only. A taxi is charged in full from the card balance and does not reduce the cap. Defaults, in stroops (`1 GHS = 10_000_000`): bus 50,000,000, train 80,000,000, train inside 60 minutes of a bus tap 40,000,000, taxi `100,000,000 + 30,000,000 per km + 5,000,000 per waiting minute`. Bus and train pay the operator 9,750 bps. Taxi pays that 9,750 to the driver. Union is 100 bps and platform is 150. Integer dust goes to the operator leg. See `docs/DECISIONS.md`.
+The 20 GHS daily cap is bus and train only. A taxi is charged in full from the card balance and does not reduce the cap. Defaults, in stroops (`1 GHS = 10_000_000`): bus 50,000,000, train 80,000,000, train inside 60 minutes of a bus tap 40,000,000, taxi `100,000,000 + 30,000,000 per km + 5,000,000 per waiting minute`. Bus and train store 9,000 / 0 / 100 / 150 bps. Settlement adds the unpaid 750 bps and any division dust to the operator, so a round fare pays the operator 9,750 bps (4.875 GHS of a 5.00 GHS bus fare). Taxi stores 0 / 9,750 / 100 / 150, and the driver receives that share: 21.06 GHS of a 21.60 GHS trip. See `docs/DECISIONS.md`.
 
 ## Canonical Testnet
 
@@ -57,9 +57,9 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 | Contract | Id |
 |---|---|
 | KGHS SAC | [CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ](https://stellar.expert/explorer/testnet/contract/CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ) |
-| Settlement | [CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT](https://stellar.expert/explorer/testnet/contract/CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT) |
-| FareEngine | [CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX](https://stellar.expert/explorer/testnet/contract/CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX) |
-| TaxiTariff | [CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND](https://stellar.expert/explorer/testnet/contract/CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND) |
+| Settlement | [CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3](https://stellar.expert/explorer/testnet/contract/CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3) |
+| FareEngine | [CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW](https://stellar.expert/explorer/testnet/contract/CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW) |
+| TaxiTariff | [CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2](https://stellar.expert/explorer/testnet/contract/CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2) |
 
 Transaction hashes from setup and earlier demos are in `docs/TESTNET.md`.
 
@@ -73,7 +73,7 @@ scripts/export-demo-env.sh /path/to/demo.env
 pnpm dev
 ```
 
-Open http://127.0.0.1:5173 . Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. `pnpm dev` starts the payment API on port 8788, the demo signer on port 8787, and the Vite app. The browser never sees a signing key.
+Open http://127.0.0.1:5173 . Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. `pnpm dev` starts the payment API on port 8788, the demo signer on port 8787, and the Vite app. Top-up and cash-out require the same HMAC as the payment webhook. The signer adds it. The browser never sees a signing key.
 
 The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md`.
 
@@ -88,7 +88,7 @@ pnpm -r build
 bash -n scripts/*.sh
 ```
 
-`stellar contract build` writes `fare_engine.wasm`, `taxi_tariff.wasm`, and `settlement.wasm`. Each must stay under 128 KiB. `contracts/kwanpass` and `web/` are the earlier pass and are not part of this build.
+`stellar contract build` writes `fare_engine.wasm`, `taxi_tariff.wasm`, and `settlement.wasm`. Each must stay under 128 KiB. `contracts/kwanpass` is an earlier pass and is not part of this build.
 
 ## Mainnet path
 
@@ -106,8 +106,7 @@ Testnet KGHS stands in for cedis. A production deployment needs:
 - `contracts/settlement` — bps splits, accrual, instant taxi credit, `withdraw`.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.
 - `apps/web` — the PWA for commuter, validator, driver, and ops.
-- `services/api` — HMAC webhooks, sandbox MoMo and card checkout, cash-out.
-- `web/` — older Next.js app. Leave it as it is.
+- `services/api` — HMAC on top-up, cash-out, and webhooks; sandbox MoMo and card checkout.
 
 ## Team
 

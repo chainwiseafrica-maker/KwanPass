@@ -221,6 +221,7 @@ export function createApp(deps: AppDeps): Server {
 
       if (method === "POST" && path === "/api/topup/initiate") {
         const raw = await readBody(req);
+        verifySignature(deps.webhookSecret, header(req, "x-kwanpass-timestamp"), header(req, "x-kwanpass-signature"), raw, Math.floor(now() / 1000));
         const parsed = initiateSchema.safeParse(readJson(raw));
         if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Check the top-up request.");
         const card = parseCardId(String(parsed.data.card));
@@ -264,6 +265,7 @@ export function createApp(deps: AppDeps): Server {
 
       if (method === "POST" && path === "/api/cashout") {
         const raw = await readBody(req);
+        verifySignature(deps.webhookSecret, header(req, "x-kwanpass-timestamp"), header(req, "x-kwanpass-signature"), raw, Math.floor(now() / 1000));
         const parsed = cashoutSchema.safeParse(readJson(raw));
         if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Check the cash-out request.");
         let sent: { hash: string; amount: bigint; recipient: string };
