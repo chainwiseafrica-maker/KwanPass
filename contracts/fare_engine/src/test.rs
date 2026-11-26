@@ -6,7 +6,7 @@ use super::*;
 use settlement::test_token::{TestToken, TestTokenClient};
 use settlement::{Settlement, SettlementClient};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{storage::Persistent, Address as _, Ledger},
     token::TokenClient,
     Address, Env, InvokeError,
 };
@@ -670,4 +670,26 @@ fn max_batch_charges_every_row_once() {
     let split = world.settle.get_split(&world.operator);
     assert_eq!(split.operator_bps, 9_750);
     assert_eq!(split.driver_bps, 0);
+}
+
+#[test]
+fn balance_spent_and_tap_seen_live_for_thirty_days() {
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 42, 200_000_000);
+    world.fare.tap(&world.validator, &42, &MODE_BUS, &1);
+    let taps = taps_of(&env, &[row(42, MODE_TRAIN, 2, 9)]);
+    let results = world.fare.tap_batch(&world.validator, &taps);
+    assert_eq!(results.get(0).unwrap().status, TapStatus::Ok);
+
+    let day = DAY_START / DAY_SECONDS;
+    let validator = world.validator.clone();
+    env.as_contract(&world.fare.address, || {
+        let bal_ttl = env.storage().persistent().get_ttl(&DataKey::Bal(42));
+        let spent_ttl = env.storage().persistent().get_ttl(&DataKey::Spent(42, day));
+        let seen_ttl = env.storage().persistent().get_ttl(&DataKey::TapSeen(validator, 9));
+        assert!(bal_ttl >= PERSISTENT_THRESHOLD);
+        assert!(spent_ttl >= PERSISTENT_THRESHOLD);
+        assert!(seen_ttl >= PERSISTENT_THRESHOLD);
+    });
 }

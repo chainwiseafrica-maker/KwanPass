@@ -5,7 +5,7 @@ extern crate std;
 use super::*;
 use crate::test_token::{TestToken, TestTokenClient};
 use soroban_sdk::{
-    testutils::Address as _,
+    testutils::{storage::Persistent, Address as _},
     token::TokenClient,
     Address, Env, InvokeError,
 };
@@ -231,4 +231,22 @@ fn withdraw_zeroes_pending_and_transfers_kghs() {
     assert_eq!(world.token.balance(&world.platform), platform_due);
 
     assert_contract_err(world.client.try_withdraw(&world.operator), Error::NothingToWithdraw);
+}
+
+#[test]
+fn pending_balance_ttl_is_extended() {
+    let env = Env::default();
+    let world = world(&env);
+    world.client.set_split(&world.admin, &world.operator, &9750, &0, &100, &150);
+    world.client.record_operator_accrual(&world.fare, &world.operator, &50_000_000);
+    let operator = world.operator.clone();
+    env.as_contract(&world.client.address, || {
+        let ttl = env.storage().persistent().get_ttl(&DataKey::Pending(operator));
+        assert!(ttl >= PERSISTENT_THRESHOLD);
+    });
+    let _ = world.client.pending(&world.operator);
+    env.as_contract(&world.client.address, || {
+        let ttl = env.storage().persistent().get_ttl(&DataKey::Pending(world.operator.clone()));
+        assert!(ttl >= PERSISTENT_THRESHOLD);
+    });
 }

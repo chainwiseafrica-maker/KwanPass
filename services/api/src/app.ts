@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
+import { explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { z } from "zod";
 import { ApiError } from "./errors.js";
 import { verifySignature, signBody } from "./hmac.js";
@@ -18,6 +18,8 @@ import type { PaymentRow, PaymentStore } from "./store.js";
 
 const MAX_TOPUP = 100_000_000_000n;
 const phonePattern = /^0\d{9}$/;
+const stellarSeed = /S[A-Z2-7]{55}/g;
+export const DEFAULT_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173"];
 
 const initiateSchema = z.object({
   card: z.union([z.string(), z.number()]),
@@ -51,6 +53,8 @@ export interface AppDeps {
   sep24?: Sep24Port | null;
   rateLimitPerMinute?: number;
   log?: Logger;
+  allowedOrigins?: string[];
+  signerReady?: boolean;
 }
 
 interface WebhookResult {
@@ -65,12 +69,20 @@ export function createApp(deps: AppDeps): Server {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? stdoutLog;
   const limit = deps.rateLimitPerMinute ?? 0;
+  const origins = new Set((deps.allowedOrigins ?? DEFAULT_ORIGINS).map((item) => item.replace(/\/$/, "")));
   const hits = new Map<string, number[]>();
   const inflight = new Map<string, Promise<WebhookResult>>();
 
   function allow(ip: string): boolean {
     if (limit <= 0) return true;
     const stamp = now();
+    if (hits.size > 200) {
+      for (const [key, stamps] of hits) {
+        const recent = stamps.filter((item) => stamp - item < 60_000);
+        if (recent.length === 0) hits.delete(key);
+        else hits.set(key, recent);
+      }
+    }
     const recent = (hits.get(ip) ?? []).filter((item) => stamp - item < 60_000);
     if (recent.length >= limit) {
       hits.set(ip, recent);
@@ -79,6 +91,18 @@ export function createApp(deps: AppDeps): Server {
     recent.push(stamp);
     hits.set(ip, recent);
     return true;
+  }
+
+  function cors(req: IncomingMessage): Record<string, string> {
+    const origin = header(req, "origin");
+    if (!origin || !origins.has(origin)) return {};
+    return {
+      "access-control-allow-origin": origin,
+      vary: "Origin",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "content-type, x-kwanpass-timestamp, x-kwanpass-signature",
+      "access-control-max-age": "600",
+    };
   }
 
   async function credit(row: PaymentRow): Promise<WebhookResult> {
@@ -108,10 +132,26 @@ export function createApp(deps: AppDeps): Server {
       throw new ApiError(400, "The payment details do not match the original request.");
     }
     if (body.status === "declined") {
-      if (row.status === "credited") {
-        return { ok: true, replay: true, status: "credited", payment_ref: row.payment_ref, tx_hash: row.tx_hash };
+      if (row.status !== "pending") {
+        return {
+          ok: true,
+          replay: true,
+          status: row.status,
+          payment_ref: row.payment_ref,
+          tx_hash: row.tx_hash,
+        };
       }
-      deps.store.markFailed(row.payment_ref, "declined", now());
+      const marked = deps.store.markFailedIfPending(row.payment_ref, "declined", now());
+      if (!marked) {
+        const current = deps.store.getPayment(row.payment_ref);
+        return {
+          ok: true,
+          replay: true,
+          status: current?.status ?? "processing",
+          payment_ref: row.payment_ref,
+          tx_hash: current?.tx_hash ?? null,
+        };
+      }
       return { ok: true, replay: false, status: "failed", payment_ref: row.payment_ref, tx_hash: null };
     }
 
@@ -148,13 +188,17 @@ export function createApp(deps: AppDeps): Server {
   }
 
   return createServer(async (req, res) => {
+    const extra = cors(req);
     try {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       const path = url.pathname.replace(/\/$/, "") || "/";
       const method = req.method ?? "GET";
+      if (method === "OPTIONS") {
+        return send(res, 204, "", "text/plain; charset=utf-8", extra);
+      }
       const ip = req.socket.remoteAddress ?? "local";
       if (method === "POST" && !allow(ip)) {
-        return send(res, 429, { error: "Too many requests. Wait a minute and try again." });
+        return send(res, 429, { error: "Too many requests. Wait a minute and try again." }, "application/json; charset=utf-8", extra);
       }
 
       if (method === "GET" && path === "/api/health") {
@@ -164,14 +208,15 @@ export function createApp(deps: AppDeps): Server {
           network: "testnet",
           payments: deps.sep24 ? "sep24-or-sandbox" : "sandbox",
           sep24: Boolean(deps.sep24),
-        });
+          signer: deps.signerReady === false ? "missing" : "ready",
+        }, "application/json; charset=utf-8", extra);
       }
 
       const paymentMatch = /^\/api\/payments\/(kp_[a-f0-9]{24})$/.exec(path);
       if (method === "GET" && paymentMatch) {
         const row = deps.store.getPayment(paymentMatch[1] ?? "");
-        if (!row) return send(res, 404, { error: "Unknown payment reference." });
-        return send(res, 200, publicPayment(row, deps.publicBaseUrl));
+        if (!row) return send(res, 404, { error: "Unknown payment reference." }, "application/json; charset=utf-8", extra);
+        return send(res, 200, publicPayment(row, deps.publicBaseUrl), "application/json; charset=utf-8", extra);
       }
 
       if (method === "POST" && path === "/api/topup/initiate") {
@@ -208,13 +253,13 @@ export function createApp(deps: AppDeps): Server {
           }
         }
         log("info", "topup.initiated", { payment_ref: paymentRef, card: row.card, method: row.method, sandbox });
-        return send(res, 201, { ...publicPayment(row, deps.publicBaseUrl), confirmation_url: confirmation, sandbox });
+        return send(res, 201, { ...publicPayment(row, deps.publicBaseUrl), confirmation_url: confirmation, sandbox }, "application/json; charset=utf-8", extra);
       }
 
       if (method === "POST" && path === "/api/webhooks/payment") {
         const raw = await readBody(req);
         const result = await processWebhook(raw, header(req, "x-kwanpass-timestamp"), header(req, "x-kwanpass-signature"));
-        return send(res, 200, result);
+        return send(res, 200, result, "application/json; charset=utf-8", extra);
       }
 
       if (method === "POST" && path === "/api/cashout") {
@@ -227,7 +272,7 @@ export function createApp(deps: AppDeps): Server {
         } catch (error) {
           const message = error instanceof Error ? error.message : "Withdraw failed.";
           log("warn", "cashout.rejected", { role: parsed.data.role });
-          throw new ApiError(/nothing|reject|auth|balance|configured/i.test(message) ? 400 : 502, message);
+          throw new ApiError(/nothing|reject|auth|balance|configured/i.test(message) ? 400 : 502, publicChainError(message));
         }
         const payoutRef = `po_${randomBytes(12).toString("hex")}`;
         deps.store.insertPayout({
@@ -261,15 +306,15 @@ export function createApp(deps: AppDeps): Server {
             amount_stroops: sent.amount.toString(),
             tx_hash: sent.hash,
           },
-        });
+        }, "application/json; charset=utf-8", extra);
       }
 
       const sandboxMatch = /^\/sandbox\/pay\/(kp_[a-f0-9]{24})$/.exec(path);
       if (sandboxMatch && (method === "GET" || method === "POST")) {
         const ref = sandboxMatch[1] ?? "";
         const row = deps.store.getPayment(ref);
-        if (!row) return send(res, 404, sandboxMissing(), "text/html; charset=utf-8");
-        if (method === "GET") return send(res, 200, sandboxPage(row, null, null), "text/html; charset=utf-8");
+        if (!row) return send(res, 404, sandboxMissing(), "text/html; charset=utf-8", extra);
+        if (method === "GET") return send(res, 200, sandboxPage(row, null, null), "text/html; charset=utf-8", extra);
         const form = new URLSearchParams(await readBody(req));
         const action = form.get("action") ?? "approve";
         if (row.method === "card" && action === "tokenize") {
@@ -277,15 +322,15 @@ export function createApp(deps: AppDeps): Server {
           const expiry = form.get("expiry") ?? "";
           const cvv = form.get("cvv") ?? "";
           if (!validTestPan(pan) || !validExpiry(expiry) || !validCvv(cvv)) {
-            return send(res, 400, sandboxPage(row, "Use test card 4242424242424242, an expiry like 12/30, and a 3-digit code.", null), "text/html; charset=utf-8");
+            return send(res, 400, sandboxPage(row, "Use test card 4242424242424242, an expiry like 12/30, and a 3-digit code.", null), "text/html; charset=utf-8", extra);
           }
-          return send(res, 200, sandboxPage(row, null, testCardToken(row.payment_ref, pan)), "text/html; charset=utf-8");
+          return send(res, 200, sandboxPage(row, null, testCardToken(row.payment_ref, pan)), "text/html; charset=utf-8", extra);
         }
         if (row.method === "momo" && !validMomoPhone(form.get("phone") ?? "")) {
-          return send(res, 400, sandboxPage(row, "Enter an MTN MoMo test number, for example 0244123456.", null), "text/html; charset=utf-8");
+          return send(res, 400, sandboxPage(row, "Enter an MTN MoMo test number, for example 0244123456.", null), "text/html; charset=utf-8", extra);
         }
         if (row.method === "card" && !(form.get("token") ?? "").startsWith("tok_test_")) {
-          return send(res, 400, sandboxPage(row, "Create a test token before approving the charge.", null), "text/html; charset=utf-8");
+          return send(res, 400, sandboxPage(row, "Create a test token before approving the charge.", null), "text/html; charset=utf-8", extra);
         }
         const payload = JSON.stringify({
           payment_ref: row.payment_ref,
@@ -303,17 +348,25 @@ export function createApp(deps: AppDeps): Server {
           null,
           null,
         );
-        return send(res, 200, page, "text/html; charset=utf-8");
+        return send(res, 200, page, "text/html; charset=utf-8", extra);
       }
 
-      return send(res, 404, { error: "Not found." });
+      return send(res, 404, { error: "Not found." }, "application/json; charset=utf-8", extra);
     } catch (error) {
-      if (error instanceof ApiError) return send(res, error.status, { error: error.message });
-      if (error instanceof SyntaxError) return send(res, 400, { error: "The request was not valid JSON." });
+      if (error instanceof ApiError) return send(res, error.status, { error: redact(error.message) }, "application/json; charset=utf-8", extra);
+      if (error instanceof SyntaxError) return send(res, 400, { error: "The request was not valid JSON." }, "application/json; charset=utf-8", extra);
       const message = error instanceof Error ? error.message : "The request failed.";
-      return send(res, 400, { error: message });
+      return send(res, 400, { error: redact(message) }, "application/json; charset=utf-8", extra);
     }
   });
+}
+
+function redact(message: string): string {
+  return message.replace(stellarSeed, "[redacted]");
+}
+
+function publicChainError(message: string): string {
+  return redact(explainError(new Error(message), "settlement"));
 }
 
 function publicPayment(row: PaymentRow, base: string) {
@@ -351,12 +404,19 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function send(res: ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8"): void {
-  const payload = type.startsWith("text/html") ? String(body) : JSON.stringify(body);
+function send(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  type = "application/json; charset=utf-8",
+  extra: Record<string, string> = {},
+): void {
+  const payload = type.startsWith("application/json") ? JSON.stringify(body) : String(body);
   res.writeHead(status, {
     "content-type": type,
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    ...extra,
   });
   res.end(payload);
 }

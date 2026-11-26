@@ -11,6 +11,7 @@ import {
   type HistoryEntry,
 } from "@kwanpass/clients";
 import { demoBlock, initiateTopUp, paymentStatus } from "../api";
+import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
 
@@ -18,8 +19,14 @@ const amounts = ["20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
-  const [cardText, setCardText] = useState("1001");
-  const [card, setCard] = useState(1001n);
+  const [cardText, setCardText] = useState(readDemoCard);
+  const [card, setCard] = useState(() => {
+    try {
+      return parseCardId(readDemoCard());
+    } catch {
+      return 1001n;
+    }
+  });
   const [balance, setBalance] = useState<bigint | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [qr, setQr] = useState("");
@@ -55,14 +62,37 @@ export function CommuterPage() {
     };
   }, [clients, card]);
 
+  function applyCard(value: string) {
+    const parsed = parseCardId(value);
+    setCardText(parsed.toString());
+    setCard(parsed);
+    setBad(null);
+    writeDemoCard(parsed.toString());
+  }
+
   function switchCard() {
     try {
-      setCard(parseCardId(cardText));
-      setBad(null);
+      applyCard(cardText);
     } catch (error) {
       setBad(error instanceof Error ? error.message : "Enter a card number.");
     }
   }
+
+  useEffect(() => {
+    const onCard = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (!detail) return;
+      try {
+        const parsed = parseCardId(detail);
+        setCardText(parsed.toString());
+        setCard(parsed);
+      } catch {
+        // The drawer keeps the typed value until it is a card number.
+      }
+    };
+    window.addEventListener(DEMO_CARD_EVENT, onCard);
+    return () => window.removeEventListener(DEMO_CARD_EVENT, onCard);
+  }, []);
 
   useEffect(() => {
     if (!paymentRef || phase !== "pending") return;
@@ -154,8 +184,8 @@ export function CommuterPage() {
         </article>
         <section className="panel">
           <p className="eyebrow">Balance</p>
-          <p className="balance" data-testid="balance">
-            {balance === null ? "…" : formatGhs(balance)} <small>KGHS</small>
+          <p className="balance" data-testid="balance" aria-busy={balance === null}>
+            {balance === null ? "Loading balance…" : <>{formatGhs(balance)} <small>KGHS</small></>}
           </p>
         </section>
         <section className="panel stack">
@@ -195,7 +225,7 @@ export function CommuterPage() {
                   {entry.discounted ? <span className="badge">Transfer discount</span> : null}
                 </span>
                 <strong>{entry.kind === "topup" ? "+" : "−"}{formatGhs(entry.amount)}</strong>
-                <a href={explorerTx(entry.txHash)} target="_blank" rel="noreferrer">Explorer</a>
+                <a href={explorerTx(entry.txHash)} target="_blank" rel="noreferrer">{entry.txHash.slice(0, 8)}… on Stellar Expert</a>
               </li>
             ))}
           </ul>
