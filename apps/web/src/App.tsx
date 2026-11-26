@@ -7,10 +7,13 @@ import { OpsPage } from "./pages/Ops";
 import { ValidatorPage } from "./pages/Validator";
 
 export function App() {
-  const location = useLocation();
-  const wide = location.pathname.startsWith("/ops");
+  const { pathname } = useLocation();
+  const wide = pathname.startsWith("/ops");
+  const desk = pathname === "/" || wide;
+  const handheld = pathname === "/commuter" || pathname === "/validator" || pathname === "/driver";
+  const frame = ["app", desk ? "desk" : "", wide ? "wide" : "", handheld ? "handheld" : ""].filter(Boolean).join(" ");
   return (
-    <div className={wide ? "app wide" : "app"}>
+    <div className={frame}>
       <div className="kente" />
       <p className="testnet-flag" role="status">Stellar Testnet · demo KGHS is not real money</p>
       <Routes>

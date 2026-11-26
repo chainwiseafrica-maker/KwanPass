@@ -195,81 +195,97 @@ export function DriverPage() {
       <h1>Taxi meter</h1>
       <p className="lede">Distance from the phone, waiting under 5 km/h, then one card payment.</p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="stack">
-        <label className="check">
-          <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-          Demo mode
-        </label>
-        <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
-          {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
-        </button>
-        <div className="meter">
-          <div>
-            <span className="hint">Distance</span>
-            <strong data-testid="metres">{(metres / 1000).toFixed(2)} km</strong>
-          </div>
-          <div>
-            <span className="hint">Waiting</span>
-            <strong data-testid="wait">{Math.floor(waitSecs / 60)}m {waitSecs % 60}s</strong>
-          </div>
-        </div>
-        <div className="row">
-          <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
-          <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
-        </div>
-        <button className="button secondary wide" type="button" data-testid="simulate" onClick={simulate}>
-          Simulate 3.2 km / 4 min wait
-        </button>
-        <section className="panel">
-          <p className="eyebrow">TaxiTariff quote</p>
-          <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
-          <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
-        </section>
-        {metres === 0 && waitSecs === 0 ? <p className="hint">Meter is idle. Simulate 3.2 km for the indoor pitch.</p> : null}
-        <p className="hint">Taxi fares come off the card balance in full. The daily cap applies to bus and train only.</p>
-        <label>
-          Metres
-          <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
-        </label>
-        <label>
-          Wait seconds
-          <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
-        </label>
-        <Scanner onResult={applyScan} />
-        <label>
-          Card number
-          <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
-        </label>
-        <button className="button wide" type="button" data-testid="pay" disabled={busy} onClick={pay}>
-          {busy ? "Submitting…" : "End trip and charge card"}
-        </button>
-        {message ? <Banner kind="ok">{message}</Banner> : null}
-        {bad ? <Banner kind="bad">{bad}</Banner> : null}
-        {txHash ? <TxLink hash={txHash} /> : null}
-        {payout ? <p data-testid="payout">Instant payout {formatGhs(BigInt(payout))} KGHS</p> : null}
-        <section className="panel stack">
-          <h2>Settlement</h2>
-          <div className="meter">
-            <div className="stat">
-              <span className="hint">Pending</span>
-              <strong data-testid="pending">{pending === null ? "…" : formatGhs(pending)}</strong>
+      <div className="split-2">
+        <div className="stack">
+          <section className={`lcd${running ? " is-running" : ""}`} aria-label="Taxi meter">
+            <div className="lcd-top">
+              <span className="hint">TaxiTariff</span>
+              <span className="pulse-dot" aria-hidden="true" />
             </div>
-            <div className="stat">
-              <span className="hint">Withdrawn</span>
-              <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatGhs(withdrawn)}</strong>
+            <div className="lcd-grid">
+              <div>
+                <span className="hint">Distance</span>
+                <strong data-testid="metres">{(metres / 1000).toFixed(2)} km</strong>
+              </div>
+              <div>
+                <span className="hint">Waiting</span>
+                <strong data-testid="wait">{Math.floor(waitSecs / 60)}m {waitSecs % 60}s</strong>
+              </div>
             </div>
-          </div>
-          <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
-          <label>
-            MoMo number
-            <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-          </label>
-          <button className="button wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
-            {busy ? "Submitting…" : "Cash out to MoMo"}
+            <div>
+              <p className="eyebrow">Quote</p>
+              <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
+              <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
+            </div>
+          </section>
+          {metres === 0 && waitSecs === 0 ? <p className="hint">Meter is idle. Simulate 3.2 km for the indoor pitch.</p> : null}
+          <p className="hint">Taxi fares come off the card balance in full. The daily cap applies to bus and train only.</p>
+          <button className="button xl secondary wide" type="button" data-testid="simulate" onClick={simulate}>
+            Simulate 3.2 km / 4 min wait
           </button>
-          <p className="hint">Cash out runs Settlement withdraw, then writes a sandbox MoMo receipt.</p>
-          {receipt ? <CashoutReceipt result={receipt} /> : null}
-        </section>
+          <label>
+            Card number
+            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+          </label>
+          <button className="button xl wide" type="button" data-testid="pay" disabled={busy} onClick={pay}>
+            {busy ? "Submitting…" : "End trip and charge card"}
+          </button>
+          {message ? <Banner kind="ok">{message}</Banner> : null}
+          {bad ? <Banner kind="bad">{bad}</Banner> : null}
+          {txHash ? <TxLink hash={txHash} /> : null}
+          {payout ? <p className="payout-banner" data-testid="payout">Instant payout {formatGhs(BigInt(payout))} KGHS</p> : null}
+          <div className="row">
+            <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
+            <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
+          </div>
+          <div className="meter">
+            <label>
+              Metres
+              <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
+            </label>
+            <label>
+              Wait seconds
+              <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
+            </label>
+          </div>
+          <Scanner onResult={applyScan} />
+        </div>
+        <div className="stack">
+          <section className="panel stack">
+            <h2>This shift</h2>
+            <label className="check">
+              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+              Demo mode
+            </label>
+            <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
+              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
+            </button>
+            <p className="hint">The meter quote and the charge use the same fare. Union and platform take the rest.</p>
+          </section>
+          <section className="panel stack">
+            <h2>Settlement</h2>
+            <div className="meter">
+              <div className="stat">
+                <span className="hint">Pending</span>
+                <strong data-testid="pending">{pending === null ? "…" : formatGhs(pending)}</strong>
+              </div>
+              <div className="stat">
+                <span className="hint">Withdrawn</span>
+                <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatGhs(withdrawn)}</strong>
+              </div>
+            </div>
+            <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
+            <label>
+              MoMo number
+              <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+            </label>
+            <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
+              {busy ? "Submitting…" : "Cash out to MoMo"}
+            </button>
+            <p className="hint">Cash out runs Settlement withdraw, then writes a sandbox MoMo receipt. No real mobile-money transfer is sent.</p>
+            {receipt ? <CashoutReceipt result={receipt} /> : null}
+          </section>
+        </div>
       </div>
     </Shell>
   );

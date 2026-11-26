@@ -13,6 +13,7 @@ import {
 import { demoReady, requestCashout, type CashoutResult } from "../api";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
+import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
@@ -29,6 +30,20 @@ const empty: TodaySummary = {
   union: 0n,
   platform: 0n,
 };
+
+function feedKind(event: LedgerActivity): GlyphKind {
+  if (event.name === "tap" && event.mode === 2) return "train";
+  if (event.name === "tap") return "bus";
+  if (event.name === "taxi") return "taxi";
+  if (event.name === "withdraw") return "withdraw";
+  if (event.name === "topup") return "topup";
+  return "settle";
+}
+
+function figure(updated: string | null, bad: string | null, value: string | number) {
+  if (!updated && !bad) return <span className="skeleton" />;
+  return value;
+}
 
 function label(event: LedgerActivity): string {
   if (event.name === "tap" && event.mode === 2) return "Train tap";
@@ -122,16 +137,15 @@ export function OpsPage() {
             <p className="hint grow" data-testid="ops-updated">{updated ? `Updated ${updated}` : "Waiting for Testnet…"}</p>
             <button className="button secondary" type="button" onClick={() => void refresh()}>Refresh</button>
           </div>
-          {!updated && !bad ? <p className="hint" aria-busy="true">Loading live figures…</p> : null}
-          <div className="metrics">
-            <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{summary.busTaps}</strong></article>
-            <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{summary.trainTaps}</strong></article>
-            <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{summary.taxiTrips}</strong></article>
-            <article className="stat"><span>Revenue today</span><strong data-testid="ops-revenue">{formatGhs(summary.revenue)}</strong></article>
-            <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{summary.discountCount} · {formatGhs(summary.discountValue)}</strong></article>
-            <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{formatGhs(summary.operator)}</strong></article>
-            <article className="stat"><span>Driver credited</span><strong>{formatGhs(summary.driver)}</strong></article>
-            <article className="stat"><span>Union + platform</span><strong>{formatGhs(summary.union + summary.platform)}</strong></article>
+          <div className="metrics" aria-busy={!updated && !bad}>
+            <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
+            <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
+            <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
+            <article className="stat"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong></article>
+            <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatGhs(summary.discountValue)}`)}</strong></article>
+            <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatGhs(summary.operator))}</strong></article>
+            <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatGhs(summary.driver))}</strong></article>
+            <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatGhs(summary.union + summary.platform))}</strong></article>
           </div>
           <section className="panel stack">
             <h2>Pending settlement</h2>
@@ -156,10 +170,17 @@ export function OpsPage() {
           </section>
           <section className="panel stack">
             <h2>Event feed</h2>
-            {feed.length === 0 ? <p className="hint">No contract events in the recent ledgers yet.</p> : null}
-            <ul className="history" data-testid="ops-feed">
+            {!updated && !bad ? <div className="skeleton-line" aria-hidden="true" /> : null}
+            {updated && feed.length === 0 ? (
+              <div className="empty">
+                <p>No contract events in the recent ledgers yet.</p>
+                <p className="hint">Bus taps, the discounted train, and the taxi will show up here.</p>
+              </div>
+            ) : null}
+            <ul className="history trips" data-testid="ops-feed">
               {feed.map((event, index) => (
                 <li key={`${event.txHash}-${event.name}-${index}`}>
+                  <Glyph kind={feedKind(event)} />
                   <span>
                     {label(event)}
                     {event.card !== undefined ? ` · card ${event.card.toString()}` : ""}
@@ -173,15 +194,23 @@ export function OpsPage() {
           </section>
         </div>
         <div className="stack">
-          <label className="check">
-            <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-            Demo mode {ready ? "" : ""}
-          </label>
-          {demo && ready ? <Banner kind="bad">{ready}</Banner> : null}
-          <button className="button secondary" type="button" onClick={() => void connect()}>
-            {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
-          </button>
-          {clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : null}
+          <section className="panel stack">
+            <h2>Network controls</h2>
+            <label className="check">
+              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+              Demo mode
+            </label>
+            {demo && ready ? <Banner kind="bad">{ready}</Banner> : null}
+            <button className="button secondary" type="button" onClick={() => void connect()}>
+              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
+            </button>
+          </section>
+          {clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : configError ? null : (
+            <div className="stack" aria-busy="true" aria-label="Loading network controls">
+              <div className="panel skeleton-block" />
+              <div className="panel skeleton-block" />
+            </div>
+          )}
         </div>
       </div>
     </Shell>
