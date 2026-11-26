@@ -1,0 +1,46 @@
+import { Html5Qrcode } from "html5-qrcode";
+import { useEffect, useRef, useState } from "react";
+
+export function Scanner({ onResult }: { onResult: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+
+  useEffect(() => {
+    if (!open) return;
+    const scanner = new Html5Qrcode("qr-region", false);
+    let stopped = false;
+    scanner
+      .start(
+        { facingMode: "environment" },
+        { fps: 8, qrbox: { width: 220, height: 220 } },
+        (text) => {
+          if (stopped) return;
+          stopped = true;
+          onResultRef.current(text);
+          scanner.stop().catch(() => undefined);
+          setOpen(false);
+        },
+        () => undefined,
+      )
+      .catch(() => {
+        setError("The camera is unavailable. Type the card number instead.");
+        setOpen(false);
+      });
+    return () => {
+      stopped = true;
+      scanner.stop().catch(() => undefined);
+    };
+  }, [open]);
+
+  return (
+    <div className="stack">
+      <button className="button secondary wide" type="button" onClick={() => { setError(null); setOpen((value) => !value); }}>
+        {open ? "Close camera" : "Scan card QR"}
+      </button>
+      {open ? <div id="qr-region" /> : null}
+      {error ? <p className="banner bad">{error}</p> : null}
+    </div>
+  );
+}
