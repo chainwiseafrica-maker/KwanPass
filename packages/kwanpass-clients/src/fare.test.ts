@@ -13,10 +13,8 @@ describe("fare quote mirror", () => {
     expect(quoteTaxiFare(ECONOMICS.taxi, 200, 0)).toBe(106_000_000n);
   });
 
-  it("prices the indoor 3.2 km / 4 min ride above the daily cap", () => {
-    const fare = quoteTaxiFare(ECONOMICS.taxi, 3_200, 240);
-    expect(fare).toBe(216_000_000n);
-    expect(fare > ECONOMICS.dailyCap).toBe(true);
+  it("prices the indoor 3.2 km / 4 min ride", () => {
+    expect(quoteTaxiFare(ECONOMICS.taxi, 3_200, 240)).toBe(216_000_000n);
   });
 
   it("truncates partial kilometres and partial minutes toward zero", () => {
@@ -38,10 +36,7 @@ describe("fare quote mirror", () => {
     expect(taxiDriverCredit(106_000_000n)).toBe(103_350_000n);
   });
 
-  it("fits a 300 metre hop under the cap after a bus and a discounted train", () => {
-    const spent = ECONOMICS.busFare + quoteTrainFare(ECONOMICS.trainFare, ECONOMICS.discountBps, true);
-    const hop = quoteTaxiFare(ECONOMICS.taxi, 300, 0);
-    expect(hop).toBe(109_000_000n);
-    expect(spent + hop <= ECONOMICS.dailyCap).toBe(true);
+  it("keeps a 300 metre hop on the shared formula", () => {
+    expect(quoteTaxiFare(ECONOMICS.taxi, 300, 0)).toBe(109_000_000n);
   });
 });

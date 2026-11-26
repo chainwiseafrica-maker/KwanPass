@@ -12,7 +12,7 @@ export function LandingPage() {
       <p className="eyebrow">One card for the ride</p>
       <h1>Bus, train, and taxi on a single balance.</h1>
       <p className="lede">
-        Tap a custodial card. The daily cap and the bus-to-train discount settle on Stellar, and the driver is paid in the same transaction.
+        Tap a custodial card. Bus and train share a daily cap and a transfer discount. A taxi fare is charged in full, and the driver is paid in the same transaction.
       </p>
       <nav className="stack" aria-label="Choose a role">
         <Link className="role" to="/commuter" data-testid="role-commuter">

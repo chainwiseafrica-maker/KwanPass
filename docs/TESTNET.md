@@ -84,14 +84,18 @@ Each is under the 128 KiB limit (131,072 bytes).
 
 ## Wave 2 app deployment
 
-The Wave 1 identity seeds were created on the deploy machine and were not stored in git. The web app therefore uses a second run of `scripts/testnet-setup.sh`. The wasm hashes and the economics match the deployment above. Public ids are in `apps/web/public/kwanpass.config.json` and `packages/kwanpass-clients/src/default-network.json`. Signing keys stay in `.env`.
+The Wave 1 identity seeds were created on the deploy machine and were not stored in git. The web app uses a later `scripts/testnet-setup.sh` run, then a FareEngine redeploy after the daily cap was limited to bus and train. TaxiTariff was deployed again with the same wasm so it stores the new FareEngine address. Settlement, the KGHS SAC, and every identity stayed in place. Signing seeds did not change. They still live in `.env`, filled by `scripts/export-demo-env.sh`.
+
+Public ids are in `apps/web/public/kwanpass.config.json`.
 
 | Contract | Id |
 |---|---|
 | KGHS SAC | `CARIID2D64N4BSPESD5JTKBOU3M4YARJG26LAWCGH7JK5ELWH3MTVJMB` |
 | Settlement | `CDX64UOZ3NOYNOBOQW2KSFRYVJSQY5I3OYQ6EE5KXZU52QNRG6RAL6OP` |
-| FareEngine | `CCEUYNALM5RK2QJLLDYMOQUS6SMBBN2KGISSAC72RSPPQQTP6ZFJ7YNQ` |
-| TaxiTariff | `CB42WGDVPUYI46C7B37LU3PWKHMMIZWKFDQ5IPJN3C7O2PIILGMLKILB` |
+| FareEngine | `CDNER2MZN5OVHP3VCQ5DEW2HTTAAXQOUJOZVJXNDZTVQKHU2INTYAUXT` |
+| TaxiTariff | `CCMUI5KKSMK4Z6W3XBMMEJEJ5FJHYYC2574X2TARXV32ZJ3SL3ATFY54` |
+
+`fare_engine.wasm` after the cap change is 10,417 bytes. TaxiTariff and Settlement wasm sizes are unchanged.
 
 | Role | Account |
 |---|---|
@@ -104,12 +108,15 @@ The Wave 1 identity seeds were created on the deploy machine and were not stored
 | Union | `GBAM4OCI5QB7L2PRVBQRA6Q47GKROQBE6TJ42XARH3SHKG67AUBAPL4W` |
 | Platform | `GDHOMDKK6XLG67NUYXQ5LU6ECZPZ3QDVJZEOMF4LBOIHLGGSNETF4XH6` |
 
-Card 1002, driven through the web app on 2026-11-26. Top up 50 GHS. Bus charged 5.00. Train charged 4.00 with the transfer discount. A 3.2 km / 4 min quote of 21.60 was rejected by the daily cap. A 300 metre hop charged 10.90 and credited the driver 10.6275 immediately. Balance left on the card: 30.10 GHS.
+Card 1003, driven through the web app after the cap change. Top up 50 GHS. Bus charged 5.00. Train charged 4.00 with the transfer discount, leaving 11.00 of the cap. The 3.2 km / 4 min taxi charged 21.60 in full and credited the driver 21.06. Card balance afterwards: 19.40 GHS.
 
 | Step | Hash |
 |---|---|
-| Top up | `1809ce4c8c54b52a019d0044f28baa019b5ea2a66d692782b1977b24f7274e97` |
-| Bus tap | `af6d56777d645b1227cc25ab9db81fc7f26e8497542fac54b9051987352514f5` |
-| Train tap | `6055edb43cb769ee9f072808a41f479da847dc7178188605cb01c92f660a5842` |
-| Taxi pay_trip | `1f11f26c3b9971486177e8d496ff722250acf11fbd41edcc33d6e4366b0c7bef` |
-| Driver withdraw | `2fa00c85ba482b5ab967dc699246f3bafce239e804de74f9cc76f0122a28aff0` |
+| Upload fare_engine wasm | `eea1e67ffe70c6ede4c0264e7723d65ff564c85c891ac7282a2407aab815cb83` |
+| Deploy FareEngine | `f7db9f217d00d5eb43bc49b87bc779fca1848e368ae7531f1b36cdacc066fd52` |
+| Deploy TaxiTariff | `f7982d1263a6bb6a16e4610d7bc7e0b69a169d496de545dbca86853d3c4bdd8e` |
+| Top up | `67e2c47de598c9534f24645badf69ca9dc2a0c9632a931def140f54cb61a835a` |
+| Bus tap | `759d5f1133668651f881ad40d3a9956ceffcdaae1eb91acefbdbf9697004ae61` |
+| Train tap | `95835a9b3093ff75633f78b548cefe6f59845acec25e34a3c435624b4effceb0` |
+| Taxi pay_trip | `773360bfb8c0119ad24ffa8709fe7cc5cf2266afcd28d6ed41332230889b9ac4` |
+| Driver withdraw | `028181c42f365b865ecf940fef717d10aecdfc31feb825c9340961029fd092a2` |

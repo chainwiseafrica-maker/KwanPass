@@ -3,7 +3,6 @@ import {
   ECONOMICS,
   TESTNET_PASSPHRASE,
   accumulateSample,
-  capRemaining,
   decodeCardPayload,
   explainError,
   formatGhs,
@@ -36,7 +35,6 @@ export function DriverPage() {
   const [cardText, setCardText] = useState("1001");
   const [pending, setPending] = useState<bigint | null>(null);
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
-  const [capLeft, setCapLeft] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
@@ -48,7 +46,6 @@ export function DriverPage() {
 
   const mirror = quoteTaxiFare(ECONOMICS.taxi, metres, waitSecs);
   const quoted = quote ?? mirror;
-  const overCap = capLeft !== null && quoted > capLeft;
 
   useEffect(() => {
     if (!running) return;
@@ -83,17 +80,12 @@ export function DriverPage() {
 
   useEffect(() => {
     if (!clients) return;
-    let card: bigint | null = null;
-    try { card = parseCardId(cardText); } catch { card = null; }
     const who = demo ? clients.config.accounts.driver : address;
     if (who) {
       readPending(clients, who).then(setPending).catch(() => undefined);
       loadHistory(clients).then((entries) => setWithdrawn(withdrawnTotal(entries, who))).catch(() => undefined);
     }
-    if (card !== null) {
-      loadHistory(clients, card).then((entries) => setCapLeft(capRemaining(entries))).catch(() => undefined);
-    }
-  }, [clients, address, demo, cardText, txHash]);
+  }, [clients, address, demo, txHash]);
 
   function simulate() {
     setRunning(false);
@@ -206,11 +198,7 @@ export function DriverPage() {
           <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
           <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
         </section>
-        {overCap ? (
-          <Banner kind="bad">
-            This quote is above the daily cap still left on the card ({formatGhs(capLeft ?? 0n)} KGHS). A taxi fare is all or nothing. Shorten the trip to collect it.
-          </Banner>
-        ) : null}
+        <p className="hint">Taxi fares come off the card balance in full. The daily cap applies to bus and train only.</p>
         <label>
           Metres
           <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />

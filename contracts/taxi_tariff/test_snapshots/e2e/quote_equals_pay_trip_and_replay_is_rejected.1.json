@@ -1060,36 +1060,6 @@
               "key": {
                 "vec": [
                   {
-                    "symbol": "Spent"
-                  },
-                  {
-                    "u64": "1001"
-                  },
-                  {
-                    "u64": "19676"
-                  }
-                ]
-              },
-              "durability": "persistent",
-              "val": {
-                "i128": "106000000"
-              }
-            }
-          },
-          "ext": "v0"
-        },
-        "live_until": 518400
-      },
-      {
-        "entry": {
-          "last_modified_ledger_seq": 0,
-          "data": {
-            "contract_data": {
-              "ext": "v0",
-              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVAX5",
-              "key": {
-                "vec": [
-                  {
                     "symbol": "Validator"
                   },
                   {

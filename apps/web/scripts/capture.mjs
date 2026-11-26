@@ -28,7 +28,7 @@ async function txHash() {
   return hash;
 }
 
-const card = "1002";
+const card = "1003";
 
 await page.goto("http://127.0.0.1:5173/", { waitUntil: "domcontentloaded" });
 await page.getByRole("heading", { name: "Bus, train, and taxi" }).waitFor();
@@ -66,19 +66,13 @@ await page.goto("http://127.0.0.1:5173/driver");
 await page.getByTestId("pay-card").fill(card);
 await page.getByTestId("simulate").click();
 await page.getByTestId("quote").getByText("21.60").waitFor();
-await page.getByText("all or nothing").waitFor();
+await page.getByText("Live contract quote").waitFor();
 await shot("05-driver-quote");
 
 await page.getByTestId("pay").click();
-await page.getByText("daily fare cap").waitFor();
-await shot("06-driver-cap");
-
-await page.getByLabel("Metres").fill("300");
-await page.getByLabel("Wait seconds").fill("0");
-await page.getByTestId("quote").getByText("10.90").waitFor();
-await page.getByTestId("pay").click();
 await page.getByTestId("payout").waitFor();
 hashes.taxi = await txHash();
+await shot("06-driver-paid");
 await shot("07-driver-payout");
 
 await page.getByTestId("withdraw").click();

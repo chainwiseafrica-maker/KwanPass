@@ -33,7 +33,7 @@ export function spentToday(entries: HistoryEntry[], nowMs = Date.now()): bigint 
   const day = Math.floor(nowMs / 86_400_000);
   let spent = 0n;
   for (const entry of entries) {
-    if (entry.kind !== "bus" && entry.kind !== "train" && entry.kind !== "taxi") continue;
+    if (entry.kind !== "bus" && entry.kind !== "train") continue;
     if (Math.floor(Date.parse(entry.at) / 86_400_000) !== day) continue;
     spent += entry.amount;
   }

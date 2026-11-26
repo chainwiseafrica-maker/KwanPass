@@ -106,7 +106,7 @@ export function CommuterPage() {
             <span className="chip" aria-hidden="true" />
           </div>
           <p className="number">{card.toString()}</p>
-          <p>Daily cap {formatGhs(ECONOMICS.dailyCap)} KGHS</p>
+          <p>Bus and train cap {formatGhs(ECONOMICS.dailyCap)} KGHS</p>
           {qr ? (
             <div className="qr">
               <img alt={`QR code for KwanPass card ${card.toString()}`} src={qr} />

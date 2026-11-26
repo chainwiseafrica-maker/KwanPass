@@ -30,7 +30,7 @@ KGHS has 7 decimals. `1 GHS = 10_000_000` stroops. Contracts and the app use int
 
 Bus and train pay the operator 9,750 bps. Taxi pays that 9,750 to the driver. Union is 100 bps and platform is 150. Integer dust goes to the operator leg. See `docs/DECISIONS.md`.
 
-A 3.2 km ride with 4 minutes of waiting quotes at 21.60 GHS, which is above the 20 GHS daily cap, so the contract rejects it. After a bus and a discounted train, a 300 metre hop (10.90 GHS) still fits.
+The 20 GHS daily cap applies to bus and train taps only. A taxi is charged in full from the card balance and does not change the cap remaining. A 3.2 km ride with 4 minutes of waiting is 21.60 GHS.
 
 ## Contracts
 
@@ -78,10 +78,9 @@ That runs `npx @stellar/stellar-sdk@17.4.0 generate --network testnet`. The Stel
 
 ## 60-second demo
 
-1. **Ride.** Open the commuter screen. Card `1002` (or `1001` on a fresh day). Tap **Top up 50 KGHS**. The balance comes from FareEngine.
-2. **Validate.** Choose Bus, 3 km, card `1002`, **Charge tap**. The receipt shows 5.00 KGHS and 15.00 left on the daily cap.
+1. **Ride.** Open the commuter screen and switch to a new card number. Tap **Top up 50 KGHS**. The balance comes from FareEngine.
+2. **Validate.** Choose Bus, 3 km, the same card, **Charge tap**. The receipt shows 5.00 KGHS and 15.00 left on the daily cap.
 3. Switch to Train and charge again. The receipt shows 4.00 KGHS and **Transfer discount: Applied**. Cap left is 11.00.
-4. **Drive.** Press **Simulate 3.2 km / 4 min wait**. The live quote is 21.60 KGHS and the cap rejects the charge.
-5. Set metres to `300` and wait to `0`. Charge the card. Pending rises by the driver's 10.6275 KGHS. **Withdraw**, then open **Cash out to MoMo (Mock)** — the receipt says it is a mock.
+4. **Drive.** Press **Simulate 3.2 km / 4 min wait**. The live quote is 21.60 KGHS. Charge the card. The fare succeeds after the bus and train taps, and the driver's pending balance rises by 21.06 KGHS. **Withdraw**, then open **Cash out to MoMo (Mock)** — the receipt says it is a mock.
 
 Wallet connect on the validator and driver screens uses Stellar Wallets Kit (Varial, formerly Freighter, plus the other default wallets) on Testnet. Demo mode does not need a browser wallet.

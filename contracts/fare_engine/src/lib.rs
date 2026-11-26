@@ -234,14 +234,19 @@ fn note_bus(env: &Env, card: u64) {
     env.storage().temporary().extend_ttl(&key, TEMP_THRESHOLD, TEMP_BUMP);
 }
 
-fn debit_card(env: &Env, card: u64, amount: i128) {
+fn take_balance(env: &Env, card: u64, amount: i128) {
     let balance = read_bal(env, card);
     if balance < amount {
         fail(env, Error::InsufficientBalance);
     }
     let next_bal = balance.checked_sub(amount).unwrap_or_else(|| fail(env, Error::Overflow));
-    let next_spent = read_spent(env, card).checked_add(amount).unwrap_or_else(|| fail(env, Error::Overflow));
     write_bal(env, card, next_bal);
+}
+
+/// Bus and train taps reduce the card balance and today's cap spend.
+fn debit_card(env: &Env, card: u64, amount: i128) {
+    take_balance(env, card, amount);
+    let next_spent = read_spent(env, card).checked_add(amount).unwrap_or_else(|| fail(env, Error::Overflow));
     write_spent(env, card, next_spent);
 }
 
@@ -377,17 +382,8 @@ impl FareEngine {
         if amount <= 0 {
             fail(&env, Error::InvalidAmount);
         }
-        let spent = read_spent(&env, card);
-        let cap = cfg_of(&env).daily_cap;
-        let room = cap.checked_sub(spent).unwrap_or_else(|| fail(&env, Error::Overflow));
-        if spent >= cap || amount > room {
-            fail(&env, Error::CapReached);
-        }
-        let balance = read_bal(&env, card);
-        if balance < amount {
-            fail(&env, Error::InsufficientBalance);
-        }
-        debit_card(&env, card, amount);
+        // Taxi fares are not part of the bus and train daily cap.
+        take_balance(&env, card, amount);
         transfer_to_settlement(&env, amount);
     }
 
