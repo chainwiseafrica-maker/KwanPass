@@ -48,9 +48,17 @@ exceeded. The last tap of the day may be partial. A tap that would charge 0
 because the cap is already spent is rejected. If the card balance is below
 that charge, the tap is rejected and no state changes.
 
-`debit_for_taxi` charges the exact quoted fare. It counts toward the same
-daily cap. If the quote is above the remaining cap, or above the card balance,
-the whole trip is rejected. A taxi quote is not partial.
+`debit_for_taxi` charges the exact quoted fare. It does not count toward the
+daily cap and it does not write `Spent`. A taxi is rejected only when the card
+is blocked, the caller is not the linked taxi contract, the amount is not
+positive, or the card balance is below the fare. A taxi quote is not partial.
+
+## 2026-11-26 — Daily cap is bus and train only
+
+The 20 GHS cap limits bus and train taps. A taxi fare is charged in full from
+the card balance and does not reduce the cap remaining for later taps. The
+owner set this so a metered ride can exceed 20 GHS after the rider has already
+used the bus and train allowance.
 
 The 50% train discount applies when a train tap on a card happens at ledger
 time `t` and that card has a bus tap at `t0` with `t >= t0` and

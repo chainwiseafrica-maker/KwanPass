@@ -1,0 +1,160 @@
+import {
+  capRemaining,
+  createClients,
+  defaultNetwork,
+  explainError,
+  loadHistory,
+  parseCardId,
+  parseGhs,
+  readBalance,
+  readPending,
+  signerFromSecret,
+  submitBlock,
+  submitPayTrip,
+  submitTap,
+  submitTopUp,
+  submitWithdraw,
+  tapEventForTx,
+  type ErrorScope,
+} from "@kwanpass/clients";
+import { loadDemoSecrets, type DemoSecrets } from "./secrets.js";
+
+const clients = createClients(defaultNetwork);
+
+let secrets: DemoSecrets | null = null;
+let secretError = "Demo keys are not loaded.";
+
+try {
+  secrets = loadDemoSecrets(defaultNetwork);
+  secretError = "";
+} catch (error) {
+  secretError = error instanceof Error ? error.message : "Demo keys are not loaded.";
+}
+
+function json(status: number, body: unknown): { status: number; body: unknown } {
+  return { status, body };
+}
+
+function requireSecrets(): DemoSecrets {
+  if (!secrets) throw new Error(secretError);
+  return secrets;
+}
+
+async function readJson(raw: string): Promise<Record<string, unknown>> {
+  if (!raw.trim()) return {};
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("Expected a JSON object.");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function asString(source: Record<string, unknown>, key: string): string {
+  const value = source[key];
+  if (typeof value !== "string" && typeof value !== "number") {
+    throw new Error(`Missing ${key}.`);
+  }
+  return String(value);
+}
+
+export async function handleDemoApi(
+  method: string,
+  pathname: string,
+  rawBody: string,
+): Promise<{ status: number; body: unknown }> {
+  try {
+    if (method === "GET" && pathname === "/api/health") {
+      return json(200, { ok: true, network: "testnet" });
+    }
+    if (method === "GET" && pathname === "/api/demo/ready") {
+      return secrets
+        ? json(200, { ok: true })
+        : json(503, { ok: false, error: secretError });
+    }
+    if (method !== "POST") return json(404, { error: "Not found." });
+
+    const body = await readJson(rawBody);
+    const keys = requireSecrets();
+
+    if (pathname === "/api/demo/top-up") {
+      const card = parseCardId(asString(body, "card"));
+      const amount = parseGhs(asString(body, "ghs"));
+      const signer = signerFromSecret(keys.pool, defaultNetwork.networkPassphrase);
+      const sent = await submitTopUp(clients, signer, card, amount);
+      const balance = await readBalance(clients, card);
+      return json(200, { txHash: sent.hash, balance: balance.toString() });
+    }
+
+    if (pathname === "/api/demo/block") {
+      const card = parseCardId(asString(body, "card"));
+      const blocked = body.blocked === true;
+      const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
+      const sent = await submitBlock(clients, signer, card, blocked);
+      return json(200, { txHash: sent.hash, blocked });
+    }
+
+    if (pathname === "/api/demo/tap") {
+      const card = parseCardId(asString(body, "card"));
+      const mode = Number(body.mode);
+      const km = Number(body.km);
+      if (mode !== 1 && mode !== 2) throw new Error("Choose bus or train.");
+      if (!Number.isInteger(km) || km < 0) throw new Error("Enter kilometres as a whole number.");
+      const signer = signerFromSecret(keys.validator, defaultNetwork.networkPassphrase);
+      const sent = await submitTap(clients, signer, card, mode, km);
+      let event = null;
+      let history = await loadHistory(clients, card);
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        event = await tapEventForTx(clients, sent.hash);
+        history = await loadHistory(clients, card);
+        if (event && history.some((entry) => entry.txHash === sent.hash)) break;
+        await new Promise((resolve) => setTimeout(resolve, 750));
+      }
+      return json(200, {
+        txHash: sent.hash,
+        charged: sent.result.toString(),
+        discounted: event?.discounted ?? false,
+        mode,
+        capRemaining: capRemaining(history).toString(),
+      });
+    }
+
+    if (pathname === "/api/demo/pay-trip") {
+      const card = parseCardId(asString(body, "card"));
+      const metres = Number(body.metres);
+      const waitSecs = Number(body.waitSecs);
+      if (!Number.isInteger(metres) || metres < 0) throw new Error("Enter metres as a whole number.");
+      if (!Number.isInteger(waitSecs) || waitSecs < 0) throw new Error("Enter waiting time as whole seconds.");
+      const signer = signerFromSecret(keys.driver, defaultNetwork.networkPassphrase);
+      const before = await readPending(clients, signer.publicKey ?? "");
+      const sent = await submitPayTrip(clients, signer, card, metres, waitSecs);
+      const pending = await readPending(clients, signer.publicKey ?? "");
+      return json(200, {
+        txHash: sent.hash,
+        charged: sent.result.toString(),
+        pending: pending.toString(),
+        payout: (pending - before).toString(),
+      });
+    }
+
+    if (pathname === "/api/demo/withdraw") {
+      const signer = signerFromSecret(keys.driver, defaultNetwork.networkPassphrase);
+      const sent = await submitWithdraw(clients, signer);
+      const pending = await readPending(clients, signer.publicKey ?? "");
+      return json(200, {
+        txHash: sent.hash,
+        amount: sent.result.toString(),
+        pending: pending.toString(),
+      });
+    }
+
+    return json(404, { error: "Not found." });
+  } catch (error) {
+    const scope: ErrorScope = pathname.includes("pay-trip")
+      ? "payment"
+      : pathname.includes("withdraw")
+        ? "settlement"
+        : "fare";
+    const message = error instanceof SyntaxError ? "The request was not valid JSON." : explainError(error, scope);
+    return json(400, { error: message });
+  }
+}

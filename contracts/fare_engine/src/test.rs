@@ -243,27 +243,51 @@ fn tap_requires_validator_auth() {
 }
 
 #[test]
-fn only_taxi_can_debit_and_exact_amount_hits_the_cap() {
+fn taxi_debit_skips_the_daily_cap() {
     let env = Env::default();
     let world = world(&env);
-    fund(&world, 30, 300_000_000);
+    let mut cfg = FareCfg::defaults();
+    cfg.daily_cap = 50_000_000;
+    cfg.bus_fare = 50_000_000;
+    world.fare.set_cfg(&world.admin, &cfg);
+    fund(&world, 30, 500_000_000);
     assert_contract_err(
         world.fare.try_debit_for_taxi(&world.stranger, &30, &10),
         Error::Unauthorized,
     );
-    let mut cfg = FareCfg::defaults();
-    cfg.daily_cap = 20_000_000;
-    world.fare.set_cfg(&world.admin, &cfg);
+    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_BUS, &0), 50_000_000);
+    assert_contract_err(world.fare.try_tap(&world.validator, &30, &MODE_BUS, &0), Error::CapReached);
+
     let taxi = Address::generate(&env);
     world.fare.set_taxi_tariff(&world.admin, &taxi);
-    assert_contract_err(
-        world.fare.try_debit_for_taxi(&taxi, &30, &20_000_001),
-        Error::CapReached,
-    );
-    assert_eq!(world.fare.balance(&30), 300_000_000);
-    world.fare.debit_for_taxi(&taxi, &30, &20_000_000);
-    assert_eq!(world.fare.balance(&30), 280_000_000);
-    assert_contract_err(world.fare.try_debit_for_taxi(&taxi, &30, &1), Error::CapReached);
+    // 3.2 km and 4 minutes of waiting, charged in full after the cap is used up.
+    world.fare.debit_for_taxi(&taxi, &30, &216_000_000);
+    assert_eq!(world.fare.balance(&30), 500_000_000 - 50_000_000 - 216_000_000);
+    // The bus cap is unchanged, so another bus is still rejected.
+    assert_contract_err(world.fare.try_tap(&world.validator, &30, &MODE_BUS, &0), Error::CapReached);
+    assert_contract_err(world.fare.try_tap(&world.validator, &30, &MODE_TRAIN, &0), Error::CapReached);
+
+    world.fare.set_card_blocked(&world.admin, &30, &true);
+    assert_contract_err(world.fare.try_debit_for_taxi(&taxi, &30, &1), Error::CardBlocked);
+    assert_eq!(world.fare.balance(&30), 234_000_000);
+}
+
+#[test]
+fn taxi_debit_rejects_a_short_balance_without_touching_the_cap() {
+    let env = Env::default();
+    let world = world(&env);
+    let mut cfg = FareCfg::defaults();
+    cfg.daily_cap = 50_000_000;
+    cfg.bus_fare = 50_000_000;
+    world.fare.set_cfg(&world.admin, &cfg);
+    fund(&world, 31, 10);
+    let taxi = Address::generate(&env);
+    world.fare.set_taxi_tariff(&world.admin, &taxi);
+    assert_contract_err(world.fare.try_debit_for_taxi(&taxi, &31, &11), Error::InsufficientBalance);
+    assert_eq!(world.fare.balance(&31), 10);
+    fund(&world, 31, 50_000_000);
+    assert_eq!(world.fare.tap(&world.validator, &31, &MODE_BUS, &0), 50_000_000);
+    assert_contract_err(world.fare.try_tap(&world.validator, &31, &MODE_BUS, &0), Error::CapReached);
 }
 
 #[test]

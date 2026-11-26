@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="KwanPass">
+  <rect width="64" height="64" rx="14" fill="#0c5c34"/>
+  <rect x="0" y="46" width="64" height="6" fill="#f2c14e"/>
+  <rect x="0" y="52" width="64" height="6" fill="#9d1c2b"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="#f6f3ea">K</text>
+</svg>
