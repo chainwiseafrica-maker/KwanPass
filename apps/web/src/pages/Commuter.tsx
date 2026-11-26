@@ -10,7 +10,7 @@ import {
   readBalance,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { demoBlock, demoTopUp } from "../api";
+import { demoBlock, initiateTopUp, paymentStatus } from "../api";
 import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
 
@@ -24,10 +24,15 @@ export function CommuterPage() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [qr, setQr] = useState("");
   const [ghs, setGhs] = useState("50");
+  const [method, setMethod] = useState<"momo" | "card">("momo");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [paymentRef, setPaymentRef] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"idle" | "pending" | "confirmed">("idle");
+  const [checkout, setCheckout] = useState<string | null>(null);
+  const [sandbox, setSandbox] = useState(true);
 
   const payload = useMemo(() => encodeCardPayload(card), [card]);
 
@@ -59,15 +64,49 @@ export function CommuterPage() {
     }
   }
 
+  useEffect(() => {
+    if (!paymentRef || phase !== "pending") return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const status = await paymentStatus(paymentRef);
+        if (stop || status.status === "pending" || status.status === "processing") return;
+        if (status.status === "credited" && status.tx_hash) {
+          setPhase("confirmed");
+          setTxHash(status.tx_hash);
+          setMessage(`Added ${ghs} KGHS.`);
+          if (clients) {
+            setBalance(await readBalance(clients, card));
+            setHistory(await loadHistory(clients, card));
+          }
+          return;
+        }
+        setPhase("idle");
+        setBad("The payment was declined.");
+      } catch {
+        // The next poll retries while Testnet is still confirming.
+      }
+    };
+    void tick();
+    const timer = window.setInterval(() => void tick(), 2000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [paymentRef, phase, clients, card, ghs]);
+
   async function topUp() {
     setBusy(true);
     setBad(null);
+    setMessage(null);
+    setTxHash(null);
     try {
-      const result = await demoTopUp(card.toString(), ghs);
-      setBalance(BigInt(result.balance));
-      setTxHash(result.txHash);
-      setMessage(`Added ${ghs} KGHS.`);
-      if (clients) setHistory(await loadHistory(clients, card));
+      const result = await initiateTopUp({ card: card.toString(), amount: ghs, method });
+      setPaymentRef(result.payment_ref);
+      setSandbox(result.sandbox);
+      setCheckout(result.sandbox ? `/sandbox/pay/${result.payment_ref}` : result.confirmation_url);
+      setPhase("pending");
+      setMessage(result.sandbox ? "Approve the sandbox payment to credit the card." : "Finish the anchor deposit. The balance updates after the webhook.");
     } catch (error) {
       setBad(error instanceof Error ? error.message : "Top up failed.");
     } finally {
@@ -120,8 +159,12 @@ export function CommuterPage() {
           </p>
         </section>
         <section className="panel stack">
-          <h2>Top up (Demo MoMo/Card)</h2>
-          <p className="hint">A local demo service pays from the Testnet pool. It does not charge a real wallet.</p>
+          <h2>Top up</h2>
+          <p className="hint">MoMo or card. The sandbox is labelled TEST and credits KGHS only after a signed webhook.</p>
+          <div className="segment" role="group" aria-label="Payment method">
+            <button type="button" data-testid="method-momo" aria-pressed={method === "momo"} onClick={() => setMethod("momo")}>MoMo</button>
+            <button type="button" data-testid="method-card" aria-pressed={method === "card"} onClick={() => setMethod("card")}>Card</button>
+          </div>
           <div className="row">
             {amounts.map((amount) => (
               <button key={amount} className="button secondary grow" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
@@ -129,9 +172,15 @@ export function CommuterPage() {
               </button>
             ))}
           </div>
-          <button className="button wide" type="button" data-testid="topup" disabled={busy} onClick={topUp}>
-            {busy ? "Submitting…" : `Top up ${ghs} KGHS`}
+          <button className="button wide" type="button" data-testid="topup" disabled={busy || phase === "pending"} onClick={() => void topUp()}>
+            {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Top up ${ghs} KGHS`}
           </button>
+          {phase === "pending" && checkout && sandbox ? (
+            <iframe className="sandbox-frame" title="Sandbox checkout" data-testid="sandbox-frame" src={checkout} />
+          ) : null}
+          {phase === "pending" && checkout && !sandbox ? (
+            <a href={checkout} target="_blank" rel="noreferrer">Continue at the anchor</a>
+          ) : null}
         </section>
         {message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
         {bad ? <Banner kind="bad">{bad}</Banner> : null}

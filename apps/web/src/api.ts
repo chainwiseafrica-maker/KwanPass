@@ -6,7 +6,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   });
   const payload = (await response.json()) as { error?: string };
   if (!response.ok) {
-    throw new Error(payload.error || "The demo service rejected the request.");
+    throw new Error(payload.error || "The service rejected the request.");
+  }
+  return payload as T;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  const payload = (await response.json()) as { error?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || "The service rejected the request.");
   }
   return payload as T;
 }
@@ -102,6 +111,47 @@ export function demoSetSplit(body: {
 
 export function demoOperatorWithdraw(): Promise<TxResult & { amount: string; pending: string }> {
   return post("/api/demo/withdraw-operator", {});
+}
+
+export interface TopUpStart {
+  payment_ref: string;
+  status: string;
+  card: string;
+  amount: string;
+  method: "momo" | "card";
+  tx_hash: string | null;
+  sandbox: boolean;
+  confirmation_url: string;
+}
+
+export function initiateTopUp(body: { card: string; amount: string; method: "momo" | "card" }): Promise<TopUpStart> {
+  return post("/api/topup/initiate", body);
+}
+
+export function paymentStatus(ref: string): Promise<TopUpStart> {
+  return get(`/api/payments/${encodeURIComponent(ref)}`);
+}
+
+export interface CashoutResult {
+  ok: true;
+  sandbox: true;
+  role: "driver" | "operator";
+  payout_ref: string;
+  phone: string;
+  amount: string;
+  tx_hash: string;
+  recipient: string;
+  receipt: {
+    title: string;
+    network: string;
+    reference: string;
+    amount_stroops: string;
+    tx_hash: string;
+  };
+}
+
+export function requestCashout(body: { role: "driver" | "operator"; phone: string }): Promise<CashoutResult> {
+  return post("/api/cashout", body);
 }
 
 export async function demoReady(): Promise<string | null> {

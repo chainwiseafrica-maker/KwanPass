@@ -10,9 +10,10 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
-import { demoReady } from "../api";
+import { demoReady, requestCashout, type CashoutResult } from "../api";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
+import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 
@@ -48,6 +49,9 @@ export function OpsPage() {
   const [updated, setUpdated] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [ready, setReady] = useState<string | null>(null);
+  const [phone, setPhone] = useState("0244123456");
+  const [cashBusy, setCashBusy] = useState(false);
+  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
 
   const refresh = useCallback(async () => {
     if (!clients) return;
@@ -81,6 +85,21 @@ export function OpsPage() {
   useEffect(() => {
     demoReady().then(setReady).catch(() => setReady("Demo mode is not configured."));
   }, []);
+
+  async function cashOut() {
+    setCashBusy(true);
+    setBad(null);
+    setReceipt(null);
+    try {
+      const result = await requestCashout({ role: "operator", phone });
+      setReceipt(result);
+      await refresh();
+    } catch (error) {
+      setBad(error instanceof Error ? error.message : "Cash out failed.");
+    } finally {
+      setCashBusy(false);
+    }
+  }
 
   async function connect() {
     try {
@@ -121,6 +140,18 @@ export function OpsPage() {
               <dt>Union</dt><dd>{formatGhs(pending.union)} KGHS</dd>
               <dt>Platform</dt><dd>{formatGhs(pending.platform)} KGHS</dd>
             </dl>
+          </section>
+          <section className="panel stack">
+            <h2>Operator cash out</h2>
+            <p className="hint">Withdraws the operator pending balance on Testnet, then writes a sandbox MoMo receipt.</p>
+            <label>
+              MoMo number
+              <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+            </label>
+            <button className="button" type="button" data-testid="ops-cashout" disabled={cashBusy} onClick={() => void cashOut()}>
+              {cashBusy ? "Submitting…" : "Cash out to MoMo"}
+            </button>
+            {receipt ? <CashoutReceipt result={receipt} /> : null}
           </section>
           <section className="panel stack">
             <h2>Event feed</h2>
