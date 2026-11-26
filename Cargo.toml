@@ -1,11 +1,23 @@
 [workspace]
 resolver = "2"
 members = ["contracts/*"]
+# kwanpass pins soroban-sdk 30.0.0. The Testnet pin is 30.0.0-rc.1, and
+# Cargo will not resolve both in one workspace. The crate stays on disk.
+exclude = ["contracts/kwanpass"]
+
+[workspace.dependencies]
+soroban-sdk = "=30.0.0-rc.1"
 
 [profile.release]
 opt-level = "z"
 overflow-checks = true
-lto = true
-codegen-units = 1
-panic = "abort"
+debug = 0
 strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

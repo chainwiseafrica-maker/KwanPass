@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+  "default_agent": "plan",
+  "mcp": {
+    "stellar-docs": {
+      "type": "remote",
+      "url": "https://developers.stellar.org/mcp",
+      "enabled": true
+    }
+  }
+}

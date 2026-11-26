@@ -1,0 +1,17 @@
+[package]
+name = "taxi_tariff"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+fare_engine = { path = "../fare_engine" }
+settlement = { path = "../settlement", features = ["testutils"] }
