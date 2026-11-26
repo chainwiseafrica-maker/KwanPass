@@ -38,6 +38,9 @@ importers:
       react-router-dom:
         specifier: ^7.9.6
         version: 7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
     devDependencies:
       '@types/node':
         specifier: ^24.19.4
@@ -60,9 +63,6 @@ importers:
       playwright:
         specifier: ^1.57.0
         version: 1.65.1
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -94,6 +94,9 @@ importers:
       '@stellar/stellar-sdk':
         specifier: 17.4.0
         version: 17.4.0
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       zod:
         specifier: ^3.25.76
         version: 3.25.76
@@ -107,9 +110,6 @@ importers:
       supertest:
         specifier: ^7.1.4
         version: 7.3.2
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

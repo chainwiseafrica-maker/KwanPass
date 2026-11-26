@@ -102,6 +102,23 @@ export class PaymentStore {
     return asPayment(this.db.prepare(`SELECT * FROM payments WHERE payment_ref = ?`).get(ref));
   }
 
+  /** Pending and credited top-ups since `sinceMs`, optionally for one card. Failed rows are ignored. */
+  openTopUpStroops(sinceMs: number, card?: string): bigint {
+    const rows = card
+      ? this.db
+          .prepare(`SELECT amount FROM payments WHERE created_at >= ? AND card = ? AND status != 'failed'`)
+          .all(sinceMs, card)
+      : this.db.prepare(`SELECT amount FROM payments WHERE created_at >= ? AND status != 'failed'`).all(sinceMs);
+    let total = 0n;
+    if (!Array.isArray(rows)) return total;
+    for (const row of rows) {
+      if (row && typeof row === "object" && "amount" in row) {
+        total += BigInt(String((row as { amount: unknown }).amount));
+      }
+    }
+    return total;
+  }
+
   /** Move pending -> processing. One caller wins. */
   claim(ref: string, now: number): "claimed" | "missing" | "credited" | "failed" | "processing" {
     const existing = this.getPayment(ref);

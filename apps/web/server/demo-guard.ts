@@ -1,0 +1,64 @@
+import { formatGhs, parseGhs } from "@kwanpass/clients";
+
+export function demoEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const flag = (env.DEMO_MODE ?? "").trim().toLowerCase();
+  return flag === "1" || flag === "true" || flag === "yes";
+}
+
+/** Per-request top-up ceiling while demo mode is on. Null when demo mode is off. */
+export function demoMaxTopUp(env: NodeJS.ProcessEnv = process.env): bigint | null {
+  if (!demoEnabled(env)) return null;
+  return parseGhs(env.DEMO_MAX_TOPUP_GHS || "100");
+}
+
+/** Error text when the body exceeds the demo cap. Null when the amount is allowed or not yet valid JSON. */
+export function topUpOverCap(rawBody: string, field: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const cap = demoMaxTopUp(env);
+  if (cap === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const value = (parsed as Record<string, unknown>)[field];
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  try {
+    const amount = parseGhs(String(value));
+    if (amount > cap) return `Demo top-up is capped at ${formatGhs(cap)} KGHS.`;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function createLimiter(limit: number, now: () => number = Date.now): (key: string) => boolean {
+  const hits = new Map<string, number[]>();
+  return (key: string) => {
+    if (limit <= 0) return true;
+    const stamp = now();
+    const recent = (hits.get(key) ?? []).filter((item) => stamp - item < 60_000);
+    if (recent.length >= limit) {
+      hits.set(key, recent);
+      return false;
+    }
+    recent.push(stamp);
+    hits.set(key, recent);
+    return true;
+  };
+}
+
+export function clientAddress(forwarded: string | undefined, socket: string | undefined): string {
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return socket || "local";
+}
+
+export function originAllowed(origin: string | undefined, allowed: readonly string[]): string | null {
+  if (!origin) return null;
+  const normalized = origin.replace(/\/$/, "");
+  return allowed.includes(normalized) ? normalized : null;
+}

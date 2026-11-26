@@ -1,3 +1,5 @@
+import { apiPath, signerPath } from "./endpoints";
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
@@ -25,11 +27,11 @@ export interface TxResult {
 }
 
 export function demoTopUp(card: string, ghs: string): Promise<TxResult & { balance: string }> {
-  return post("/api/demo/top-up", { card, ghs });
+  return post(signerPath("/api/demo/top-up"), { card, ghs });
 }
 
 export function demoBlock(card: string, blocked: boolean): Promise<TxResult & { blocked: boolean }> {
-  return post("/api/demo/block", { card, blocked });
+  return post(signerPath("/api/demo/block"), { card, blocked });
 }
 
 export function demoTap(
@@ -37,7 +39,7 @@ export function demoTap(
   mode: number,
   km: number,
 ): Promise<TxResult & { charged: string; discounted: boolean; capRemaining: string }> {
-  return post("/api/demo/tap", { card, mode, km });
+  return post(signerPath("/api/demo/tap"), { card, mode, km });
 }
 
 export function demoPayTrip(
@@ -45,11 +47,11 @@ export function demoPayTrip(
   metres: number,
   waitSecs: number,
 ): Promise<TxResult & { charged: string; pending: string; payout: string }> {
-  return post("/api/demo/pay-trip", { card, metres, waitSecs });
+  return post(signerPath("/api/demo/pay-trip"), { card, metres, waitSecs });
 }
 
 export function demoWithdraw(): Promise<TxResult & { amount: string; pending: string }> {
-  return post("/api/demo/withdraw", {});
+  return post(signerPath("/api/demo/withdraw"), {});
 }
 
 export interface DemoTapRow {
@@ -68,7 +70,7 @@ export interface DemoTapResult {
 }
 
 export function demoTapBatch(taps: DemoTapRow[]): Promise<TxResult & { results: DemoTapResult[] }> {
-  return post("/api/demo/tap-batch", { taps });
+  return post(signerPath("/api/demo/tap-batch"), { taps });
 }
 
 export function demoSetCfg(body: {
@@ -78,7 +80,7 @@ export function demoSetCfg(body: {
   discountBps: number;
   windowSecs: string;
 }): Promise<TxResult> {
-  return post("/api/demo/set-cfg", body);
+  return post(signerPath("/api/demo/set-cfg"), body);
 }
 
 export function demoSetTariff(body: {
@@ -88,7 +90,7 @@ export function demoSetTariff(body: {
   perKm: string;
   perMinWait: string;
 }): Promise<TxResult> {
-  return post("/api/demo/set-tariff", body);
+  return post(signerPath("/api/demo/set-tariff"), body);
 }
 
 export function demoRegisterValidator(body: {
@@ -96,7 +98,7 @@ export function demoRegisterValidator(body: {
   operator: string;
   active: boolean;
 }): Promise<TxResult> {
-  return post("/api/demo/register-validator", body);
+  return post(signerPath("/api/demo/register-validator"), body);
 }
 
 export function demoSetSplit(body: {
@@ -106,11 +108,11 @@ export function demoSetSplit(body: {
   unionBps: number;
   platformBps: number;
 }): Promise<TxResult> {
-  return post("/api/demo/set-split", body);
+  return post(signerPath("/api/demo/set-split"), body);
 }
 
 export function demoOperatorWithdraw(): Promise<TxResult & { amount: string; pending: string }> {
-  return post("/api/demo/withdraw-operator", {});
+  return post(signerPath("/api/demo/withdraw-operator"), {});
 }
 
 export interface TopUpStart {
@@ -125,11 +127,11 @@ export interface TopUpStart {
 }
 
 export function initiateTopUp(body: { card: string; amount: string; method: "momo" | "card" }): Promise<TopUpStart> {
-  return post("/api/topup/initiate", body);
+  return post(signerPath("/api/topup/initiate"), body);
 }
 
 export function paymentStatus(ref: string): Promise<TopUpStart> {
-  return get(`/api/payments/${encodeURIComponent(ref)}`);
+  return get(apiPath(`/api/payments/${encodeURIComponent(ref)}`));
 }
 
 export interface CashoutResult {
@@ -151,11 +153,11 @@ export interface CashoutResult {
 }
 
 export function requestCashout(body: { role: "driver" | "operator"; phone: string }): Promise<CashoutResult> {
-  return post("/api/cashout", body);
+  return post(signerPath("/api/cashout"), body);
 }
 
 export async function demoReady(): Promise<string | null> {
-  const response = await fetch("/api/demo/ready");
+  const response = await fetch(signerPath("/api/demo/ready"));
   const payload = (await response.json()) as { ok?: boolean; error?: string };
   return payload.ok ? null : payload.error || "Demo mode is not configured.";
 }

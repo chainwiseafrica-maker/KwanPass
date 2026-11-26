@@ -14,6 +14,7 @@ import {
   validTestPan,
 } from "./sandbox.js";
 import type { ChainPort } from "./chain.js";
+import { utcDayStart, type DemoPolicy } from "./demo.js";
 import type { PaymentRow, PaymentStore } from "./store.js";
 
 const MAX_TOPUP = 100_000_000_000n;
@@ -55,6 +56,7 @@ export interface AppDeps {
   log?: Logger;
   allowedOrigins?: string[];
   signerReady?: boolean;
+  demo?: DemoPolicy | null;
 }
 
 interface WebhookResult {
@@ -196,7 +198,7 @@ export function createApp(deps: AppDeps): Server {
       if (method === "OPTIONS") {
         return send(res, 204, "", "text/plain; charset=utf-8", extra);
       }
-      const ip = req.socket.remoteAddress ?? "local";
+      const ip = clientIp(req);
       if (method === "POST" && !allow(ip)) {
         return send(res, 429, { error: "Too many requests. Wait a minute and try again." }, "application/json; charset=utf-8", extra);
       }
@@ -206,6 +208,8 @@ export function createApp(deps: AppDeps): Server {
           ok: true,
           service: "kwanpass-api",
           network: "testnet",
+          demo: Boolean(deps.demo),
+          ...(deps.demo ? { maxTopUp: formatGhs(deps.demo.maxTopUp) } : {}),
           payments: deps.sep24 ? "sep24-or-sandbox" : "sandbox",
           sep24: Boolean(deps.sep24),
           signer: deps.signerReady === false ? "missing" : "ready",
@@ -227,6 +231,7 @@ export function createApp(deps: AppDeps): Server {
         const card = parseCardId(String(parsed.data.card));
         const amount = parseGhs(String(parsed.data.amount));
         if (amount <= 0n || amount > MAX_TOPUP) throw new ApiError(400, "Enter an amount between 0.0000001 and 10000 KGHS.");
+        if (deps.demo) await enforceDemoTopUp(deps, card.toString(), amount, now);
         const created = now();
         const paymentRef = `kp_${randomBytes(12).toString("hex")}`;
         const row: PaymentRow = {
@@ -361,6 +366,46 @@ export function createApp(deps: AppDeps): Server {
       return send(res, 400, { error: redact(message) }, "application/json; charset=utf-8", extra);
     }
   });
+}
+
+async function enforceDemoTopUp(
+  deps: AppDeps,
+  card: string,
+  amount: bigint,
+  now: () => number,
+): Promise<void> {
+  const demo = deps.demo;
+  if (!demo) return;
+  if (amount > demo.maxTopUp) {
+    throw new ApiError(400, `Demo top-up is capped at ${formatGhs(demo.maxTopUp)} KGHS.`);
+  }
+  const start = utcDayStart(now());
+  if (deps.store.openTopUpStroops(start, card) + amount > demo.cardDaily) {
+    throw new ApiError(429, `This card has reached the demo top-up limit of ${formatGhs(demo.cardDaily)} KGHS today.`);
+  }
+  if (deps.store.openTopUpStroops(start) + amount > demo.globalDaily) {
+    throw new ApiError(429, `The public demo has reached today's top-up limit of ${formatGhs(demo.globalDaily)} KGHS.`);
+  }
+  if (demo.poolReserve <= 0n) return;
+  if (!deps.chain.poolBalance) throw new ApiError(503, "Demo mode cannot read the pool balance.");
+  let balance: bigint;
+  try {
+    balance = await deps.chain.poolBalance();
+  } catch {
+    throw new ApiError(503, "Demo mode cannot read the pool balance.");
+  }
+  if (balance < amount + demo.poolReserve) {
+    throw new ApiError(400, "The demo pool reserve would be crossed. Try a smaller top-up later.");
+  }
+}
+
+function clientIp(req: IncomingMessage): string {
+  const forwarded = header(req, "x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.socket.remoteAddress ?? "local";
 }
 
 function redact(message: string): string {

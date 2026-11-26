@@ -12,6 +12,7 @@ export function App() {
   return (
     <div className={wide ? "app wide" : "app"}>
       <div className="kente" />
+      <p className="testnet-flag" role="status">Stellar Testnet · demo KGHS is not real money</p>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/commuter" element={<CommuterPage />} />

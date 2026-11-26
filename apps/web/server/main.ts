@@ -1,20 +1,79 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
+import { TESTNET_PASSPHRASE, defaultNetwork } from "@kwanpass/clients";
 import { handleDemoApi } from "./demo-api.js";
+import { clientAddress, createLimiter, demoEnabled, demoMaxTopUp, originAllowed } from "./demo-guard.js";
 
-const port = Number(process.env.DEMO_API_PORT ?? 8787);
+const port = Number(process.env.PORT || process.env.DEMO_API_PORT || 8787);
+const host = process.env.HOST || "127.0.0.1";
+const defaultOrigins = ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173"];
+const allowedOrigins = (process.env.APP_ORIGINS ?? defaultOrigins.join(","))
+  .split(",")
+  .map((item) => item.trim().replace(/\/$/, ""))
+  .filter((item) => item.length > 0);
+
+if (demoEnabled()) {
+  demoMaxTopUp();
+  if (defaultNetwork.networkPassphrase !== TESTNET_PASSPHRASE || !defaultNetwork.rpcUrl.includes("testnet")) {
+    console.error("Demo mode only runs on Stellar Testnet.");
+    process.exit(1);
+  }
+}
+
+const postLimit = demoEnabled() ? Number(process.env.DEMO_RATE_LIMIT_PER_MINUTE || 30) : 0;
+const allowPost = createLimiter(postLimit);
+
+function corsHeaders(req: IncomingMessage): Record<string, string> {
+  const origin = originAllowed(header(req, "origin"), allowedOrigins);
+  if (!origin) return {};
+  return {
+    "access-control-allow-origin": origin,
+    vary: "Origin",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "600",
+  };
+}
+
+function header(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  const method = req.method ?? "GET";
+  const extra = corsHeaders(req);
+  if (method === "OPTIONS") {
+    res.writeHead(204, extra);
+    res.end();
+    return;
+  }
   const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(Buffer.from(chunk));
-  const result = await handleDemoApi(req.method ?? "GET", url.pathname, Buffer.concat(chunks).toString("utf8"));
+  let size = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.from(chunk);
+    size += buf.length;
+    if (size > 16_384) {
+      res.writeHead(413, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra });
+      res.end(JSON.stringify({ error: "Request is too large." }));
+      return;
+    }
+    chunks.push(buf);
+  }
+  if (method === "POST" && !allowPost(clientAddress(header(req, "x-forwarded-for"), req.socket.remoteAddress))) {
+    res.writeHead(429, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra });
+    res.end(JSON.stringify({ error: "Too many requests. Wait a minute and try again." }));
+    return;
+  }
+  const result = await handleDemoApi(method, url.pathname, Buffer.concat(chunks).toString("utf8"));
   res.writeHead(result.status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
+    ...extra,
   });
   res.end(JSON.stringify(result.body));
 });
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`demo api http://127.0.0.1:${port}`);
+server.listen(port, host, () => {
+  console.log(`demo api http://${host}:${port}`);
 });

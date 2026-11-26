@@ -9,6 +9,7 @@ import {
   readSpentToday,
 } from "@kwanpass/clients";
 import { demoReady, initiateTopUp, paymentStatus } from "../api";
+import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard, OUTBOX_RESET_EVENT } from "../demo-card";
 import { hasPitchRoom, nextDemoCard } from "../fresh-card";
 import { clearOutbox } from "../offline-db";
@@ -58,7 +59,7 @@ export function DemoControl() {
     const tick = async () => {
       try {
         const [api, signer] = await Promise.all([
-          fetch("/api/health").then(async (response) => {
+          fetch(apiPath("/api/health")).then(async (response) => {
             if (!response.ok) return "unreachable";
             const body = (await response.json()) as { ok?: boolean; signer?: string };
             if (!body.ok) return "unreachable";
@@ -101,7 +102,7 @@ export function DemoControl() {
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const started = await initiateTopUp({ card: card.toString(), amount: "50", method: "momo" });
-      const approved = await fetch(`/sandbox/pay/${started.payment_ref}`, {
+      const approved = await fetch(started.confirmation_url, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ action: "approve", phone: "0244123456" }),

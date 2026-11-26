@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4173"
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "start:signer": "node --disable-warning=ExperimentalWarning --import tsx server/main.ts"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
@@ -18,7 +19,8 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.6"
+    "react-router-dom": "^7.9.6",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
@@ -28,7 +30,6 @@
     "@vitejs/plugin-react": "^5.1.1",
     "concurrently": "^10.0.7",
     "playwright": "^1.57.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.2.4",
     "vitest": "^3.2.4"

@@ -1,16 +1,19 @@
 import {
   createClients,
   defaultNetwork,
+  parseGhs,
   signerFromSecret,
   submitTopUp,
   submitWithdraw,
   type PublicConfig,
 } from "@kwanpass/clients";
+import { Horizon } from "@stellar/stellar-sdk";
 import type { CashoutRole } from "./store.js";
 
 export interface ChainPort {
   topUp(card: bigint, amount: bigint): Promise<{ hash: string }>;
   withdraw(role: CashoutRole): Promise<{ hash: string; amount: bigint; recipient: string }>;
+  poolBalance?(): Promise<bigint>;
 }
 
 export function networkFromEnv(env: Record<string, string | undefined>): PublicConfig {
@@ -51,6 +54,7 @@ export function createChain(env: Record<string, string | undefined>): ChainPort 
   const pool = signerFromSecret(poolSecret, network.networkPassphrase);
   const driver = signerFromSecret(driverSecret, network.networkPassphrase);
   const operator = signerFromSecret(operatorSecret, network.networkPassphrase);
+  const horizon = new Horizon.Server(env.HORIZON_URL || "https://horizon-testnet.stellar.org");
   if (pool.publicKey !== network.accounts.pool) {
     throw new Error("POOL_SECRET does not match the published pool account.");
   }
@@ -74,7 +78,19 @@ export function createChain(env: Record<string, string | undefined>): ChainPort 
         recipient: signer.publicKey ?? "",
       };
     },
+    async poolBalance() {
+      const account = await horizon.loadAccount(network.accounts.pool);
+      return kghsBalance(account.balances, network.accounts.issuer);
+    },
   };
+}
+
+function kghsBalance(balances: Horizon.HorizonApi.BalanceLine[], issuer: string): bigint {
+  for (const row of balances) {
+    if (row.asset_type !== "credit_alphanum4" && row.asset_type !== "credit_alphanum12") continue;
+    if (row.asset_code === "KGHS" && row.asset_issuer === issuer) return parseGhs(row.balance);
+  }
+  return 0n;
 }
 
 function required(env: Record<string, string | undefined>, key: string): string {

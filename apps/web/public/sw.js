@@ -1,8 +1,17 @@
-const CACHE = "kwanpass-shell-v2";
-const SHELL = ["/", "/commuter", "/validator", "/driver", "/ops", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
+const CACHE = "kwanpass-shell-v3";
+
+function scopePath() {
+  const path = new URL(self.registration.scope).pathname;
+  return path.endsWith("/") ? path : `${path}/`;
+}
+
+function shellUrls() {
+  const base = scopePath();
+  return ["", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"].map((item) => base + item);
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(shellUrls())).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -13,14 +22,18 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api")) return;
+  const base = scopePath();
+  if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(base) || url.pathname.startsWith(`${base}api`) || url.pathname.startsWith(`${base}sandbox`)) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match(base))),
   );
 });
