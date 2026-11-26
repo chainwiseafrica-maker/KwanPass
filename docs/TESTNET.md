@@ -143,6 +143,16 @@ Card 9403 through the app on the new contracts. Top up 50, bus 5.00, train 4.00 
 | Taxi pay_trip | `029d564513998b156f4ea9f0fe4682427bcaa915b32540784655f228a59366f8` |
 | Driver cash-out | `a76851283b93511fc327f133475a7c76e441c64b6e39346bec11514fed4f77d7` |
 
+Card 9404, the same path again: top up 50, bus 5.00, train 4.00 with the discount, taxi 21.60 with driver credit 21.06, then cash-out.
+
+| Step | Hash |
+|---|---|
+| Top up | `e31fa9caf3f58f158f20573bd3a4a37e8c8c6bb4bdc44436bd76b090c49ddbe8` |
+| Bus tap | `bb5e09de5f19e79d4eafbb5ea40d6a6f42f31cff80ada375276c8e8a584bfe23` |
+| Train tap | `f98354bbaf72450fb5cfbe1483deec8ed580086be0fea951184fa111ed597fde` |
+| Taxi pay_trip | `ae1691d77a42c3ab92055e4ea8e363b2a4e56de2d4d4138a4330447be1c2feeb` |
+| Driver cash-out | `99b4ed2cccb4588913b91e016108a2a29ecd7554ee84dd2283b9cf5e8e8f1e1e` |
+
 ## Earlier runs
 
 The first run on 2026-11-26 used Friendbot for every identity. `scripts/testnet-setup.sh` and `scripts/testnet-demo.sh` both exited 0.
