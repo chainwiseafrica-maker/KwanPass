@@ -40,14 +40,14 @@ Two TTL details are accepted for this deployment:
 
 `services/api` is the only component that holds the relayer seed.
 
-- Top-up, webhook, and cash-out bodies are checked with zod before any chain call. Amounts are integer stroops, with a ceiling of 10,000 KGHS. Cash-out phone numbers must be 10 digits.
+- Top-up, webhook, and cash-out bodies are checked with zod before any chain call. Amounts are integer stroops, with a ceiling of 10,000 KGHS. Cash-out phone numbers must be 10 digits. With `DEMO_MODE=1` the public host lowers that ceiling to 100 KGHS per top-up, 200 KGHS per card per UTC day, and 400 KGHS across all cards per UTC day. It also refuses a top-up that would leave the pool account below `DEMO_POOL_RESERVE_GHS`. The day counters live in the API's SQLite file. A free host that wipes local disk on sleep resets those counters. The pool reserve is read from Testnet and survives a restart.
 - `POST /api/topup/initiate`, `POST /api/cashout`, and `POST /api/webhooks/payment` use HMAC-SHA256 over `timestamp.body`. The comparison is `timingSafeEqual` on equal-length buffers. A timestamp more than five minutes off is rejected. The browser does not hold the key. The demo signer adds `X-KwanPass-Timestamp` and `X-KwanPass-Signature` before it forwards top-up and cash-out.
 - `payment_ref` is claimed once. A second webhook returns 200 and does not call `top_up`. A decline applies only while the payment is still pending, so it cannot mark a payment failed after credit has started.
-- Posts are limited per client address (60 per minute by default). The limit is in memory and resets when the process restarts.
+- Posts are limited per client address (60 per minute by default, 20 on the public API). The demo signer adds its own limit (30 per minute) while `DEMO_MODE=1`. The limit is in memory and resets when the process restarts. Behind a reverse proxy the address is the first value of `X-Forwarded-For`.
 - Logs drop fields whose names look like secrets, and they strip Stellar seeds from values. Cash-out logs the last four digits of the phone number. Responses that echo a chain error pass through the same redaction.
-- CORS echoes `Access-Control-Allow-Origin` only for origins in `APP_ORIGINS` (the Vite app on port 5173, and the preview on port 4173). There is no `*` origin. The pitch UI calls the API through the Vite proxy, same origin as the page.
+- CORS echoes `Access-Control-Allow-Origin` only for origins in `APP_ORIGINS`. Locally that is the Vite app on port 5173 and the preview on port 4173. The public host lists `https://dr-winner.github.io`. There is no `*` origin. Local `pnpm dev` still proxies `/api` so the page and the API share an origin. The Pages build calls `VITE_API_URL` and `VITE_SIGNER_URL` directly.
 
-The demo signer in `apps/web/server` is separate. It signs validator taps, driver trips, and admin changes for the pitch. It answers `/api/demo/ready` without returning key material. Direct `POST /api/demo/top-up` stays off unless `ALLOW_DEMO_TOPUP=1`. The Demo Control drawer tops up through the same signed webhook path as the MoMo sandbox.
+The demo signer in `apps/web/server` is separate. It signs validator taps, driver trips, and admin changes for the pitch. It answers `/api/demo/ready` without returning key material. Direct `POST /api/demo/top-up` stays off unless `ALLOW_DEMO_TOPUP=1`, and demo mode still rejects an amount over the cap. The Demo Control drawer tops up through the same signed webhook path as the MoMo sandbox. On a public host the signer and the API read secrets from the process environment only. `DEMO_MODE=1` refuses to start unless the passphrase and the RPC URL are Stellar Testnet.
 
 ## Custodial model
 

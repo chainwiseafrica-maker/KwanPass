@@ -77,6 +77,12 @@ Open http://127.0.0.1:5173 . Routes are `/commuter`, `/validator`, `/driver`, an
 
 The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md`.
 
+## Public demo
+
+GitHub Pages serves the web app. Render's free plan runs the payment API and the demo signer. The Pages address, once the owner steps in `docs/HOSTING.md` are done, is https://dr-winner.github.io/KwanPass/ with `/commuter`, `/validator`, `/driver`, and `/ops`.
+
+The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. Signing keys stay in the host environment. They are not in the Pages build.
+
 ## Tests
 
 ```bash

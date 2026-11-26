@@ -1,8 +1,23 @@
 # Acceptance criteria
 
-Wave 1 is done when the commands below succeed. Style is not the check.
+Waves 1 through 5b are done. Style is not the check. The canonical contracts are the ones in `docs/TESTNET.md`.
 
-## Must work
+| Contract | Id |
+|---|---|
+| KGHS SAC | `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ` |
+| Settlement | `CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3` |
+| FareEngine | `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW` |
+| TaxiTariff | `CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2` |
+
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`.
+
+`cargo test --workspace` on this tree: fare_engine 20 passed, settlement 10 passed, taxi_tariff 7 passed (37).
+
+`pnpm -r test`: clients 32, web 11, api 21 (64).
+
+Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNET.md`: `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB.
+
+## Wave 1 — contracts
 
 - [x] Bus and train taps charge the configured fare, apply the 50% train
       discount only inside the bus window, and never charge more than the
@@ -10,18 +25,71 @@ Wave 1 is done when the commands below succeed. Style is not the check.
       Verify: `cargo test --workspace`
 - [x] A taxi `quote` and `pay_trip` return the same stroop amount, the second
       `pay_trip` with the same `trip_hash` fails, and the driver can withdraw
-      that share.
+      that share. A taxi does not reduce the daily cap.
       Verify: `cargo test --workspace`
 - [x] For odd fare amounts, operator + driver + union + platform equals the
-      fare, and a split that does not sum to 10,000 bps is rejected.
+      fare. A bus/train split stored as 9,000 / 0 / 100 / 150 is accepted, and
+      Settlement pays the unpaid basis points plus any division dust to the
+      operator. A split above 10,000 bps is rejected.
       Verify: `cargo test --workspace`
 - [x] `stellar contract build` produces `fare_engine.wasm`, `taxi_tariff.wasm`,
       and `settlement.wasm`, each under 128 KiB.
-      Verify: `stellar contract build` then `wc -c target/wasm32v1-none/release/*.wasm`
+      Verify: sizes in `docs/TESTNET.md`
 - [x] Setup and demo scripts are valid bash and, when Testnet is reachable,
-      print contract ids and transaction hashes.
-      Verify: `bash -n scripts/*.sh`, then `scripts/testnet-setup.sh` and
-      `scripts/testnet-demo.sh`
+      print contract ids and transaction hashes. `scripts/testnet-demo.sh`
+      checks the bus, discounted train, and taxi amounts and exits non-zero
+      on a mismatch.
+      Verify: `bash -n scripts/*.sh`, then the scripts against Testnet
+
+## Wave 2 — web
+
+- [x] `apps/web` serves `/`, `/commuter`, `/validator`, `/driver`, and `/ops`.
+      The browser reads public contract ids from `kwanpass.config.json` and
+      never receives a signing seed.
+      Verify: `pnpm -r typecheck` and `pnpm --dir apps/web build`
+
+## Wave 3 — offline taps and ops
+
+- [x] A validator can queue taps and submit them with `tap_batch`. A repeated
+      `client_seq` does not charge again. One included ledger day cannot
+      charge more than the daily cap. Ops reads fares, the split, and the
+      event feed from Testnet.
+      Verify: `cargo test --workspace` (`late_sync_cannot_settle_more_than_one_days_cap`,
+      `duplicate_client_seq_never_double_charges`) and `pnpm --dir apps/web test`
+
+## Wave 4 — top-up and cash-out
+
+- [x] A sandbox MoMo or test-card approval signs `POST /api/webhooks/payment`.
+      A valid signature credits the card once. A replay returns 200 and does
+      not call `top_up` again. A bad signature returns 401. Cash-out calls
+      `Settlement::withdraw` and writes a sandbox receipt.
+      Verify: `pnpm --dir services/api test`
+
+## Wave 5 and 5b — pitch and reviewer fixes
+
+- [x] `POST /api/topup/initiate` and `POST /api/cashout` require the same HMAC
+      and five-minute window as the webhook. The demo signer adds the headers.
+      The browser does not hold the key.
+      Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
+- [x] The legacy `web/` Next.js app is removed. `contracts/kwanpass` is unchanged
+      and stays out of the Cargo workspace.
+- [x] `docs/TESTNET.md` lists the canonical ids, explorer links, the redeploy
+      hashes, and the card 1001 and card 9404 rehearsal hashes.
+
+## Public demo
+
+- [x] The Pages workflow builds with base `/KwanPass/`, writes `404.html` from
+      `index.html`, and reads `VITE_API_URL` and `VITE_SIGNER_URL`.
+      Verify: `VITE_BASE=/KwanPass/ pnpm --dir apps/web build` then
+      `cmp apps/web/dist/index.html apps/web/dist/404.html`
+- [x] `DEMO_MODE=1` rejects a top-up above 100 KGHS, a card that has already
+      used its daily demo allowance, a day that has used the global allowance,
+      and a top-up that would cross the pool reserve. Health reports
+      `network: testnet`. The app shows a Stellar Testnet banner.
+      Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
+- [ ] The live URL https://dr-winner.github.io/KwanPass/ answers only after the
+      owner steps in `docs/HOSTING.md` (public repository, Pages source set to
+      GitHub Actions, Render services, and the two Actions variables).
 
 ## Must not break
 
@@ -29,14 +97,8 @@ Wave 1 is done when the commands below succeed. Style is not the check.
       non-admin config call, an unauthorized settle caller, and an unknown
       tariff each return a contract error.
       Verify: `cargo test --workspace`
-- [x] `contracts/kwanpass` is unchanged.
-
-## Demo proof
-
-- [x] `docs/TESTNET.md` lists the KGHS SAC id, the three contract ids, explorer
-      links, and the demo transaction hashes from a real Testnet run.
-- [x] A reader with `README.md` can run the tests and the Testnet scripts.
 
 ## Out of scope
 
-- Web app, MoMo, NFC, offline `tap_batch`, and any SikaTrail work.
+NFC validators, a live MTN MoMo transfer, a licensed SEP-24 anchor that
+custodies KGHS, and mainnet. The public checkout stays the labelled sandbox.
