@@ -81,3 +81,112 @@ Those four amounts sum to the 196,000,000 stroops charged.
 | `taxi_tariff.wasm` | 6,711 |
 
 Each is under the 128 KiB limit (131,072 bytes).
+
+## Wave 2 app deployment
+
+The Wave 1 identity seeds were created on the deploy machine and were not stored in git. The web app uses a later `scripts/testnet-setup.sh` run, then a FareEngine redeploy after the daily cap was limited to bus and train. TaxiTariff was deployed again with the same wasm so it stores the new FareEngine address. Settlement, the KGHS SAC, and every identity stayed in place. Signing seeds did not change. They still live in `.env`, filled by `scripts/export-demo-env.sh`.
+
+Public ids are in `apps/web/public/kwanpass.config.json`.
+
+| Contract | Id |
+|---|---|
+| KGHS SAC | `CARIID2D64N4BSPESD5JTKBOU3M4YARJG26LAWCGH7JK5ELWH3MTVJMB` |
+| Settlement | `CDX64UOZ3NOYNOBOQW2KSFRYVJSQY5I3OYQ6EE5KXZU52QNRG6RAL6OP` |
+| FareEngine | `CDNER2MZN5OVHP3VCQ5DEW2HTTAAXQOUJOZVJXNDZTVQKHU2INTYAUXT` |
+| TaxiTariff | `CCMUI5KKSMK4Z6W3XBMMEJEJ5FJHYYC2574X2TARXV32ZJ3SL3ATFY54` |
+
+`fare_engine.wasm` after the cap change is 10,417 bytes. TaxiTariff and Settlement wasm sizes are unchanged.
+
+| Role | Account |
+|---|---|
+| Admin | `GDXNC5ROH3C6SCG4KMHLACRMX4CSRDMEVVGIXLJJF3KQKWLOJR4XYUBZ` |
+| Issuer | `GANBHFCM2TUMVIFCPAKG46ZXNYD3HQKTMHIPYQZUSTJLMKKFYG2PWTJS` |
+| Pool | `GD3XS5URCBYFLHFU2WCEISTJV3FTDOXZPQ5BBJNKDUW5LPC45I7RUSGX` |
+| Validator | `GBDCBMK5BECG7ZE2NA3O5N2WXPIDIKMPNBFOBQYWXZTQWGXSXWBYAVJY` |
+| Operator | `GA4XPYQK35TB7DQAFE2NU7JEIQI3SIONO6KCPXDRAJ7M56MUKQNXFWTS` |
+| Driver | `GB4ITFMVEPJERF4RXFHUADECDFV5OEM2PICR5S56TKSJD73JBYKCLQZU` |
+| Union | `GBAM4OCI5QB7L2PRVBQRA6Q47GKROQBE6TJ42XARH3SHKG67AUBAPL4W` |
+| Platform | `GDHOMDKK6XLG67NUYXQ5LU6ECZPZ3QDVJZEOMF4LBOIHLGGSNETF4XH6` |
+
+Card 1003, driven through the web app after the cap change. Top up 50 GHS. Bus charged 5.00. Train charged 4.00 with the transfer discount, leaving 11.00 of the cap. The 3.2 km / 4 min taxi charged 21.60 in full and credited the driver 21.06. Card balance afterwards: 19.40 GHS.
+
+| Step | Hash |
+|---|---|
+| Upload fare_engine wasm | `eea1e67ffe70c6ede4c0264e7723d65ff564c85c891ac7282a2407aab815cb83` |
+| Deploy FareEngine | `f7db9f217d00d5eb43bc49b87bc779fca1848e368ae7531f1b36cdacc066fd52` |
+| Deploy TaxiTariff | `f7982d1263a6bb6a16e4610d7bc7e0b69a169d496de545dbca86853d3c4bdd8e` |
+| Top up | `67e2c47de598c9534f24645badf69ca9dc2a0c9632a931def140f54cb61a835a` |
+| Bus tap | `759d5f1133668651f881ad40d3a9956ceffcdaae1eb91acefbdbf9697004ae61` |
+| Train tap | `95835a9b3093ff75633f78b548cefe6f59845acec25e34a3c435624b4effceb0` |
+| Taxi pay_trip | `773360bfb8c0119ad24ffa8709fe7cc5cf2266afcd28d6ed41332230889b9ac4` |
+| Driver withdraw | `028181c42f365b865ecf940fef717d10aecdfc31feb825c9340961029fd092a2` |
+
+## Wave 3 — tap_batch
+
+Wave 2 signing seeds were not on this machine, so this run deployed a new KGHS SAC, Settlement, FareEngine, and TaxiTariff and linked them again. The fare rules, the split, and the role names are unchanged. Public ids below replace the Wave 2 table for the app. They are also in `apps/web/public/kwanpass.config.json`.
+
+| Contract | Id |
+|---|---|
+| KGHS SAC | `CBKQ4HCGQLLMVBSVPOYCOU4GYUUTYH52HS26B3UADIO2EJZB25555A62` |
+| Settlement | `CCQ2UKI7GDFDRPD4GJHAAYZU3DAJCQRYS5XM7PJZYZULJAABZ4K7TEIR` |
+| FareEngine | `CCNF3PYZWTZOLTD5XWISWND4AME62YTGY6S5H72KYHAL4OEKPXIHIZNE` |
+| TaxiTariff | `CB6M2ZDF26YADSTBOUXR2VMHDON6CFW7JKXTDDI65WPXT6A2NN265VDC` |
+
+| Role | Account |
+|---|---|
+| Admin | `GCPJ4MKADEESC5C22L3XCNGRQCZ5CMIPJT7POS4IHJJ6JGCJBCFFGM6N` |
+| Issuer | `GBCJ6WOJH5H36TWOXNME6OJPKY5SWGHE2AZCSCDVZHVWUDXLFVE3KAHA` |
+| Pool | `GDKU32OU5LUINX5V7VU3RULTMYDN5RFZYQMLLVK4XAYMB2RQ6S6G4U4R` |
+| Validator | `GCNIN3ISQ5DNNMJFVE7UJNT2XCR57L4NA5Q52LCX2CZ52DSOYYG6D5UA` |
+| Operator | `GC6G757NW2FZ5XBWRJSZ3P5EONCZ3ZCCY6VZTYATHC7GHV3RIPRDMQT5` |
+| Driver | `GAXFOXVY4C5CQXG5GXHMOM4IJOFQERAX2O6CSSQU3TLJG7EABC6KK2FD` |
+| Union | `GD6IPOI7X6ASNYPRIXBG3ICJLRLV6OFTYFEEPYDYZ7V2QYQ7CVJRBST4` |
+| Platform | `GAST262MI7CV7WDNTLWJB7BR6HYM52LFNXQZGJZKVSNJA3C554M5JDML` |
+
+| Step | Hash |
+|---|---|
+| Issue KGHS to the pool | `d2f7c8371d60b1e6c8b7dacbcf442c8d5fe3a275c456eace318c1338e894c25f` |
+| Deploy KGHS SAC | `ab93887cb78b9fec907ee054b91db6b14dbbe848ebce57d81ecae5a2ba4f426c` |
+| Deploy Settlement | `5958f03c321e0e6b098d696606c7332350ae61ab6e70e996983646d801ff67f5` |
+| Deploy FareEngine | `94dbc3ceae9f7223224d3e8ab4bd4a7021f7b09221801972af47f5800d2662bf` |
+| Deploy TaxiTariff | `79e264a876673f4ae6f856c1fe01b8be6fad6e25c3ae2f4cef0ad4e7a85c4c71` |
+| Link callers | `6f78def76785bbf020648f67cb6e6b97cd5cb456b00eba5892299391f570508f` |
+| Set union | `b192df0c4c194f7f8d436c53bd426470a857e4a2cbc04328a1ed1d3045afc158` |
+| Link taxi tariff | `bca2aaf1809135d46ee711e14a441f228a30f691dca818426cd84e4aef8b9de6` |
+| Bus/train split | `77c794f2e9073e31d684c7bad45d334724e9f1e2d23efa3e0252e49115905aff` |
+| Taxi split | `ba8b468b7a39a2ce2c27a67defb9e4f123d580e8427e3d799ddd18480a80c58c` |
+| Taxi operator | `cb7aa93e720386cc71fa59276c28c288535049e97f58e54a382dc438957e2ecf` |
+| Register validator | `22e4a8bbf7f261bc0e7db319d5d54a46ea3d8983590f3888154d146d6cd2263e` |
+| Set tariff | `52142d7fca355f63df3e4483878246dd67855d5d6b1e5ac4b17fe6a52b995dab` |
+
+`MAX_BATCH` is 40. A simulated and then submitted batch of 40 distinct bus taps (cards 8001–8040, 6 GHS each, client sequences 1–40) returned Ok for every row.
+
+| Resource | Used | Cap |
+|---|---:|---:|
+| Instructions | 68,326,067 | 400,000,000 |
+| Write bytes | 21,316 | 132,096 |
+| Disk-read bytes | 144 | 200,000 |
+| Footprint entries | 213 (47 read-only + 166 read-write) | 400 |
+| Read-write entries | 166 | 200 |
+
+| Step | Hash |
+|---|---|
+| 40-tap batch | `8c3b41aff8854c42cdcccb8bfa730165818eae6b289146008699304a5be13d19` |
+
+The app then queued two taps offline on card 3301 (bus 5.00 GHS, train 4.00 GHS with the transfer discount) and rejected blocked card 3302 locally. Sync settled both taps. Re-submitting that batch returned Duplicate and did not charge again.
+
+| Step | Hash |
+|---|---|
+| Card 3301 top up | `af2dcc32fb44cfcc0d57b66c632e21ea25b215a29ab759d7d04647601e62ae51` |
+| Offline batch | `98f306eba5ccb961ad1e383e9e2e3d8db0bfda6ac2954674cbd78dfa4de1c66b` |
+| Replay of that batch | `bb1f274f3cf1e9d706378cc308b35af73a6e2c60f1a07155b9137e281468d040` |
+
+Wasm after `stellar contract build`:
+
+| Wasm | Bytes |
+|---|---:|
+| `fare_engine.wasm` | 14,256 |
+| `settlement.wasm` | 8,474 |
+| `taxi_tariff.wasm` | 8,091 |
+
+Each is under the 128 KiB limit (131,072 bytes).

@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "paths": {
+      "@kwanpass/clients": ["../../packages/kwanpass-clients/src/index.ts"]
+    }
+  },
+  "include": ["server/**/*.ts", "vite.config.ts"]
+}

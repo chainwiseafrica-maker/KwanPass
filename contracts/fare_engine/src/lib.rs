@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token::TokenClient, Address, Env, MuxedAddress,
+    panic_with_error, token::TokenClient, Address, Env, MuxedAddress, Vec,
 };
 
 pub const MODE_BUS: u32 = 1;
@@ -18,6 +18,13 @@ const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
 const TEMP_BUMP: u32 = DAY_IN_LEDGERS;
 const TEMP_THRESHOLD: u32 = TEMP_BUMP - 4_096;
 
+/// Largest `tap_batch` that stays inside the Testnet footprint cap for the
+/// heavy case: a distinct card on every row, bus mode. Each row touches about
+/// nine ledger keys. Forty rows plus the shared settlement keys stay under the
+/// 400-entry footprint with room for the fee-source account. Forty-two rows
+/// already sit on that cap in the host meter. See docs/DECISIONS.md.
+pub const MAX_BATCH: u32 = 40;
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
@@ -32,6 +39,7 @@ pub enum Error {
     Overflow = 8,
     NotRegistered = 9,
     InactiveValidator = 10,
+    BatchTooLarge = 11,
 }
 
 #[contracttype]
@@ -63,6 +71,39 @@ pub struct ValidatorReg {
     pub active: bool,
 }
 
+/// One offline tap. `client_seq` is the validator's monotonic idempotency key.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TapItem {
+    pub card: u64,
+    pub mode: u32,
+    pub km: u32,
+    pub client_seq: u64,
+}
+
+/// Per-item outcome. A non-Ok status does not revert the rest of the batch.
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum TapStatus {
+    Ok = 0,
+    Duplicate = 1,
+    Blocked = 2,
+    InsufficientBalance = 3,
+    CapReached = 4,
+    BadMode = 5,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TapResult {
+    pub client_seq: u64,
+    pub card: u64,
+    pub status: TapStatus,
+    pub charged: i128,
+    pub discounted: bool,
+}
+
 #[contracttype]
 enum DataKey {
     Admin,
@@ -75,6 +116,7 @@ enum DataKey {
     Blocked(u64),
     Validator(Address),
     LastBus(u64),
+    TapSeen(Address, u64),
 }
 
 #[contractevent]
@@ -96,6 +138,16 @@ pub struct Tap {
     pub discounted: bool,
 }
 
+/// One event for the whole batch. Each charged tap also emits `Tap`.
+#[contractevent]
+pub struct TapBatch {
+    #[topic]
+    pub validator: Address,
+    pub count: u32,
+    pub accepted: u32,
+    pub charged: i128,
+}
+
 #[allow(dead_code)]
 #[contractclient(name = "SettlementInvoke")]
 trait SettlementApi {
@@ -110,19 +162,28 @@ fn fail(env: &Env, error: Error) -> ! {
 }
 
 fn bump_instance(env: &Env) {
-    env.storage().instance().extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
+    env.storage()
+        .instance()
+        .extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
 }
 
 fn require_admin(env: &Env, admin: &Address) {
     admin.require_auth();
-    let stored: Address = env.storage().instance().get(&DataKey::Admin).unwrap_or_else(|| fail(env, Error::Unauthorized));
+    let stored: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .unwrap_or_else(|| fail(env, Error::Unauthorized));
     if admin != &stored {
         fail(env, Error::Unauthorized);
     }
 }
 
 fn cfg_of(env: &Env) -> FareCfg {
-    env.storage().instance().get(&DataKey::Cfg).unwrap_or_else(|| fail(env, Error::InvalidCfg))
+    env.storage()
+        .instance()
+        .get(&DataKey::Cfg)
+        .unwrap_or_else(|| fail(env, Error::InvalidCfg))
 }
 
 fn validate_cfg(env: &Env, cfg: &FareCfg) {
@@ -135,7 +196,9 @@ fn read_bal(env: &Env, card: u64) -> i128 {
     let key = DataKey::Bal(card);
     let value = env.storage().persistent().get(&key).unwrap_or(0);
     if env.storage().persistent().has(&key) {
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
     value
 }
@@ -143,7 +206,9 @@ fn read_bal(env: &Env, card: u64) -> i128 {
 fn write_bal(env: &Env, card: u64, amount: i128) {
     let key = DataKey::Bal(card);
     env.storage().persistent().set(&key, &amount);
-    env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
 }
 
 fn day_of(env: &Env) -> u64 {
@@ -154,7 +219,9 @@ fn read_spent(env: &Env, card: u64) -> i128 {
     let key = DataKey::Spent(card, day_of(env));
     let value = env.storage().persistent().get(&key).unwrap_or(0);
     if env.storage().persistent().has(&key) {
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
     value
 }
@@ -162,14 +229,18 @@ fn read_spent(env: &Env, card: u64) -> i128 {
 fn write_spent(env: &Env, card: u64, amount: i128) {
     let key = DataKey::Spent(card, day_of(env));
     env.storage().persistent().set(&key, &amount);
-    env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
 }
 
 fn blocked(env: &Env, card: u64) -> bool {
     let key = DataKey::Blocked(card);
     let value = env.storage().persistent().get(&key).unwrap_or(false);
     if env.storage().persistent().has(&key) {
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
     value
 }
@@ -182,66 +253,139 @@ fn require_open_card(env: &Env, card: u64) {
 
 fn train_discounted(env: &Env, card: u64, window_secs: u64) -> bool {
     let now = env.ledger().timestamp();
-    match env.storage().temporary().get::<_, u64>(&DataKey::LastBus(card)) {
+    match env
+        .storage()
+        .temporary()
+        .get::<_, u64>(&DataKey::LastBus(card))
+    {
         Some(then) if now >= then && now - then <= window_secs => true,
         _ => false,
     }
 }
 
-fn quote_fare(env: &Env, card: u64, mode: u32) -> (i128, bool) {
-    let cfg = cfg_of(env);
-    match mode {
-        MODE_BUS => (cfg.bus_fare, false),
-        MODE_TRAIN => {
-            let discounted = train_discounted(env, card, cfg.window_secs);
-            if !discounted {
-                return (cfg.train_fare, false);
-            }
-            let keep = BPS_SCALE
-                .checked_sub(i128::from(cfg.discount_bps))
-                .unwrap_or_else(|| fail(env, Error::Overflow));
-            let fare = cfg
-                .train_fare
-                .checked_mul(keep)
-                .and_then(|value| value.checked_div(BPS_SCALE))
-                .unwrap_or_else(|| fail(env, Error::Overflow));
-            (fare, true)
-        }
-        _ => fail(env, Error::UnknownMode),
+fn status_error(status: TapStatus) -> Error {
+    match status {
+        TapStatus::Blocked => Error::CardBlocked,
+        TapStatus::InsufficientBalance => Error::InsufficientBalance,
+        TapStatus::CapReached => Error::CapReached,
+        TapStatus::BadMode => Error::UnknownMode,
+        TapStatus::Ok | TapStatus::Duplicate => Error::Overflow,
     }
 }
 
-fn cap_charge(env: &Env, card: u64, fare: i128) -> i128 {
+/// Debit one bus or train tap, or return a soft status. Ledger time only.
+fn charge_tap(env: &Env, card: u64, mode: u32) -> Result<(i128, bool), TapStatus> {
+    if blocked(env, card) {
+        return Err(TapStatus::Blocked);
+    }
+    let cfg = cfg_of(env);
+    let (fare, discounted) = match mode {
+        MODE_BUS => (cfg.bus_fare, false),
+        MODE_TRAIN => {
+            if train_discounted(env, card, cfg.window_secs) {
+                let keep = BPS_SCALE
+                    .checked_sub(i128::from(cfg.discount_bps))
+                    .unwrap_or_else(|| fail(env, Error::Overflow));
+                let fare = cfg
+                    .train_fare
+                    .checked_mul(keep)
+                    .and_then(|value| value.checked_div(BPS_SCALE))
+                    .unwrap_or_else(|| fail(env, Error::Overflow));
+                (fare, true)
+            } else {
+                (cfg.train_fare, false)
+            }
+        }
+        _ => return Err(TapStatus::BadMode),
+    };
     if fare <= 0 {
         fail(env, Error::InvalidAmount);
     }
     let spent = read_spent(env, card);
-    let cap = cfg_of(env).daily_cap;
-    if spent >= cap {
-        fail(env, Error::CapReached);
+    if spent >= cfg.daily_cap {
+        return Err(TapStatus::CapReached);
     }
-    let room = cap.checked_sub(spent).unwrap_or_else(|| fail(env, Error::Overflow));
-    if fare < room {
-        fare
-    } else {
-        room
+    let room = cfg
+        .daily_cap
+        .checked_sub(spent)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
+    let charged = if fare < room { fare } else { room };
+    if charged == 0 {
+        return Err(TapStatus::CapReached);
     }
+    let balance = read_bal(env, card);
+    if balance < charged {
+        return Err(TapStatus::InsufficientBalance);
+    }
+    debit_card(env, card, charged);
+    if mode == MODE_BUS {
+        note_bus(env, card);
+    }
+    Ok((charged, discounted))
+}
+
+fn active_validator(env: &Env, validator: &Address) -> ValidatorReg {
+    let key = DataKey::Validator(validator.clone());
+    let reg: ValidatorReg = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .unwrap_or_else(|| fail(env, Error::NotRegistered));
+    if !reg.active {
+        fail(env, Error::InactiveValidator);
+    }
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    reg
+}
+
+fn tap_was_seen(env: &Env, validator: &Address, seq: u64) -> bool {
+    let key = DataKey::TapSeen(validator.clone(), seq);
+    let seen = env.storage().persistent().has(&key);
+    if seen {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+    seen
+}
+
+fn remember_tap(env: &Env, validator: &Address, seq: u64) {
+    let key = DataKey::TapSeen(validator.clone(), seq);
+    env.storage().persistent().set(&key, &true);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
 }
 
 fn note_bus(env: &Env, card: u64) {
     let key = DataKey::LastBus(card);
-    env.storage().temporary().set(&key, &env.ledger().timestamp());
-    env.storage().temporary().extend_ttl(&key, TEMP_THRESHOLD, TEMP_BUMP);
+    env.storage()
+        .temporary()
+        .set(&key, &env.ledger().timestamp());
+    env.storage()
+        .temporary()
+        .extend_ttl(&key, TEMP_THRESHOLD, TEMP_BUMP);
 }
 
-fn debit_card(env: &Env, card: u64, amount: i128) {
+fn take_balance(env: &Env, card: u64, amount: i128) {
     let balance = read_bal(env, card);
     if balance < amount {
         fail(env, Error::InsufficientBalance);
     }
-    let next_bal = balance.checked_sub(amount).unwrap_or_else(|| fail(env, Error::Overflow));
-    let next_spent = read_spent(env, card).checked_add(amount).unwrap_or_else(|| fail(env, Error::Overflow));
+    let next_bal = balance
+        .checked_sub(amount)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
     write_bal(env, card, next_bal);
+}
+
+/// Bus and train taps reduce the card balance and today's cap spend.
+fn debit_card(env: &Env, card: u64, amount: i128) {
+    take_balance(env, card, amount);
+    let next_spent = read_spent(env, card)
+        .checked_add(amount)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
     write_spent(env, card, next_spent);
 }
 
@@ -251,7 +395,11 @@ fn push_to_settlement(env: &Env, operator: &Address, amount: i128) {
     let token = TokenClient::new(env, &sac);
     let dest = MuxedAddress::from(settlement.clone());
     token.transfer(&env.current_contract_address(), &dest, &amount);
-    SettlementInvoke::new(env, &settlement).record_operator_accrual(&env.current_contract_address(), operator, &amount);
+    SettlementInvoke::new(env, &settlement).record_operator_accrual(
+        &env.current_contract_address(),
+        operator,
+        &amount,
+    );
 }
 
 fn transfer_to_settlement(env: &Env, amount: i128) {
@@ -264,11 +412,19 @@ fn transfer_to_settlement(env: &Env, amount: i128) {
 
 #[contractimpl]
 impl FareEngine {
-    pub fn __constructor(env: Env, admin: Address, kghs_sac: Address, settlement_contract: Address, cfg: FareCfg) {
+    pub fn __constructor(
+        env: Env,
+        admin: Address,
+        kghs_sac: Address,
+        settlement_contract: Address,
+        cfg: FareCfg,
+    ) {
         validate_cfg(&env, &cfg);
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Sac, &kghs_sac);
-        env.storage().instance().set(&DataKey::Settlement, &settlement_contract);
+        env.storage()
+            .instance()
+            .set(&DataKey::Settlement, &settlement_contract);
         env.storage().instance().set(&DataKey::Cfg, &cfg);
         bump_instance(&env);
     }
@@ -287,18 +443,22 @@ impl FareEngine {
         env.storage().instance().set(&DataKey::Taxi, &taxi_tariff);
     }
 
-    pub fn register_validator(env: Env, admin: Address, validator: Address, operator: Address, active: bool) {
+    pub fn register_validator(
+        env: Env,
+        admin: Address,
+        validator: Address,
+        operator: Address,
+        active: bool,
+    ) {
         require_admin(&env, &admin);
         bump_instance(&env);
         let key = DataKey::Validator(validator);
-        env.storage().persistent().set(
-            &key,
-            &ValidatorReg {
-                operator,
-                active,
-            },
-        );
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .set(&key, &ValidatorReg { operator, active });
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
 
     pub fn set_card_blocked(env: Env, admin: Address, card: u64, blocked: bool) {
@@ -306,7 +466,9 @@ impl FareEngine {
         bump_instance(&env);
         let key = DataKey::Blocked(card);
         env.storage().persistent().set(&key, &blocked);
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
 
     pub fn top_up(env: Env, admin_or_relayer: Address, card: u64, amount: i128) {
@@ -319,7 +481,9 @@ impl FareEngine {
         let token = TokenClient::new(&env, &sac);
         let dest = MuxedAddress::from(env.current_contract_address());
         token.transfer(&admin_or_relayer, &dest, &amount);
-        let next = read_bal(&env, card).checked_add(amount).unwrap_or_else(|| fail(&env, Error::Overflow));
+        let next = read_bal(&env, card)
+            .checked_add(amount)
+            .unwrap_or_else(|| fail(&env, Error::Overflow));
         write_bal(&env, card, next);
         TopUp {
             card,
@@ -332,28 +496,11 @@ impl FareEngine {
     pub fn tap(env: Env, validator: Address, card: u64, mode: u32, km: u32) -> i128 {
         validator.require_auth();
         bump_instance(&env);
-        let reg: ValidatorReg = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Validator(validator.clone()))
-            .unwrap_or_else(|| fail(&env, Error::NotRegistered));
-        if !reg.active {
-            fail(&env, Error::InactiveValidator);
-        }
-        env.storage()
-            .persistent()
-            .extend_ttl(&DataKey::Validator(validator.clone()), PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
-        require_open_card(&env, card);
-        let (fare, discounted) = quote_fare(&env, card, mode);
-        let charged = cap_charge(&env, card, fare);
-        let balance = read_bal(&env, card);
-        if balance < charged {
-            fail(&env, Error::InsufficientBalance);
-        }
-        debit_card(&env, card, charged);
-        if mode == MODE_BUS {
-            note_bus(&env, card);
-        }
+        let reg = active_validator(&env, &validator);
+        let (charged, discounted) = match charge_tap(&env, card, mode) {
+            Ok(priced) => priced,
+            Err(status) => fail(&env, status_error(status)),
+        };
         push_to_settlement(&env, &reg.operator, charged);
         Tap {
             card,
@@ -366,10 +513,126 @@ impl FareEngine {
         charged
     }
 
+    /// Settle many offline taps. One bad row returns a status and does not
+    /// revert the others. Already-seen `client_seq` values are not charged again.
+    /// The operator accrual is the sum of the charged rows, written once.
+    pub fn tap_batch(env: Env, validator: Address, taps: Vec<TapItem>) -> Vec<TapResult> {
+        validator.require_auth();
+        bump_instance(&env);
+        let reg = active_validator(&env, &validator);
+        if taps.len() > MAX_BATCH {
+            fail(&env, Error::BatchTooLarge);
+        }
+        let mut total: i128 = 0;
+        let mut accepted: u32 = 0;
+        let mut results: Vec<TapResult> = Vec::new(&env);
+        for tap in taps.iter() {
+            if tap_was_seen(&env, &validator, tap.client_seq) {
+                results.push_back(TapResult {
+                    client_seq: tap.client_seq,
+                    card: tap.card,
+                    status: TapStatus::Duplicate,
+                    charged: 0,
+                    discounted: false,
+                });
+                continue;
+            }
+            remember_tap(&env, &validator, tap.client_seq);
+            match charge_tap(&env, tap.card, tap.mode) {
+                Ok((charged, discounted)) => {
+                    total = total
+                        .checked_add(charged)
+                        .unwrap_or_else(|| fail(&env, Error::Overflow));
+                    accepted = accepted
+                        .checked_add(1)
+                        .unwrap_or_else(|| fail(&env, Error::Overflow));
+                    Tap {
+                        card: tap.card,
+                        mode: tap.mode,
+                        km: tap.km,
+                        charged,
+                        discounted,
+                    }
+                    .publish(&env);
+                    results.push_back(TapResult {
+                        client_seq: tap.client_seq,
+                        card: tap.card,
+                        status: TapStatus::Ok,
+                        charged,
+                        discounted,
+                    });
+                }
+                Err(status) => results.push_back(TapResult {
+                    client_seq: tap.client_seq,
+                    card: tap.card,
+                    status,
+                    charged: 0,
+                    discounted: false,
+                }),
+            }
+        }
+        if total > 0 {
+            push_to_settlement(&env, &reg.operator, total);
+        }
+        TapBatch {
+            validator,
+            count: taps.len(),
+            accepted,
+            charged: total,
+        }
+        .publish(&env);
+        results
+    }
+
+    pub fn cfg(env: Env) -> FareCfg {
+        bump_instance(&env);
+        cfg_of(&env)
+    }
+
+    pub fn card_blocked(env: Env, card: u64) -> bool {
+        bump_instance(&env);
+        blocked(&env, card)
+    }
+
+    pub fn spent_today(env: Env, card: u64) -> i128 {
+        bump_instance(&env);
+        read_spent(&env, card)
+    }
+
+    pub fn last_bus(env: Env, card: u64) -> u64 {
+        bump_instance(&env);
+        env.storage()
+            .temporary()
+            .get(&DataKey::LastBus(card))
+            .unwrap_or(0)
+    }
+
+    pub fn validator(env: Env, validator: Address) -> ValidatorReg {
+        bump_instance(&env);
+        let key = DataKey::Validator(validator);
+        let reg: ValidatorReg = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .unwrap_or_else(|| fail(&env, Error::NotRegistered));
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        reg
+    }
+
+    pub fn max_batch(_env: Env) -> u32 {
+        MAX_BATCH
+    }
+
     pub fn debit_for_taxi(env: Env, caller_contract: Address, card: u64, amount: i128) {
         caller_contract.require_auth();
         bump_instance(&env);
-        let taxi: Address = env.storage().instance().get(&DataKey::Taxi).unwrap_or_else(|| fail(&env, Error::Unauthorized));
+        let taxi: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Taxi)
+            .unwrap_or_else(|| fail(&env, Error::Unauthorized));
         if caller_contract != taxi {
             fail(&env, Error::Unauthorized);
         }
@@ -377,17 +640,8 @@ impl FareEngine {
         if amount <= 0 {
             fail(&env, Error::InvalidAmount);
         }
-        let spent = read_spent(&env, card);
-        let cap = cfg_of(&env).daily_cap;
-        let room = cap.checked_sub(spent).unwrap_or_else(|| fail(&env, Error::Overflow));
-        if spent >= cap || amount > room {
-            fail(&env, Error::CapReached);
-        }
-        let balance = read_bal(&env, card);
-        if balance < amount {
-            fail(&env, Error::InsufficientBalance);
-        }
-        debit_card(&env, card, amount);
+        // Taxi fares are not part of the bus and train daily cap.
+        take_balance(&env, card, amount);
         transfer_to_settlement(&env, amount);
     }
 

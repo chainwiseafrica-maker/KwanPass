@@ -1,0 +1,86 @@
+export { STROOPS_PER_GHS, formatGhs, parseGhs } from "./amounts.js";
+export {
+  BUS_SPLIT,
+  ECONOMICS,
+  MODE_BUS,
+  MODE_TRAIN,
+  TAXI_SPLIT,
+  quoteTaxiFare,
+  quoteTrainFare,
+  splitFare,
+  taxiDriverCredit,
+} from "./fare.js";
+export type { FareSplit, SplitAmounts, TaxiTariffRates } from "./fare.js";
+export {
+  WAIT_SPEED_KMH,
+  accumulateSample,
+  haversineMetres,
+  waitSecondsForSegment,
+  wholeMetres,
+  wholeSeconds,
+} from "./geo.js";
+export type { GeoPoint, MeterSample, MeterTotals } from "./geo.js";
+export { decodeCardPayload, encodeCardPayload, parseCardId } from "./qr.js";
+export {
+  TESTNET_PASSPHRASE,
+  TESTNET_RPC_URL,
+  defaultNetwork,
+  explorerContract,
+  explorerTx,
+  parsePublicConfig,
+} from "./network.js";
+export type { PublicConfig } from "./network.js";
+export { explainError } from "./errors.js";
+export type { ErrorScope } from "./errors.js";
+export { createClients, signerFromSecret, writeOptions } from "./clients.js";
+export type { AccountSigner, KwanpassClients } from "./clients.js";
+export {
+  capRemaining,
+  modeName,
+  parseLedgerTime,
+  randomTripHash,
+  readBalance,
+  readCardBlocked,
+  readCfg,
+  readLastBus,
+  readMaxBatch,
+  readPending,
+  readQuote,
+  readSpentToday,
+  readSplit,
+  readTariff,
+  readValidator,
+  submitBlock,
+  submitPayTrip,
+  submitRegisterValidator,
+  submitSetCfg,
+  submitSetSplit,
+  submitSetTariff,
+  submitTap,
+  submitTapBatch,
+  submitTopUp,
+  submitWithdraw,
+  tapEventForTx,
+  tripHashHex,
+} from "./chain.js";
+export type { OnChainSplit, OnChainTariff, OnChainValidator, TapBatchInput, TapBatchOutput } from "./chain.js";
+export { loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
+export type { HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
+export {
+  MAX_BATCH,
+  TAP_STATUS,
+  applyBatchResults,
+  chunkPending,
+  decideOfflineTap,
+  nextClientSeq,
+  statusCode,
+  statusLabel,
+} from "./offline.js";
+export type {
+  BatchItemResult,
+  CardView,
+  FareRules,
+  OfflineOutcome,
+  OfflineSnapshot,
+  OutboxRecord,
+} from "./offline.js";

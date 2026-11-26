@@ -39,18 +39,22 @@ union, and platform.
 - Build contract wasm: `stellar contract build`
 - Check scripts: `bash -n scripts/*.sh`
 - Deploy and demo: `scripts/testnet-setup.sh` then `scripts/testnet-demo.sh`
-- Web (unchanged, not part of the contract work): `pnpm --dir web install`, `pnpm --dir web dev`, `pnpm --dir web build`
+- Web app: `pnpm install`, `scripts/export-demo-env.sh`, `pnpm --dir apps/web dev`
+- Workspace checks: `pnpm -r typecheck`, `pnpm -r test`, `pnpm -r build`
+- Legacy Next app (do not edit): `pnpm --dir web install`, `pnpm --dir web dev`, `pnpm --dir web build`
 
 ## Layout
 
 - `contracts/kwanpass` — existing pass contract. Do not modify it. It is
   excluded from the Cargo workspace because it pins `soroban-sdk` 30.0.0 and
   that cannot resolve beside the Testnet pin `30.0.0-rc.1`.
-- `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap.
+- `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap, tap_batch.
 - `contracts/taxi_tariff` — versioned meter, quote, pay_trip.
 - `contracts/settlement` — bps splits, accrual, instant taxi payout, withdraw.
-- `web/` — Next.js frontend. Do not edit it for contract work.
-- `scripts/` — Testnet setup and demo.
+- `web/` — legacy Next.js frontend. Do not edit it.
+- `packages/kwanpass-clients` — generated Testnet bindings and fare helpers.
+- `apps/web` — React + Vite PWA for commuter, validator, driver, and ops.
+- `scripts/` — Testnet setup, demo, binding generation, and demo-key export.
 - `docs/` — acceptance, decisions, testnet record.
 
 ## Where the truth lives
