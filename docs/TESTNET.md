@@ -1,6 +1,96 @@
 # Testnet record
 
-Run on 2026-11-26 against Stellar Testnet (protocol 30, passphrase `Test SDF Network ; September 2015`, RPC `https://soroban-testnet.stellar.org`). Friendbot funded every identity. `scripts/testnet-setup.sh` and `scripts/testnet-demo.sh` both exited 0.
+The app and `packages/kwanpass-clients` point at the canonical deployment below. Earlier sections are previous runs. Their signing seeds were not kept, so they are not reused.
+
+## Canonical deployment
+
+Run on 2026-11-26 against Stellar Testnet (passphrase `Test SDF Network ; September 2015`, RPC `https://soroban-testnet.stellar.org`). `scripts/testnet-setup.sh` exited 0. Signing seeds live outside git. `scripts/export-demo-env.sh <demo.env>` restores `.env`, `.env.testnet`, the public config, and the Stellar CLI identities.
+
+KGHS is the classic asset `KGHS:GARWMRLABB2VQZFRG3NYC6QPDTKHSQ3K27PHBWMGNWCHIOPC5DE5GKEA` wrapped by its Stellar Asset Contract.
+
+| Contract | Id | Explorer |
+|---|---|---|
+| KGHS SAC | `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ` | https://stellar.expert/explorer/testnet/contract/CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ |
+| Settlement | `CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT` | https://stellar.expert/explorer/testnet/contract/CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT |
+| FareEngine | `CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX` | https://stellar.expert/explorer/testnet/contract/CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX |
+| TaxiTariff | `CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND` | https://stellar.expert/explorer/testnet/contract/CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND |
+
+| Role | Account |
+|---|---|
+| Admin | `GCH6MJZ2GO4CAOAOY5LXPIYSVDMQMTNDYR66L26EJNGOUTBDD4WTQ7OP` |
+| Issuer | `GARWMRLABB2VQZFRG3NYC6QPDTKHSQ3K27PHBWMGNWCHIOPC5DE5GKEA` |
+| Pool | `GD4DBWJRSYOEYMJGYLQC6HED52Y3SPZ3A3XYXAICKG5P3RVNETXZGGQJ` |
+| Validator | `GBSCZSHRCZ5B2VGJQWQ62RREHW66XGMRODX3NV7N3PUF5BUILEOTHMF5` |
+| Operator | `GB442TJEI6M5XKQK2ZLBQMYAFU7W4N7IEY3Y3TRJGINNHU2UHMCP4LEC` |
+| Driver | `GASCZFNOCRJMWJBQS7OJXXNYJOCS7F5NKBTK7ERYFNSQLQN2YQPTMEWQ` |
+| Union | `GAMBFJ7M2D2DUYGHPBSSJV45MX7AX7JKXOAQKEFYT6D3DHLKJJNWRKII` |
+| Platform | `GABR7UGHG4Q2RHD3C5UO2UNQC6SF5DHTYD6IK3TZIG3J6EHXRDSZFHUN` |
+
+| Step | Hash |
+|---|---|
+| Issue KGHS to the pool | `bc0a6fbd65442ecb6ed64420ac8f5bcae67502d519e65de754cdfaac4fcb5404` |
+| Deploy KGHS SAC | `185ed1fdb8cbd0a17551c23f8eb4717b5de062fab570674e2334d575e5ddb4d8` |
+| Deploy Settlement | `f6c58eb8bfa29638880b268caa9115437166da7ea7a726cced2d984805e5896a` |
+| Deploy FareEngine | `2ab33156f64e84d9765b2c80d5e88e1bd46c5e8982de568412ade287399987c2` |
+| Deploy TaxiTariff | `e341d6ec2f77a1b4e20ba0fd851bc63d021f03397fac95087d9f2a9d6277ae29` |
+| Link callers | `169978edf8ddba9a55efa09e1f0a0df1dbcd2c713eb2a738d54eb8194db2ed5e` |
+| Set union | `be202d7b03cc27aa4ce262b267b1b336a9f9a01b2001becba31494118bdf91f9` |
+| Link taxi tariff | `7ea197ced1207f2c17581c316fbac0074ef5a276554407b61da125dd13ad155f` |
+| Bus/train split | `f9dcf51795539d91fe4f08c0eb3fb34fac41ad25536cd42cd9b5b7324b94f8fe` |
+| Taxi split | `657ce7045ecc90f9546411dc1c276411dcc0e34ad4836ce7dc5b872023ad555d` |
+| Taxi operator | `bdc6d98d1db6802eb2da5eeb05306b3f5d3e581ba5b0eef37169657bc5cbd5c7` |
+| Register validator | `7944e083cfe10d48fbe71e37f78442af3acee34f0483cab2bbbb875d4b1f78a3` |
+| Set tariff | `38fd48b022fedbc47449efe6bfc71233bb550b80f3b1bf9866ce20dbc8c60ce1` |
+
+`scripts/fund-demo-cards.sh` credited cards 1001–1010 with 200 KGHS (2,000,000,000 stroops) each.
+
+| Card | Top-up hash |
+|---|---|
+| 1001 | `baa2829746060d9f204338ec5507170e7772e88962d8b03118a7d7c5dd0e9539` |
+| 1002 | `b72ffa831932a06687056dc90539167482768fd8cc8a1adb5064ceefefebefd2` |
+| 1003 | `71b9eda4bad36bc4dc544d8ef51ba3f0d8c4be9239438ca794f16a6f6b5ca7cb` |
+| 1004 | `dc15db87a750583b394d5b388ba60a22441f7990ac7a4fb59c050c065192debf` |
+| 1005 | `bfb4fac5a0abaf055c7b0b428400ba34db60a5e71633e02ca75b500b6058091a` |
+| 1006 | `fe641b161ac96ba1a752c7f0c29d483d96c24b169485b09dcd72a4f9050e213c` |
+| 1007 | `a2a1b055d4cc24a682656e62ec19771c46ef39a822268270192029c0d63fc648` |
+| 1008 | `834b4df05f2387179d98aa4a3bdf2b130e061ee45254d3944cbad8ba8b2c9592` |
+| 1009 | `6cfe4ea8645bc7573c95e3e3bd9188d08d5837b67c268cc35790d6e7538cc055` |
+| 1010 | `3bec17c6d12319dc21640b38b5ebebdf8fd56bf06a17056bf6e0a61720201187` |
+
+## Wave 4 — sandbox top-up and cash-out
+
+SEP-24 on `https://testanchor.stellar.org/sep24` enables SRT, USDC, and native XLM only. It does not custody KGHS, so the pitch path is the sandbox. `ANCHOR_SEP24_URL` stays empty. A licensed EMI would replace that page and call the same webhook. See `docs/DECISIONS.md`.
+
+Card 1004 through `services/api`. Sandbox MoMo approval signed the webhook, `FareEngine::top_up` added 20 KGHS (balance 200 to 220), and three replays of that `payment_ref` left the balance unchanged. A webhook with a bad signature returned 401. A 3.2 km / 4 min taxi then a driver cash-out withdrew 21.06 KGHS. A bus tap then an operator cash-out withdrew 4.875 KGHS.
+
+| Step | Hash |
+|---|---|
+| Sandbox top-up | `3a42e444b8084af8280c2386daf8e430cdbfc60724bf577c0791138e3c7ed78e` |
+| Taxi pay_trip | `c0b175c2777e294d33e8d107c2fe327724521a924b3a68ff2d436938197461f8` |
+| Driver cash-out withdraw | `d55110142dc611019c5e435d488fff66c7543100d96410d379656fb1b8738cbe` |
+| Bus tap | `752cd9d230dd4c78aec230e1e6c9c5d1f2d59c404e77842e63a2ab998959cc34` |
+| Operator cash-out withdraw | `41627bdf5359d408b0c63aad70863c2455bfe36a2f254ad46848155ca1ee2da3` |
+
+Card 1005 in the browser. MoMo sandbox approval, balance refresh, then driver cash-out receipt.
+
+| Step | Hash |
+|---|---|
+| Sandbox top-up | `c0cb428b46faf5a740266cf98e09c35f1b40701931223bb249b76c6972b21c24` |
+| Driver cash-out withdraw | `a2bc722204b26d1660cdf675ce9edf590df3cd1ed67118b38387864d3740e20d` |
+
+Wasm from this `stellar contract build`:
+
+| Wasm | Bytes |
+|---|---:|
+| `fare_engine.wasm` | 14,256 |
+| `settlement.wasm` | 8,474 |
+| `taxi_tariff.wasm` | 8,091 |
+
+Each is under the 128 KiB limit (131,072 bytes).
+
+## Earlier runs
+
+The first run on 2026-11-26 used Friendbot for every identity. `scripts/testnet-setup.sh` and `scripts/testnet-demo.sh` both exited 0.
 
 KGHS is the classic asset `KGHS:GCKLJPN3YEK3KKEZSHERPXBS5Y54VOV3EL3CNSQM6JIMS3PF5QGGZPZS` wrapped by its Stellar Asset Contract.
 

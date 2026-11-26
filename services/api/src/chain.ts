@@ -1,0 +1,84 @@
+import {
+  createClients,
+  defaultNetwork,
+  signerFromSecret,
+  submitTopUp,
+  submitWithdraw,
+  type PublicConfig,
+} from "@kwanpass/clients";
+import type { CashoutRole } from "./store.js";
+
+export interface ChainPort {
+  topUp(card: bigint, amount: bigint): Promise<{ hash: string }>;
+  withdraw(role: CashoutRole): Promise<{ hash: string; amount: bigint; recipient: string }>;
+}
+
+export function networkFromEnv(env: Record<string, string | undefined>): PublicConfig {
+  const fare = env.FARE_ENGINE;
+  const settlement = env.SETTLEMENT;
+  const taxi = env.TAXI_TARIFF;
+  const kghs = env.KGHS_SAC;
+  if (!fare || !settlement || !taxi || !kghs) return defaultNetwork;
+  return {
+    ...defaultNetwork,
+    rpcUrl: env.RPC_URL || defaultNetwork.rpcUrl,
+    networkPassphrase: env.NETWORK_PASSPHRASE || defaultNetwork.networkPassphrase,
+    contracts: {
+      kghsSac: kghs,
+      fareEngine: fare,
+      taxiTariff: taxi,
+      settlement,
+    },
+    accounts: {
+      admin: env.ADMIN || defaultNetwork.accounts.admin,
+      issuer: env.ISSUER || defaultNetwork.accounts.issuer,
+      pool: env.POOL || defaultNetwork.accounts.pool,
+      validator: env.VALIDATOR1 || defaultNetwork.accounts.validator,
+      operator: env.OPERATOR1 || defaultNetwork.accounts.operator,
+      driver: env.DRIVER1 || defaultNetwork.accounts.driver,
+      union: env.UNION1 || defaultNetwork.accounts.union,
+      platform: env.PLATFORM || defaultNetwork.accounts.platform,
+    },
+  };
+}
+
+export function createChain(env: Record<string, string | undefined>): ChainPort {
+  const network = networkFromEnv(env);
+  const clients = createClients(network);
+  const poolSecret = required(env, "POOL_SECRET");
+  const driverSecret = required(env, "DRIVER_SECRET");
+  const operatorSecret = required(env, "OPERATOR_SECRET");
+  const pool = signerFromSecret(poolSecret, network.networkPassphrase);
+  const driver = signerFromSecret(driverSecret, network.networkPassphrase);
+  const operator = signerFromSecret(operatorSecret, network.networkPassphrase);
+  if (pool.publicKey !== network.accounts.pool) {
+    throw new Error("POOL_SECRET does not match the published pool account.");
+  }
+  if (driver.publicKey !== network.accounts.driver) {
+    throw new Error("DRIVER_SECRET does not match the published driver account.");
+  }
+  if (operator.publicKey !== network.accounts.operator) {
+    throw new Error("OPERATOR_SECRET does not match the published operator account.");
+  }
+  return {
+    async topUp(card, amount) {
+      const sent = await submitTopUp(clients, pool, card, amount);
+      return { hash: sent.hash };
+    },
+    async withdraw(role) {
+      const signer = role === "driver" ? driver : operator;
+      const sent = await submitWithdraw(clients, signer);
+      return {
+        hash: sent.hash,
+        amount: sent.result,
+        recipient: signer.publicKey ?? "",
+      };
+    },
+  };
+}
+
+function required(env: Record<string, string | undefined>, key: string): string {
+  const value = env[key];
+  if (!value) throw new Error(`${key} is missing. Keep it in the server env, not in the web app.`);
+  return value;
+}

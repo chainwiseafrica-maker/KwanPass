@@ -10,6 +10,7 @@ KwanPass is one tap-to-pay balance for Ghana's buses, trains, and metered taxis.
 - `contracts/kwanpass` — older pass contract. It is not part of the fare workspace.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.
 - `apps/web` — React + Vite PWA: commuter, validator (offline outbox), driver, and ops.
+- `services/api` — signed top-up webhooks, sandbox MoMo and card checkout, and cash-out.
 - `web/` — older Next.js app. Leave it as it is.
 - `scripts/testnet-setup.sh` — identities, KGHS, deploy, link.
 - `scripts/testnet-demo.sh` — CLI demo for card 1001.
@@ -55,14 +56,36 @@ Requirements: Node.js 22 and pnpm 10.
 ```bash
 pnpm install
 scripts/testnet-setup.sh
-node scripts/write-public-config.mjs
-scripts/export-demo-env.sh
-pnpm --dir apps/web dev
+scripts/fund-demo-cards.sh
+node scripts/capture-demo-env.mjs /path/to/demo.env
+scripts/export-demo-env.sh /path/to/demo.env
+pnpm dev
 ```
 
-Open http://127.0.0.1:5173 . The dev command starts the Vite app and a local demo API on port 8787. Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. On `/validator`, refresh the snapshot, turn on offline mode, queue taps, then sync them in batches of at most 40. `/ops` reads live Testnet events and can update fares, the tariff, validators, and the split. Demo signing reads `ADMIN_SECRET`, `POOL_SECRET`, `VALIDATOR_SECRET`, `DRIVER_SECRET`, and `OPERATOR_SECRET` from the gitignored `.env`. Those values are never sent to the browser. `.env.example` lists the names.
+`pnpm dev` starts three processes: `services/api` on port 8788, the demo signer on port 8787, and the Vite app on http://127.0.0.1:5173 . Vite proxies `/api/demo` to the signer and `/api` plus `/sandbox` to `services/api`.
 
-`scripts/export-demo-env.sh` copies the seeds out of `.stellar-cli` with `stellar keys secret`. If you already have a deployment, skip `testnet-setup.sh` and point `.env` at that deployment's keys. The committed config matches the Wave 2 ids in `docs/TESTNET.md`.
+Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. Top-up on `/commuter` asks for MoMo or card, opens the sandbox checkout, and credits the card after `POST /api/webhooks/payment`. Cash-out on `/driver` and `/ops` calls `POST /api/cashout`, which runs `Settlement::withdraw` and returns a sandbox MoMo receipt. On `/validator`, refresh the snapshot, turn on offline mode, queue taps, then sync them in batches of at most 40. `/ops` also reads live Testnet events and can update fares, the tariff, validators, and the split.
+
+Signing keys stay in the gitignored `.env`. The browser never sees them. `.env.example` lists the names. `POOL_SECRET` pays `top_up`. `DRIVER_SECRET` and `OPERATOR_SECRET` sign withdrawals. `WEBHOOK_SECRET` is the HMAC key.
+
+`scripts/export-demo-env.sh /path/to/demo.env` copies that file into `.env` and `.env.testnet`, refreshes `apps/web/public/kwanpass.config.json`, and imports the Stellar identities. Without a path, it reads the identities already in `.stellar-cli`. Keep the canonical `demo.env` outside the repo. The committed config matches the canonical deployment in `docs/TESTNET.md`.
+
+`scripts/fund-demo-cards.sh` tops up cards 1001–1010 with 200 KGHS each.
+
+### Payment API
+
+| Call | Behaviour |
+|---|---|
+| `POST /api/topup/initiate` | `{ card, amount, method: "momo" or "card" }` creates a pending `payment_ref`. |
+| `GET /sandbox/pay/:ref` | Sandbox MoMo or test-card page. Clearly marked SANDBOX / TEST. |
+| `POST /api/webhooks/payment` | HMAC-SHA256 of `timestamp.body` in `X-KwanPass-Signature`, with `X-KwanPass-Timestamp`. Skew over 5 minutes is rejected. A repeated `payment_ref` returns 200 and does not credit again. |
+| `GET /api/payments/:ref` | Status and transaction hash. |
+| `POST /api/cashout` | `{ role: "driver" or "operator", phone }` withdraws pending KGHS and returns a sandbox payout reference. |
+| `GET /api/health` | Process check. |
+
+Set `ANCHOR_SEP24_URL` to a SEP-24 transfer server that can deposit KGHS. The initiate call then returns that interactive URL. If the anchor cannot start the deposit, the response falls back to the sandbox URL. SDF's `https://testanchor.stellar.org/sep24` lists SRT, USDC, and native XLM only, so it is not the pitch path. A licensed EMI under Act 987 replaces the sandbox page and calls the same webhook. See `docs/DECISIONS.md`.
+
+Direct `POST /api/demo/top-up` returns 403 unless `ALLOW_DEMO_TOPUP=1`.
 
 ```bash
 pnpm -r typecheck
@@ -80,9 +103,9 @@ That runs `npx @stellar/stellar-sdk@17.4.0 generate --network testnet`. The Stel
 
 ## 60-second demo
 
-1. **Ride.** Open the commuter screen and switch to a new card number. Tap **Top up 50 KGHS**. The balance comes from FareEngine.
+1. **Ride.** Open the commuter screen and switch to a funded card (1001–1010). Choose MoMo, tap **Top up 50 KGHS**, and approve the sandbox prompt. The balance comes from FareEngine, with a Testnet transaction link.
 2. **Validate.** Choose Bus, 3 km, the same card, **Charge tap**. The receipt shows 5.00 KGHS and 15.00 left on the daily cap.
 3. Switch to Train and charge again. The receipt shows 4.00 KGHS and **Transfer discount: Applied**. Cap left is 11.00.
-4. **Drive.** Press **Simulate 3.2 km / 4 min wait**. The live quote is 21.60 KGHS. Charge the card. The fare succeeds after the bus and train taps, and the driver's pending balance rises by 21.06 KGHS. **Withdraw**, then open **Cash out to MoMo (Mock)** — the receipt says it is a mock.
+4. **Drive.** Press **Simulate 3.2 km / 4 min wait**. The live quote is 21.60 KGHS. Charge the card. The fare succeeds after the bus and train taps, and the driver's pending balance rises by 21.06 KGHS. **Cash out to MoMo** withdraws that balance and shows a sandbox receipt with the transaction hash.
 
 Wallet connect on the validator and driver screens uses Stellar Wallets Kit (Varial, formerly Freighter, plus the other default wallets) on Testnet. Demo mode does not need a browser wallet.
