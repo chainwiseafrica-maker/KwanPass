@@ -77,6 +77,12 @@ Open http://127.0.0.1:5173 . Routes are `/commuter`, `/validator`, `/driver`, an
 
 The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md`.
 
+## Public demo
+
+One Render Blueprint hosts the web app, the payment API, and the demo signer. The site stays on the private repository. Routes are `/`, `/commuter`, `/validator`, `/driver`, and `/ops` on the `kwanpass-web` URL. The owner steps are in `docs/HOSTING.md`.
+
+The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. Signing keys stay in the API and signer environment. They are not in the static build.
+
 ## Tests
 
 ```bash

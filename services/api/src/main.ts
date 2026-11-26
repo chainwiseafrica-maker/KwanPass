@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { formatGhs } from "@kwanpass/clients";
 import { createApp, DEFAULT_ORIGINS, type Sep24Port } from "./app.js";
 import { createChain, networkFromEnv } from "./chain.js";
+import { assertDemoNetwork, demoPolicyFromEnv } from "./demo.js";
 import { stdoutLog } from "./log.js";
 import { startSep24Deposit } from "./sep24.js";
 import { PaymentStore } from "./store.js";
@@ -33,8 +34,9 @@ function loadEnv(): Record<string, string | undefined> {
 }
 
 const env = loadEnv();
-const port = Number(env.API_PORT ?? 8788);
-const publicBaseUrl = (env.PUBLIC_API_URL ?? `http://127.0.0.1:${port}`).replace(/\/$/, "");
+const port = Number(env.PORT || env.API_PORT || 8788);
+const host = env.HOST || "127.0.0.1";
+const publicBaseUrl = (env.PUBLIC_API_URL || env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`).replace(/\/$/, "");
 const databasePath = env.DATABASE_PATH || path.join(repoRoot, "services/api/data/kwanpass.sqlite");
 const webhookSecret = env.WEBHOOK_SECRET;
 if (!webhookSecret) {
@@ -42,6 +44,8 @@ if (!webhookSecret) {
 }
 
 const network = networkFromEnv(env);
+const demo = demoPolicyFromEnv(env);
+if (demo) assertDemoNetwork(network.networkPassphrase, network.rpcUrl);
 const chain = createChain(env);
 const anchor = env.ANCHOR_SEP24_URL?.trim();
 const sep24: Sep24Port | null = anchor
@@ -81,8 +85,9 @@ const server = createApp({
   log: stdoutLog,
   allowedOrigins,
   signerReady: true,
+  demo,
 });
 
-server.listen(port, "127.0.0.1", () => {
-  stdoutLog("info", "api.listening", { port, sep24: Boolean(sep24), network: "testnet" });
+server.listen(port, host, () => {
+  stdoutLog("info", "api.listening", { port, host, demo: Boolean(demo), sep24: Boolean(sep24), network: "testnet" });
 });

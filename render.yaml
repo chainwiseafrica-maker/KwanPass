@@ -1,0 +1,110 @@
+# One Render Blueprint: static web app, payment API, and demo signer.
+# Secrets are filled in the Render dashboard (sync: false).
+# fromService envVarKey RENDER_EXTERNAL_HOSTNAME is the public hostname
+# (kwanpass-api.onrender.com), not the private-network host.
+# The app and CORS treat a bare hostname as https:// that host.
+# See docs/HOSTING.md.
+services:
+  - type: web
+    name: kwanpass-web
+    runtime: static
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile && pnpm --filter @kwanpass/web build
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        fromService:
+          name: kwanpass-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: VITE_SIGNER_URL
+        fromService:
+          name: kwanpass-signer
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+
+  - type: web
+    name: kwanpass-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile
+    startCommand: bash scripts/start-api.sh
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "1"
+      - key: DEMO_MAX_TOPUP_GHS
+        value: "100"
+      - key: DEMO_CARD_DAILY_GHS
+        value: "200"
+      - key: DEMO_GLOBAL_DAILY_GHS
+        value: "400"
+      - key: DEMO_POOL_RESERVE_GHS
+        value: "9996640"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "20"
+      - key: APP_ORIGINS
+        fromService:
+          name: kwanpass-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: POOL_SECRET
+        sync: false
+      - key: DRIVER_SECRET
+        sync: false
+      - key: OPERATOR_SECRET
+        sync: false
+
+  - type: web
+    name: kwanpass-signer
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile
+    startCommand: bash scripts/start-signer.sh
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "1"
+      - key: DEMO_MAX_TOPUP_GHS
+        value: "100"
+      - key: DEMO_RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: APP_ORIGINS
+        fromService:
+          name: kwanpass-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: PAYMENT_API_HOST
+        fromService:
+          name: kwanpass-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: ADMIN_SECRET
+        sync: false
+      - key: POOL_SECRET
+        sync: false
+      - key: VALIDATOR_SECRET
+        sync: false
+      - key: DRIVER_SECRET
+        sync: false
+      - key: OPERATOR_SECRET
+        sync: false

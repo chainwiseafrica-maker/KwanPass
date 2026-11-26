@@ -11,6 +11,7 @@ import {
   type HistoryEntry,
 } from "@kwanpass/clients";
 import { demoBlock, initiateTopUp, paymentStatus } from "../api";
+import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
@@ -31,6 +32,7 @@ export function CommuterPage() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [qr, setQr] = useState("");
   const [ghs, setGhs] = useState("50");
+  const [demoCap, setDemoCap] = useState<string | null>(null);
   const [method, setMethod] = useState<"momo" | "card">("momo");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -46,6 +48,19 @@ export function CommuterPage() {
   useEffect(() => {
     QRCode.toDataURL(payload, { margin: 1, width: 336 }).then(setQr).catch(() => setQr(""));
   }, [payload]);
+
+  useEffect(() => {
+    let stop = false;
+    fetch(apiPath("/api/health"))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { demo?: boolean; maxTopUp?: string } | null) => {
+        if (!stop && body?.demo && body.maxTopUp) setDemoCap(body.maxTopUp);
+      })
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!clients) return;
@@ -134,7 +149,7 @@ export function CommuterPage() {
       const result = await initiateTopUp({ card: card.toString(), amount: ghs, method });
       setPaymentRef(result.payment_ref);
       setSandbox(result.sandbox);
-      setCheckout(result.sandbox ? `/sandbox/pay/${result.payment_ref}` : result.confirmation_url);
+      setCheckout(result.confirmation_url);
       setPhase("pending");
       setMessage(result.sandbox ? "Approve the sandbox payment to credit the card." : "Finish the anchor deposit. The balance updates after the webhook.");
     } catch (error) {
@@ -190,7 +205,10 @@ export function CommuterPage() {
         </section>
         <section className="panel stack">
           <h2>Top up</h2>
-          <p className="hint">MoMo or card. The sandbox is labelled TEST and credits KGHS only after a signed webhook.</p>
+          <p className="hint">
+            MoMo or card. The sandbox is labelled TEST and credits KGHS only after a signed webhook.
+            {demoCap ? ` Public demo top-ups are capped at ${demoCap} KGHS.` : ""}
+          </p>
           <div className="segment" role="group" aria-label="Payment method">
             <button type="button" data-testid="method-momo" aria-pressed={method === "momo"} onClick={() => setMethod("momo")}>MoMo</button>
             <button type="button" data-testid="method-card" aria-pressed={method === "card"} onClick={() => setMethod("card")}>Card</button>

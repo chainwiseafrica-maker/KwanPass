@@ -63,7 +63,10 @@ export function loadWebhookSecret(): string {
 
 export function paymentApiBase(): string {
   const env = { ...readEnvFile(), ...process.env };
-  return (env.PUBLIC_API_URL || "http://127.0.0.1:8788").replace(/\/$/, "");
+  if (env.PUBLIC_API_URL) return env.PUBLIC_API_URL.replace(/\/$/, "");
+  const host = (env.PAYMENT_API_HOST || "").trim().replace(/\/$/, "");
+  if (host) return host.startsWith("http") ? host : `https://${host}`;
+  return "http://127.0.0.1:8788";
 }
 
 export function loadDemoSecrets(config: PublicConfig = defaultNetwork): DemoSecrets {
