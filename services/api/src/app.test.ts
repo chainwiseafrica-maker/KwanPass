@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, type Sep24Port } from "./app.js";
 import type { ChainPort } from "./chain.js";
+import type { DemoPolicy } from "./demo.js";
 import { signBody } from "./hmac.js";
 import { PaymentStore } from "./store.js";
 
@@ -10,7 +11,14 @@ const SECRET = "test-webhook-secret";
 const NOW = 1_700_000_000_000;
 const HASH = "ab".repeat(32);
 
-function harness(options?: { sep24?: Sep24Port | null; topUpDelayMs?: number }) {
+function harness(options?: {
+  sep24?: Sep24Port | null;
+  topUpDelayMs?: number;
+  demo?: DemoPolicy | null;
+  poolBalance?: bigint;
+  poolBalanceError?: boolean;
+  allowedOrigins?: string[];
+}) {
   const store = new PaymentStore(new DatabaseSync(":memory:"));
   const calls = { topUp: 0, withdraw: 0 };
   const chain: ChainPort = {
@@ -24,6 +32,12 @@ function harness(options?: { sep24?: Sep24Port | null; topUpDelayMs?: number }) 
       return { hash: HASH, amount: 21_060_0000n, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
     },
   };
+  if (options?.poolBalance !== undefined || options?.poolBalanceError) {
+    chain.poolBalance = async () => {
+      if (options.poolBalanceError) throw new Error("horizon down");
+      return options.poolBalance ?? 0n;
+    };
+  }
   const server = createApp({
     store,
     chain,
@@ -33,6 +47,8 @@ function harness(options?: { sep24?: Sep24Port | null; topUpDelayMs?: number }) 
     sep24: options?.sep24,
     rateLimitPerMinute: 0,
     log: () => undefined,
+    demo: options?.demo,
+    allowedOrigins: options?.allowedOrigins,
   });
   return { server, store, calls };
 }
@@ -301,6 +317,14 @@ describe("payments", () => {
       expect(preflight.headers["access-control-allow-origin"]).toBe("http://127.0.0.1:5173");
       const blocked = await request(server).get("/api/health").set("Origin", "https://evil.example");
       expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
+      const renderHost = harness({ allowedOrigins: ["kwanpass-web.onrender.com"] });
+      try {
+        const hosted = await request(renderHost.server).get("/api/health").set("Origin", "https://kwanpass-web.onrender.com");
+        expect(hosted.headers["access-control-allow-origin"]).toBe("https://kwanpass-web.onrender.com");
+      } finally {
+        renderHost.server.close();
+        renderHost.store.close();
+      }
     } finally {
       server.close();
       store.close();
@@ -362,6 +386,67 @@ describe("payments", () => {
     } finally {
       server.close();
       store.close();
+    }
+  });
+
+  it("caps demo top-ups per request, per card, and per day", async () => {
+    const { server, calls, store } = harness({
+      demo: {
+        maxTopUp: 1_000_000_000n,
+        cardDaily: 1_000_000_000n,
+        globalDaily: 1_500_000_000n,
+        poolReserve: 0n,
+      },
+    });
+    try {
+      const over = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "101", method: "momo" });
+      expect(over.status).toBe(400);
+      expect(over.body.error).toMatch(/100\.00 KGHS/);
+      expect(calls.topUp).toBe(0);
+      const first = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "100", method: "momo" });
+      expect(first.status).toBe(201);
+      const sameCard = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" });
+      expect(sameCard.status).toBe(429);
+      const otherCard = await postSigned(server, "/api/topup/initiate", { card: "1002", amount: "100", method: "momo" });
+      expect(otherCard.status).toBe(429);
+      const health = await request(server).get("/api/health");
+      expect(health.body.demo).toBe(true);
+      expect(health.body.network).toBe("testnet");
+      expect(health.body.maxTopUp).toBe("100.00");
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("keeps the pool reserve and fails closed when the balance cannot be read", async () => {
+    const demo: DemoPolicy = {
+      maxTopUp: 1_000_000_000n,
+      cardDaily: 10_000_000_000n,
+      globalDaily: 10_000_000_000n,
+      poolReserve: 1_000_000_000n,
+    };
+    const blocked = harness({ demo, poolBalance: 1_050_000_000n });
+    try {
+      const denied = await postSigned(blocked.server, "/api/topup/initiate", { card: "1001", amount: "100", method: "momo" });
+      expect(denied.status).toBe(400);
+      expect(denied.body.error).toMatch(/reserve/);
+      expect(blocked.calls.topUp).toBe(0);
+      const allowed = await postSigned(blocked.server, "/api/topup/initiate", { card: "1001", amount: "5", method: "momo" });
+      expect(allowed.status).toBe(201);
+    } finally {
+      blocked.server.close();
+      blocked.store.close();
+    }
+
+    const unread = harness({ demo, poolBalanceError: true });
+    try {
+      const response = await postSigned(unread.server, "/api/topup/initiate", { card: "1001", amount: "5", method: "momo" });
+      expect(response.status).toBe(503);
+      expect(unread.calls.topUp).toBe(0);
+    } finally {
+      unread.server.close();
+      unread.store.close();
     }
   });
 });

@@ -3,6 +3,7 @@ import {
   createClients,
   defaultNetwork,
   explainError,
+  formatGhs,
   loadHistory,
   parseCardId,
   parseGhs,
@@ -23,6 +24,7 @@ import {
   tapEventForTx,
   type ErrorScope,
 } from "@kwanpass/clients";
+import { demoMaxTopUp, topUpOverCap } from "./demo-guard.js";
 import { signBody } from "./hmac.js";
 import { loadDemoSecrets, loadWebhookSecret, paymentApiBase, type DemoSecrets } from "./secrets.js";
 
@@ -97,14 +99,25 @@ export async function handleDemoApi(
 ): Promise<{ status: number; body: unknown }> {
   try {
     if (method === "GET" && pathname === "/api/health") {
-      return json(200, { ok: true, network: "testnet" });
+      const cap = demoMaxTopUp();
+      return json(200, {
+        ok: true,
+        network: "testnet",
+        demo: cap !== null,
+        ...(cap !== null ? { maxTopUp: formatGhs(cap) } : {}),
+      });
     }
     if (method === "GET" && pathname === "/api/demo/ready") {
       return secrets
         ? json(200, { ok: true })
         : json(503, { ok: false, error: secretError });
     }
-    if (method === "POST" && (pathname === "/api/topup/initiate" || pathname === "/api/cashout")) {
+    if (method === "POST" && pathname === "/api/topup/initiate") {
+      const limited = topUpOverCap(rawBody, "amount");
+      if (limited) return json(400, { error: limited });
+      return forwardSigned(pathname, rawBody);
+    }
+    if (method === "POST" && pathname === "/api/cashout") {
       return forwardSigned(pathname, rawBody);
     }
     if (method !== "POST") return json(404, { error: "Not found." });
@@ -118,6 +131,10 @@ export async function handleDemoApi(
       }
       const card = parseCardId(asString(body, "card"));
       const amount = parseGhs(asString(body, "ghs"));
+      const cap = demoMaxTopUp();
+      if (cap !== null && amount > cap) {
+        return json(400, { error: `Demo top-up is capped at ${formatGhs(cap)} KGHS.` });
+      }
       const signer = signerFromSecret(keys.pool, defaultNetwork.networkPassphrase);
       const sent = await submitTopUp(clients, signer, card, amount);
       const balance = await readBalance(clients, card);

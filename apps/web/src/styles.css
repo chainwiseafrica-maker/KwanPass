@@ -45,6 +45,17 @@ a { color: var(--green-deep); }
   padding: 0 16px 88px;
 }
 
+.testnet-flag {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #f2c14e;
+  color: var(--green-deep);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .kente {
   height: 8px;
   margin: 0 -16px 16px;
