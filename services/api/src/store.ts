@@ -128,9 +128,18 @@ export class PaymentStore {
   }
 
   markFailed(ref: string, detail: string, now: number): void {
-    this.db
-      .prepare(`UPDATE payments SET status = 'failed', detail = ?, updated_at = ? WHERE payment_ref = ?`)
+    this.markFailedIfPending(ref, detail, now);
+  }
+
+  /** Decline only a payment that has not started an on-chain credit. */
+  markFailedIfPending(ref: string, detail: string, now: number): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE payments SET status = 'failed', detail = ?, updated_at = ?
+         WHERE payment_ref = ? AND status = 'pending'`,
+      )
       .run(detail, now, ref);
+    return Number(result.changes) === 1;
   }
 
   markPending(ref: string, now: number): void {

@@ -1,5 +1,6 @@
 import { Route, Routes, useLocation } from "react-router-dom";
 import { CommuterPage } from "./pages/Commuter";
+import { DemoControl } from "./pages/DemoControl";
 import { DriverPage } from "./pages/Driver";
 import { LandingPage } from "./pages/Landing";
 import { OpsPage } from "./pages/Ops";
@@ -18,6 +19,7 @@ export function App() {
         <Route path="/driver" element={<DriverPage />} />
         <Route path="/ops" element={<OpsPage />} />
       </Routes>
+      <DemoControl />
     </div>
   );
 }

@@ -29,6 +29,7 @@ import {
   type TapBatchOutput,
 } from "@kwanpass/clients";
 import { demoReady, demoTap, demoTapBatch } from "../api";
+import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import {
   loadLastBatch,
   loadLastSeq,
@@ -62,7 +63,7 @@ export function ValidatorPage() {
   const [address, setAddress] = useState<string | null>(null);
   const [mode, setMode] = useState<1 | 2>(1);
   const [km, setKm] = useState("3");
-  const [cardText, setCardText] = useState("1001");
+  const [cardText, setCardText] = useState(readDemoCard);
   const [cacheText, setCacheText] = useState("1001,1002");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -82,6 +83,24 @@ export function ValidatorPage() {
   const validatorKey = demo ? "demo-validator" : address ?? "wallet";
   const effectiveOffline = offlineToggle || !browserOnline;
   const pending = outbox.filter((item) => item.state === "pending");
+
+  useEffect(() => {
+    const onCard = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail) setCardText(detail);
+    };
+    const onReset = () => {
+      setOutbox([]);
+      setLastBatch([]);
+      setSyncNote("Offline outbox cleared on this phone.");
+    };
+    window.addEventListener(DEMO_CARD_EVENT, onCard);
+    window.addEventListener(OUTBOX_RESET_EVENT, onReset);
+    return () => {
+      window.removeEventListener(DEMO_CARD_EVENT, onCard);
+      window.removeEventListener(OUTBOX_RESET_EVENT, onReset);
+    };
+  }, []);
 
   useEffect(() => {
     const on = () => setBrowserOnline(true);
@@ -231,6 +250,7 @@ export function ValidatorPage() {
     setReceipt(null);
     try {
       const card = parseCardId(cardText);
+      writeDemoCard(card.toString());
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
       if (effectiveOffline) {
@@ -361,7 +381,7 @@ export function ValidatorPage() {
       }
       setSyncHash(hash);
       setReplayLines(lines);
-      setSyncNote("Re-sync finished. Duplicate means the tap was already settled.");
+      setSyncNote("Re-sync finished. Duplicate tap means the tap was already settled.");
     } catch (error) {
       setSyncBad(explainError(error, "fare"));
     } finally {
@@ -398,7 +418,7 @@ export function ValidatorPage() {
             <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
           </label>
           <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
-            Refresh snapshot
+            {busy ? "Refreshing…" : "Refresh snapshot"}
           </button>
           <p className="hint" data-testid="snapshot-time">
             {fetched

@@ -63,6 +63,8 @@ const dotEnv = [
   ...secretLines.map((key) => `${key}=${env[key]}`),
   "API_PORT=8788",
   "PUBLIC_API_URL=http://127.0.0.1:8788",
+  "RATE_LIMIT_PER_MINUTE=60",
+  "APP_ORIGINS=http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173",
   `DATABASE_PATH=${env.DATABASE_PATH || ""}`,
   `ANCHOR_SEP24_URL=${env.ANCHOR_SEP24_URL || ""}`,
   `ANCHOR_WEB_AUTH_URL=${env.ANCHOR_WEB_AUTH_URL || ""}`,

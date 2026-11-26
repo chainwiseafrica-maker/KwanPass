@@ -88,6 +88,20 @@ Wasm from this `stellar contract build`:
 
 Each is under the 128 KiB limit (131,072 bytes).
 
+## Wave 5 — pitch rehearsal
+
+No contract was redeployed. The canonical ids above are unchanged. `stellar contract build` on this tree produced the same sizes: `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB.
+
+Two fresh cards, each topped up 50 KGHS through the sandbox MoMo webhook, then a bus tap (5.00), a train tap (4.00 with the transfer discount, 11.00 cap left), a 3.2 km / 4 min taxi (21.60, driver 21.06), and a driver cash-out.
+
+| Step | Card 9401 | Card 9402 |
+|---|---|---|
+| Top up | `3073a96b1897574113751b97c6d66368a52f8658e78122ad54463b8ae06a9177` | `aea84ffeb4bc5d72630b6ac550bc09d8892c09391696b3eb4d18f5d3d9e3ff98` |
+| Bus tap | `6fc9a9fb9e83fc96b328f381dc4218d27ae8a5c7487e4f2d80036f0a44a81e1b` | `15ff379fff8889207d7b0cc81a3becaa98e99ad3586508bfd417c32b0a61f855` |
+| Train tap | `cc6e29685204a7fd05a924f67404daac367da06552e4df535c015ea0a0280756` | `77eaff2d9b474a6ca226544b65c7f7cce4f68618addcc14171e0aacb1353c027` |
+| Taxi pay_trip | `f7f32561cdc42c6214234f2511cec57188b6dad8938c14ad4d731acb1c19b84a` | `4555dc759e2c78a4bc9542146c45c6ecb745e55d9a029f77d4922c966146481d` |
+| Driver cash-out | `674b22c2c9667977d9a45af1c49bcd6fae4aab0441ee5a5509469f7279657e3a` | `b76e5bbd817fa6d18f51618a84f94cba53e3670243ca73e059da3402e7155b78` |
+
 ## Earlier runs
 
 The first run on 2026-11-26 used Friendbot for every identity. `scripts/testnet-setup.sh` and `scripts/testnet-demo.sh` both exited 0.

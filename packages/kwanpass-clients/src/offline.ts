@@ -94,11 +94,11 @@ export function statusLabel(code: number): string {
     case TAP_STATUS.Ok:
       return "Charged";
     case TAP_STATUS.Duplicate:
-      return "Duplicate";
+      return "Duplicate tap";
     case TAP_STATUS.Blocked:
       return "Card blocked";
     case TAP_STATUS.InsufficientBalance:
-      return "Not enough KGHS";
+      return "Low balance";
     case TAP_STATUS.CapReached:
       return "Daily cap reached";
     case TAP_STATUS.BadMode:

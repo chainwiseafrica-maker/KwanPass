@@ -179,6 +179,11 @@ export async function saveOutbox(items: OutboxRecord[]): Promise<void> {
   await writeKey("outbox", items.map(toStoredOutbox));
 }
 
+export async function clearOutbox(): Promise<void> {
+  await writeKey("outbox", []);
+  await writeKey("last-batch", []);
+}
+
 export interface ReplayRow {
   card: bigint;
   mode: number;

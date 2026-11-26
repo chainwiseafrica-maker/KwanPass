@@ -4,10 +4,11 @@ import { spentToday, type HistoryEntry } from "./history.js";
 
 describe("contract errors and daily spend", () => {
   it("turns fare-engine codes into short sentences", () => {
-    expect(explainError(new Error('HostError: Error(Contract, #3)'), "fare")).toMatch(/blocked/);
-    expect(explainError("simulation failed Error(Contract, #5)", "fare")).toMatch(/enough KGHS/);
-    expect(explainError("Error(Contract, #4)", "payment")).toMatch(/daily fare cap/);
-    expect(explainError("Error(Contract, #9)", "fare")).toMatch(/not registered/);
+    expect(explainError(new Error("HostError: Error(Contract, #3)"), "fare")).toBe("Card blocked");
+    expect(explainError("simulation failed Error(Contract, #5)", "fare")).toBe("Low balance");
+    expect(explainError("Error(Contract, #4)", "payment")).toBe("Daily cap reached");
+    expect(explainError("Error(Contract, #9)", "fare")).toBe("Unknown validator");
+    expect(explainError("Error(Contract, #10)", "fare")).toBe("Unknown validator");
   });
 
   it("sums today's bus and train charges and leaves taxi out of the cap", () => {

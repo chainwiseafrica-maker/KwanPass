@@ -7,6 +7,7 @@ import {
   decideOfflineTap,
   nextClientSeq,
   statusCode,
+  statusLabel,
   type OfflineSnapshot,
   type OutboxRecord,
 } from "./offline.js";
@@ -179,6 +180,13 @@ describe("batch result mapping", () => {
   it("keeps a pending row when its result is missing so a failed chunk can retry", () => {
     const mapped = applyBatchResults(pending.slice(0, 2), [], "abc");
     expect(mapped.every((item) => item.state === "pending")).toBe(true);
+  });
+
+  it("names the pitch errors", () => {
+    expect(statusLabel(TAP_STATUS.Duplicate)).toBe("Duplicate tap");
+    expect(statusLabel(TAP_STATUS.Blocked)).toBe("Card blocked");
+    expect(statusLabel(TAP_STATUS.InsufficientBalance)).toBe("Low balance");
+    expect(statusLabel(TAP_STATUS.CapReached)).toBe("Daily cap reached");
   });
 
   it("reads status codes from numbers and names", () => {

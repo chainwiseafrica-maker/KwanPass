@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { explorerTx } from "@kwanpass/clients";
 
 export function Shell({ role, children }: { role: string; children: ReactNode }) {
   return (
@@ -24,9 +25,10 @@ export function Banner({ kind, children }: { kind: "ok" | "bad"; children: React
 }
 
 export function TxLink({ hash }: { hash: string }) {
+  const short = hash.length > 16 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash;
   return (
-    <a data-testid="tx-hash" href={`https://stellar.expert/explorer/testnet/tx/${hash}`} target="_blank" rel="noreferrer">
-      View on Stellar Expert
+    <a data-testid="tx-hash" href={explorerTx(hash)} target="_blank" rel="noreferrer">
+      {short} on Stellar Expert
     </a>
   );
 }

@@ -1,5 +1,5 @@
-const CACHE = "kwanpass-shell-v1";
-const SHELL = ["/", "/commuter", "/validator", "/driver", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "kwanpass-shell-v2";
+const SHELL = ["/", "/commuter", "/validator", "/driver", "/ops", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
