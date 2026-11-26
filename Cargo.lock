@@ -729,6 +729,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40404c3f5f511ec4da6fe866ddf6a717c309fdbb69fbbad7b0f3edab8f2e835f"
 
 [[package]]
+name = "fare_engine"
+version = "0.1.0"
+dependencies = [
+ "settlement",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "ff"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1133,13 +1141,6 @@ checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
-]
-
-[[package]]
-name = "kwanpass"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
 ]
 
 [[package]]
@@ -1579,6 +1580,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "settlement"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1649,9 +1657,9 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "soroban-builtin-sdk-macros"
-version = "30.0.1"
+version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bd91459be794a11fd6eafd7de96a117d0e94ec65f5ef8fc051d1e460d1a41de"
+checksum = "8a8169a705af029de69847302b4e5487305e62b17d9940cb31dd17f20cbab1ec"
 dependencies = [
  "itertools",
  "proc-macro2",
@@ -1661,9 +1669,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-env-common"
-version = "30.0.1"
+version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc5edacd04539c3fa4190d3edd8b525be5693ccf743020db5b48b2aec34ed972"
+checksum = "64b509d5fdbbf7a8061fb42f92ea62798b1e8ae7c6f007f36474578a4ac31938"
 dependencies = [
  "arbitrary",
  "crate-git-revision",
@@ -1680,9 +1688,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-env-guest"
-version = "30.0.1"
+version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "729211de769339f49fc8026426d3b7ee5482a9ca39f75c9c1906dbbb77e06afa"
+checksum = "3e5393af3795dee8e89ea76065b7d924ea8b6b58ea35dd071909aacdd66191ec"
 dependencies = [
  "soroban-env-common",
  "static_assertions",
@@ -1690,9 +1698,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-env-host"
-version = "30.0.1"
+version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e361f8e5c2fab8dd3a9e268330fbf1056555ee2df9016def15f69ef0089aebf9"
+checksum = "136f5fa76934f7ad340b57c038ed5da5574a028bedff4ae55bbaf5e3d77fd1dc"
 dependencies = [
  "ark-bls12-381",
  "ark-bn254",
@@ -1728,9 +1736,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-env-macros"
-version = "30.0.1"
+version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cca05a643268799e7022eb693bd13d8d604dc2c2ff5f416b908b2e32b4504bfe"
+checksum = "4d3bd3ac123246c3cf1b28a01003b99684e7eaf00ec569ee5e420fe04715b73c"
 dependencies = [
  "itertools",
  "proc-macro2",
@@ -1743,9 +1751,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-ledger-snapshot"
-version = "30.0.0"
+version = "30.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5367bacca306345a0a2ad2b64f52862ac11f94fd1a51ea889c3f3aec3e9b8d1"
+checksum = "a506854fecebeb5e8f76ffa176da14976e8cdfd5bf2b0e2751b538ffbbad901d"
 dependencies = [
  "serde",
  "serde_json",
@@ -1768,9 +1776,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-sdk"
-version = "30.0.0"
+version = "30.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80af0935fffbfbc58a2ea9ff69ad2922fbc7f5253748f5d8b00803837d6c0bc5"
+checksum = "d2bca25dc9f383fc39b7f9e5fd0959fd36e1169c79c068ae68355ae3eef64d87"
 dependencies = [
  "arbitrary",
  "bytes-lit",
@@ -1795,9 +1803,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-sdk-macros"
-version = "30.0.0"
+version = "30.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9c86878bfeec9644a79a108bb19ea47b78454fba15fc80b9139eb3a2c97da8e"
+checksum = "eb5e96693af1b38c0402aeae91313f315986a259cb16392362b78f18cb863ce1"
 dependencies = [
  "darling 0.20.11",
  "heck",
@@ -1962,6 +1970,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "taxi_tariff"
+version = "0.1.0"
+dependencies = [
+ "fare_engine",
+ "settlement",
+ "soroban-sdk",
 ]
 
 [[package]]

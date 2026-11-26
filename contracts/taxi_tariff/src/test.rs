@@ -1,0 +1,93 @@
+#![cfg(test)]
+
+extern crate std;
+
+use super::*;
+use soroban_sdk::{
+    testutils::Address as _,
+    Address, Env, InvokeError,
+};
+
+fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
+    res: Result<Result<T, E>, Result<soroban_sdk::Error, InvokeError>>,
+    want: Error,
+) {
+    match res {
+        Err(Ok(err)) => assert_eq!(Error::try_from(err).expect("contract error"), want),
+        Err(Err(err)) => assert_eq!(Error::try_from(err).expect("invoke error"), want),
+        Ok(other) => panic!("expected contract error, got {other:?}"),
+    }
+}
+
+fn trip(env: &Env, n: u8) -> BytesN<32> {
+    let mut bytes = [0u8; 32];
+    bytes[31] = n;
+    BytesN::from_array(env, &bytes)
+}
+
+fn client(env: &Env) -> (TaxiTariffClient<'_>, Address) {
+    env.mock_all_auths();
+    let admin = Address::generate(env);
+    let fare = Address::generate(env);
+    let settlement = Address::generate(env);
+    let id = env.register(TaxiTariff, (admin.clone(), fare, settlement));
+    (TaxiTariffClient::new(env, &id), admin)
+}
+
+#[test]
+fn quote_matches_the_shared_fare() {
+    let env = Env::default();
+    let (taxi, admin) = client(&env);
+    taxi.set_tariff(&admin, &1, &1, &100_000_000, &30_000_000, &5_000_000);
+    assert_eq!(taxi.quote(&1, &1, &1500, &90), 152_500_000);
+    assert_eq!(taxi.quote(&1, &1, &1, &0), 100_030_000);
+    assert_eq!(taxi.quote(&1, &1, &0, &1), 100_000_000 + 5_000_000 / 60);
+}
+
+#[test]
+fn unknown_tariff_is_rejected() {
+    let env = Env::default();
+    let (taxi, admin) = client(&env);
+    taxi.set_tariff(&admin, &1, &1, &100_000_000, &30_000_000, &5_000_000);
+    assert_contract_err(taxi.try_quote(&2, &1, &0, &0), Error::UnknownTariff);
+    assert_contract_err(taxi.try_quote(&1, &9, &0, &0), Error::UnknownTariff);
+    let driver = Address::generate(&env);
+    assert_contract_err(
+        taxi.try_pay_trip(&driver, &1001, &2, &1, &0, &0, &trip(&env, 1)),
+        Error::UnknownTariff,
+    );
+}
+
+#[test]
+fn unauthorized_driver_is_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let id = env.register(
+        TaxiTariff,
+        (admin, Address::generate(&env), Address::generate(&env)),
+    );
+    let taxi = TaxiTariffClient::new(&env, &id);
+    let driver = Address::generate(&env);
+    assert!(taxi.try_pay_trip(&driver, &1001, &1, &1, &0, &0, &trip(&env, 1)).is_err());
+}
+
+#[test]
+fn non_admin_cannot_set_tariff() {
+    let env = Env::default();
+    let (taxi, _admin) = client(&env);
+    let stranger = Address::generate(&env);
+    assert_contract_err(
+        taxi.try_set_tariff(&stranger, &1, &1, &1, &1, &1),
+        Error::Unauthorized,
+    );
+}
+
+#[test]
+fn negative_tariff_is_rejected() {
+    let env = Env::default();
+    let (taxi, admin) = client(&env);
+    assert_contract_err(
+        taxi.try_set_tariff(&admin, &1, &1, &-1, &0, &0),
+        Error::InvalidTariff,
+    );
+}

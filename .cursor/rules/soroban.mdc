@@ -1,0 +1,15 @@
+---
+description: Soroban rules for the fare contracts
+globs: contracts/**
+alwaysApply: false
+---
+
+Follow AGENTS.md and `docs/DECISIONS.md`.
+
+- Pin `soroban-sdk` to the Testnet row on https://developers.stellar.org/docs/networks/software-versions (`30.0.0-rc.1`).
+- Build with `stellar contract build` for target `wasm32v1-none`. Testnet only.
+- `require_auth` on every privileged call.
+- Checked math on every amount. No floating point. 1 GHS = 10_000_000 stroops.
+- Read time only from `env.ledger().timestamp()`.
+- Store card balances and daily spend in persistent storage and call `extend_ttl`.
+- Do not modify `contracts/kwanpass`.

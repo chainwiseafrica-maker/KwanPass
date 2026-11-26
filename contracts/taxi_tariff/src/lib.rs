@@ -1,0 +1,216 @@
+#![no_std]
+
+use soroban_sdk::{
+    contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
+    panic_with_error, Address, BytesN, Env,
+};
+
+const DAY_IN_LEDGERS: u32 = 17_280;
+const PERSISTENT_BUMP: u32 = 30 * DAY_IN_LEDGERS;
+const PERSISTENT_THRESHOLD: u32 = PERSISTENT_BUMP - DAY_IN_LEDGERS;
+const INSTANCE_BUMP: u32 = 7 * DAY_IN_LEDGERS;
+const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Error {
+    Unauthorized = 1,
+    UnknownTariff = 2,
+    Replay = 3,
+    InvalidAmount = 4,
+    InvalidTariff = 5,
+    Overflow = 6,
+    NotConfigured = 7,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Tariff {
+    pub base: i128,
+    pub per_km: i128,
+    pub per_min_wait: i128,
+}
+
+#[contracttype]
+enum DataKey {
+    Admin,
+    FareEngine,
+    Settlement,
+    Operator,
+    Tariff(u32, u32),
+    Trip(BytesN<32>),
+}
+
+#[contractevent]
+pub struct PayTrip {
+    #[topic]
+    pub card: u64,
+    #[topic]
+    pub driver: Address,
+    pub amount: i128,
+    pub metres: u32,
+    pub wait_secs: u32,
+    pub trip_hash: BytesN<32>,
+}
+
+#[allow(dead_code)]
+#[contractclient(name = "FareInvoke")]
+trait FareApi {
+    fn debit_for_taxi(env: Env, caller_contract: Address, card: u64, amount: i128);
+}
+
+#[allow(dead_code)]
+#[contractclient(name = "SettleInvoke")]
+trait SettleApi {
+    fn settle_instant(
+        env: Env,
+        caller: Address,
+        operator: Address,
+        driver: Address,
+        amount: i128,
+        trip_hash: BytesN<32>,
+    );
+}
+
+#[contract]
+pub struct TaxiTariff;
+
+fn fail(env: &Env, error: Error) -> ! {
+    panic_with_error!(env, error);
+}
+
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
+}
+
+fn require_admin(env: &Env, admin: &Address) {
+    admin.require_auth();
+    let stored: Address = env.storage().instance().get(&DataKey::Admin).unwrap_or_else(|| fail(env, Error::NotConfigured));
+    if admin != &stored {
+        fail(env, Error::Unauthorized);
+    }
+}
+
+/// Shared by `quote` and `pay_trip`. Distance and waiting time truncate toward zero.
+fn compute_fare(env: &Env, tariff: &Tariff, metres: u32, wait_secs: u32) -> i128 {
+    let distance = tariff
+        .per_km
+        .checked_mul(i128::from(metres))
+        .and_then(|value| value.checked_div(1_000))
+        .unwrap_or_else(|| fail(env, Error::Overflow));
+    let waiting = tariff
+        .per_min_wait
+        .checked_mul(i128::from(wait_secs))
+        .and_then(|value| value.checked_div(60))
+        .unwrap_or_else(|| fail(env, Error::Overflow));
+    tariff
+        .base
+        .checked_add(distance)
+        .and_then(|value| value.checked_add(waiting))
+        .unwrap_or_else(|| fail(env, Error::Overflow))
+}
+
+fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
+    let key = DataKey::Tariff(version, mode);
+    let tariff: Tariff = env.storage().persistent().get(&key).unwrap_or_else(|| fail(env, Error::UnknownTariff));
+    env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    compute_fare(env, &tariff, metres, wait_secs)
+}
+
+#[contractimpl]
+impl TaxiTariff {
+    pub fn __constructor(env: Env, admin: Address, fare_engine: Address, settlement: Address) {
+        env.storage().instance().set(&DataKey::Admin, &admin);
+        env.storage().instance().set(&DataKey::FareEngine, &fare_engine);
+        env.storage().instance().set(&DataKey::Settlement, &settlement);
+        bump_instance(&env);
+    }
+
+    pub fn set_operator(env: Env, admin: Address, operator: Address) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        env.storage().instance().set(&DataKey::Operator, &operator);
+    }
+
+    pub fn set_tariff(
+        env: Env,
+        admin: Address,
+        version: u32,
+        mode: u32,
+        base: i128,
+        per_km: i128,
+        per_min_wait: i128,
+    ) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        if base < 0 || per_km < 0 || per_min_wait < 0 {
+            fail(&env, Error::InvalidTariff);
+        }
+        let key = DataKey::Tariff(version, mode);
+        env.storage().persistent().set(
+            &key,
+            &Tariff {
+                base,
+                per_km,
+                per_min_wait,
+            },
+        );
+        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+
+    pub fn quote(env: Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
+        bump_instance(&env);
+        load_fare(&env, version, mode, metres, wait_secs)
+    }
+
+    pub fn pay_trip(
+        env: Env,
+        driver: Address,
+        card: u64,
+        version: u32,
+        mode: u32,
+        metres: u32,
+        wait_secs: u32,
+        trip_hash: BytesN<32>,
+    ) -> i128 {
+        driver.require_auth();
+        bump_instance(&env);
+        let trip_key = DataKey::Trip(trip_hash.clone());
+        if env.storage().persistent().has(&trip_key) {
+            fail(&env, Error::Replay);
+        }
+        let amount = load_fare(&env, version, mode, metres, wait_secs);
+        if amount <= 0 {
+            fail(&env, Error::InvalidAmount);
+        }
+        let operator: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Operator)
+            .unwrap_or_else(|| fail(&env, Error::NotConfigured));
+        let fare_engine: Address = env.storage().instance().get(&DataKey::FareEngine).unwrap();
+        let settlement: Address = env.storage().instance().get(&DataKey::Settlement).unwrap();
+        env.storage().persistent().set(&trip_key, &true);
+        env.storage().persistent().extend_ttl(&trip_key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        let me = env.current_contract_address();
+        FareInvoke::new(&env, &fare_engine).debit_for_taxi(&me, &card, &amount);
+        SettleInvoke::new(&env, &settlement).settle_instant(&me, &operator, &driver, &amount, &trip_hash);
+        PayTrip {
+            card,
+            driver,
+            amount,
+            metres,
+            wait_secs,
+            trip_hash,
+        }
+        .publish(&env);
+        amount
+    }
+}
+
+#[cfg(test)]
+mod test;
+
+#[cfg(test)]
+mod e2e;
