@@ -81,3 +81,35 @@ Those four amounts sum to the 196,000,000 stroops charged.
 | `taxi_tariff.wasm` | 6,711 |
 
 Each is under the 128 KiB limit (131,072 bytes).
+
+## Wave 2 app deployment
+
+The Wave 1 identity seeds were created on the deploy machine and were not stored in git. The web app therefore uses a second run of `scripts/testnet-setup.sh`. The wasm hashes and the economics match the deployment above. Public ids are in `apps/web/public/kwanpass.config.json` and `packages/kwanpass-clients/src/default-network.json`. Signing keys stay in `.env`.
+
+| Contract | Id |
+|---|---|
+| KGHS SAC | `CARIID2D64N4BSPESD5JTKBOU3M4YARJG26LAWCGH7JK5ELWH3MTVJMB` |
+| Settlement | `CDX64UOZ3NOYNOBOQW2KSFRYVJSQY5I3OYQ6EE5KXZU52QNRG6RAL6OP` |
+| FareEngine | `CCEUYNALM5RK2QJLLDYMOQUS6SMBBN2KGISSAC72RSPPQQTP6ZFJ7YNQ` |
+| TaxiTariff | `CB42WGDVPUYI46C7B37LU3PWKHMMIZWKFDQ5IPJN3C7O2PIILGMLKILB` |
+
+| Role | Account |
+|---|---|
+| Admin | `GDXNC5ROH3C6SCG4KMHLACRMX4CSRDMEVVGIXLJJF3KQKWLOJR4XYUBZ` |
+| Issuer | `GANBHFCM2TUMVIFCPAKG46ZXNYD3HQKTMHIPYQZUSTJLMKKFYG2PWTJS` |
+| Pool | `GD3XS5URCBYFLHFU2WCEISTJV3FTDOXZPQ5BBJNKDUW5LPC45I7RUSGX` |
+| Validator | `GBDCBMK5BECG7ZE2NA3O5N2WXPIDIKMPNBFOBQYWXZTQWGXSXWBYAVJY` |
+| Operator | `GA4XPYQK35TB7DQAFE2NU7JEIQI3SIONO6KCPXDRAJ7M56MUKQNXFWTS` |
+| Driver | `GB4ITFMVEPJERF4RXFHUADECDFV5OEM2PICR5S56TKSJD73JBYKCLQZU` |
+| Union | `GBAM4OCI5QB7L2PRVBQRA6Q47GKROQBE6TJ42XARH3SHKG67AUBAPL4W` |
+| Platform | `GDHOMDKK6XLG67NUYXQ5LU6ECZPZ3QDVJZEOMF4LBOIHLGGSNETF4XH6` |
+
+Card 1002, driven through the web app on 2026-11-26. Top up 50 GHS. Bus charged 5.00. Train charged 4.00 with the transfer discount. A 3.2 km / 4 min quote of 21.60 was rejected by the daily cap. A 300 metre hop charged 10.90 and credited the driver 10.6275 immediately. Balance left on the card: 30.10 GHS.
+
+| Step | Hash |
+|---|---|
+| Top up | `1809ce4c8c54b52a019d0044f28baa019b5ea2a66d692782b1977b24f7274e97` |
+| Bus tap | `af6d56777d645b1227cc25ab9db81fc7f26e8497542fac54b9051987352514f5` |
+| Train tap | `6055edb43cb769ee9f072808a41f479da847dc7178188605cb01c92f660a5842` |
+| Taxi pay_trip | `1f11f26c3b9971486177e8d496ff722250acf11fbd41edcc33d6e4366b0c7bef` |
+| Driver withdraw | `2fa00c85ba482b5ab967dc699246f3bafce239e804de74f9cc76f0122a28aff0` |
