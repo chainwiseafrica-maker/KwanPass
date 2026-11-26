@@ -279,7 +279,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
 
       <section className="panel stack">
         <h2>Split</h2>
-        <p className="hint">On chain for the operator: {operatorBps} / {driverBps} / {unionBps} / {platformBps} bps. The four numbers must sum to 10,000.</p>
+        <p className="hint">On chain for the operator: {operatorBps} / {driverBps} / {unionBps} / {platformBps} bps. A total above 10,000 is rejected. Any shortfall, and division dust, is paid to the operator.</p>
         <label>Operator account<input value={splitOperator} onChange={(event) => setSplitOperator(event.target.value)} /></label>
         <div className="meter">
           <label>Operator<input value={operatorBps} onChange={(event) => setOperatorBps(event.target.value)} /></label>

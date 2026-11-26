@@ -23,7 +23,8 @@ import {
   tapEventForTx,
   type ErrorScope,
 } from "@kwanpass/clients";
-import { loadDemoSecrets, type DemoSecrets } from "./secrets.js";
+import { signBody } from "./hmac.js";
+import { loadDemoSecrets, loadWebhookSecret, paymentApiBase, type DemoSecrets } from "./secrets.js";
 
 const clients = createClients(defaultNetwork);
 
@@ -39,6 +40,32 @@ try {
 
 function json(status: number, body: unknown): { status: number; body: unknown } {
   return { status, body };
+}
+
+async function forwardSigned(pathname: string, rawBody: string): Promise<{ status: number; body: unknown }> {
+  let secret = "";
+  try {
+    secret = loadWebhookSecret();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "The payment signer is not configured.";
+    return json(503, { error: message });
+  }
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const response = await fetch(`${paymentApiBase()}${pathname}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-kwanpass-timestamp": timestamp,
+      "x-kwanpass-signature": signBody(secret, timestamp, rawBody),
+    },
+    body: rawBody,
+  });
+  const text = await response.text();
+  try {
+    return json(response.status, JSON.parse(text) as unknown);
+  } catch {
+    return json(response.status, { error: "The payment service did not return JSON." });
+  }
 }
 
 function requireSecrets(): DemoSecrets {
@@ -76,6 +103,9 @@ export async function handleDemoApi(
       return secrets
         ? json(200, { ok: true })
         : json(503, { ok: false, error: secretError });
+    }
+    if (method === "POST" && (pathname === "/api/topup/initiate" || pathname === "/api/cashout")) {
+      return forwardSigned(pathname, rawBody);
     }
     if (method !== "POST") return json(404, { error: "Not found." });
 

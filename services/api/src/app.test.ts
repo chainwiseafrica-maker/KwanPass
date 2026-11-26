@@ -37,10 +37,19 @@ function harness(options?: { sep24?: Sep24Port | null; topUpDelayMs?: number }) 
   return { server, store, calls };
 }
 
+async function postSigned(server: ReturnType<typeof createApp>, path: string, body: unknown, timestamp = Math.floor(NOW / 1000)) {
+  const raw = JSON.stringify(body);
+  const stamped = signed(raw, timestamp);
+  return request(server)
+    .post(path)
+    .set("content-type", "application/json")
+    .set("x-kwanpass-timestamp", stamped.timestamp)
+    .set("x-kwanpass-signature", stamped.signature)
+    .send(raw);
+}
+
 async function initiate(server: ReturnType<typeof createApp>) {
-  const response = await request(server)
-    .post("/api/topup/initiate")
-    .send({ card: "1001", amount: "20", method: "momo" });
+  const response = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" });
   expect(response.status).toBe(201);
   return response.body as {
     payment_ref: string;
@@ -196,15 +205,17 @@ describe("payments", () => {
   it("validates cash-out and records one withdraw", async () => {
     const { server, calls, store } = harness();
     try {
-      const missing = await request(server).post("/api/cashout").send({ role: "driver" });
-      const badRole = await request(server).post("/api/cashout").send({ role: "admin", phone: "0244123456" });
-      const badPhone = await request(server).post("/api/cashout").send({ role: "driver", phone: "123" });
+      const unsigned = await request(server).post("/api/cashout").send({ role: "driver", phone: "0244123456" });
+      const missing = await postSigned(server, "/api/cashout", { role: "driver" });
+      const badRole = await postSigned(server, "/api/cashout", { role: "admin", phone: "0244123456" });
+      const badPhone = await postSigned(server, "/api/cashout", { role: "driver", phone: "123" });
+      expect(unsigned.status).toBe(401);
       expect(missing.status).toBe(400);
       expect(badRole.status).toBe(400);
       expect(badPhone.status).toBe(400);
       expect(calls.withdraw).toBe(0);
 
-      const ok = await request(server).post("/api/cashout").send({ role: "driver", phone: "0244123456" });
+      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" });
       expect(ok.status).toBe(200);
       expect(ok.body.sandbox).toBe(true);
       expect(ok.body.tx_hash).toBe(HASH);
@@ -245,6 +256,21 @@ describe("payments", () => {
       const created = await initiate(server);
       expect(created.sandbox).toBe(false);
       expect(created.confirmation_url).toBe("https://anchor.example/sep24/interactive/1");
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("rejects top-up and cash-out calls that are not signed", async () => {
+    const { server, calls, store } = harness();
+    try {
+      const open = await request(server).post("/api/topup/initiate").send({ card: "1001", amount: "20", method: "momo" });
+      expect(open.status).toBe(401);
+      expect(calls.topUp).toBe(0);
+      const stale = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, Math.floor(NOW / 1000) - 301);
+      expect(stale.status).toBe(401);
+      expect(store.getPayment("kp_" + "ab".repeat(12))).toBeNull();
     } finally {
       server.close();
       store.close();
@@ -293,9 +319,9 @@ describe("payments", () => {
       log: () => undefined,
     });
     try {
-      const first = await request(server).post("/api/topup/initiate").send({ card: "nope", amount: "1", method: "momo" });
-      const second = await request(server).post("/api/topup/initiate").send({ card: "nope", amount: "1", method: "momo" });
-      const third = await request(server).post("/api/topup/initiate").send({ card: "nope", amount: "1", method: "momo" });
+      const first = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
+      const second = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
+      const third = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
       expect(first.status).toBe(400);
       expect(second.status).toBe(400);
       expect(third.status).toBe(429);

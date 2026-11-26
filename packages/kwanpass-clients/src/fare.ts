@@ -36,8 +36,9 @@ export const TAXI_SPLIT: FareSplit = {
   platformBps: 150,
 };
 
+/** Stored bus and train weights. The unpaid 750 bps are added to the operator. */
 export const BUS_SPLIT: FareSplit = {
-  operatorBps: 9_750,
+  operatorBps: 9_000,
   driverBps: 0,
   unionBps: 100,
   platformBps: 150,

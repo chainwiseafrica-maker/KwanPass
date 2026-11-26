@@ -68,7 +68,7 @@ fn world(env: &Env) -> World<'_> {
     let settle = SettlementClient::new(env, &settle_id);
     settle.set_callers(&admin, &fare_id, &taxi);
     settle.set_union(&admin, &union_addr);
-    settle.set_split(&admin, &operator, &9750, &0, &100, &150);
+    settle.set_split(&admin, &operator, &9000, &0, &100, &150);
     fare.set_taxi_tariff(&admin, &taxi);
     fare.register_validator(&admin, &validator, &operator, &true);
     TestTokenClient::new(env, &token_id).mint(&payer, &10_000_000_000_i128);
@@ -429,14 +429,11 @@ fn bus_tap_forwards_the_fare_to_settlement() {
     assert_eq!(world.fare.balance(&40), 0);
     let operator = world.settle.pending(&world.operator);
     assert!(operator > 0);
-    assert_eq!(
-        operator,
-        50_000_000 * 9750 / 10_000
-            + (50_000_000
-                - 50_000_000 * 9750 / 10_000
-                - 50_000_000 * 100 / 10_000
-                - 50_000_000 * 150 / 10_000)
-    );
+    let amount = 50_000_000;
+    let union_share = amount * 100 / 10_000;
+    let platform_share = amount * 150 / 10_000;
+    assert_eq!(operator, amount - union_share - platform_share);
+    assert!(operator > amount * 9000 / 10_000);
 }
 
 #[test]
@@ -668,8 +665,59 @@ fn max_batch_charges_every_row_once() {
     assert_eq!(charged, i128::from(MAX_BATCH) * 50_000_000);
     assert_eq!(owed(&world), charged);
     let split = world.settle.get_split(&world.operator);
-    assert_eq!(split.operator_bps, 9_750);
+    assert_eq!(split.operator_bps, 9_000);
     assert_eq!(split.driver_bps, 0);
+}
+
+#[test]
+fn late_sync_cannot_settle_more_than_one_days_cap() {
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 80, 1_000_000_000);
+    let backlog = taps_of(
+        &env,
+        &[
+            row(80, MODE_BUS, 1, 1),
+            row(80, MODE_BUS, 1, 2),
+            row(80, MODE_BUS, 1, 3),
+            row(80, MODE_BUS, 1, 4),
+            row(80, MODE_BUS, 1, 5),
+            row(80, MODE_BUS, 1, 6),
+        ],
+    );
+    let first = world.fare.tap_batch(&world.validator, &backlog);
+    let mut charged = 0;
+    for index in 0..6 {
+        charged += first.get(index).unwrap().charged;
+    }
+    assert_eq!(charged, 200_000_000);
+    assert_eq!(world.fare.spent_today(&80), 200_000_000);
+    assert_eq!(first.get(4).unwrap().status, TapStatus::CapReached);
+    assert_eq!(first.get(5).unwrap().status, TapStatus::CapReached);
+
+    env.ledger().with_mut(|ledger| {
+        ledger.timestamp = DAY_START + DAY_SECONDS;
+    });
+    let next_day = taps_of(
+        &env,
+        &[
+            row(80, MODE_BUS, 1, 7),
+            row(80, MODE_BUS, 1, 8),
+            row(80, MODE_BUS, 1, 9),
+            row(80, MODE_BUS, 1, 10),
+            row(80, MODE_BUS, 1, 11),
+            row(80, MODE_BUS, 1, 12),
+        ],
+    );
+    let second = world.fare.tap_batch(&world.validator, &next_day);
+    let mut charged_next = 0;
+    for index in 0..6 {
+        charged_next += second.get(index).unwrap().charged;
+    }
+    assert_eq!(charged_next, 200_000_000);
+    assert_eq!(world.fare.spent_today(&80), 200_000_000);
+    assert_eq!(second.get(4).unwrap().status, TapStatus::CapReached);
+    assert_eq!(world.fare.balance(&80), 1_000_000_000 - 400_000_000);
 }
 
 #[test]

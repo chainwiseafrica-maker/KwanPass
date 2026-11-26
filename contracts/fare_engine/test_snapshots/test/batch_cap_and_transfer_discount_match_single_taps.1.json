@@ -71,7 +71,7 @@
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
                 },
                 {
-                  "u32": 9750
+                  "u32": 9000
                 },
                 {
                   "u32": 0
@@ -1123,7 +1123,7 @@
                       "symbol": "operator_bps"
                     },
                     "val": {
-                      "u32": 9750
+                      "u32": 9000
                     }
                   },
                   {

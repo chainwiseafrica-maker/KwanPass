@@ -56,9 +56,9 @@ positive, or the card balance is below the fare. A taxi quote is not partial.
 ## 2026-11-26 — Daily cap is bus and train only
 
 The 20 GHS cap limits bus and train taps. A taxi fare is charged in full from
-the card balance and does not reduce the cap remaining for later taps. The
-owner set this so a metered ride can exceed 20 GHS after the rider has already
-used the bus and train allowance.
+the card balance and does not reduce the cap remaining for later taps. A
+metered ride can therefore exceed 20 GHS after the bus and train allowance
+is already spent.
 
 The 50% train discount applies when a train tap on a card happens at ledger
 time `t` and that card has a bus tap at `t0` with `t >= t0` and
@@ -67,34 +67,28 @@ bus tap only. `LastBus` is temporary storage; if it expires, the discount does
 not apply, which is the safe direction. `Bal` and `Spent` are persistent and
 their TTL is extended on every write.
 
-## 2026-11-26 — Payout split sums to 10,000 bps
+## 2026-11-26 — Payout split
 
-The pitch figures are operator 90%, driver 0% (bus and train), union 1%,
-platform 1.5%. Those shares sum to 92.5% (9,250 bps), not 100%.
-
-The missing 7.5% (750 bps) is assigned to the operator so the stored split is
-exact:
-
-| Product | Operator | Driver | Union | Platform | Sum |
-|---|---:|---:|---:|---:|---:|
-| Bus / train | 9,750 | 0 | 100 | 150 | 10,000 |
-| Taxi | 0 | 9,750 | 100 | 150 | 10,000 |
-
-Taxi gives the driver the 9,750 bps that a bus operator keeps. A 0% driver
-share would make the instant taxi payout zero, which hides the point of the
-demo. Union stays 1% and platform stays 1.5%.
-
-`set_split` rejects any rule that does not sum to exactly 10,000 bps.
-Integer division dust is added to the operator part so:
+Bus and train store operator 9,000 bps, driver 0, union 100, platform 150.
+Those weights sum to 9,250. `set_split` rejects a total above 10,000 and
+accepts a total at or below 10,000. Settlement floors each leg, then adds
+every leftover stroop to the operator. The leftover is the unpaid 750 bps
+plus any division dust, so:
 
 ```
 operator + driver + union + platform == amount
 ```
 
+On a fare that divides evenly, the operator receives 9,750 bps. A 5.00 GHS
+bus fare pays the operator 4.875 GHS, the union 0.05, and the platform 0.075.
+
+Taxi stores 0 / 9,750 / 100 / 150 on the driver identity. The driver leg is
+the full driver share. Division dust still goes to the operator argument.
+`pay_trip` passes the driver as that argument, so the driver receives the
+9,750 bps plus any dust. A 21.60 GHS taxi credits the driver 21.06 GHS.
+
 Bus and train accrual requires `driver_bps == 0`, because that call has no
-driver address. The taxi split is a second `set_split` record. The demo stores
-it on the driver identity and passes that same identity as both the operator
-argument and the driver, so the driver receives the 9,750 bps plus any dust.
+driver address. The taxi split is a second `set_split` record.
 
 ## 2026-11-26 — Who may call what
 
@@ -166,6 +160,29 @@ later one, returns Duplicate and does not charge again.
 One batch is one validator, so it is one operator. The contract sums the
 charged rows and calls `record_operator_accrual` once with that sum. Rows that
 are not charged add nothing, and a zero sum does not call Settlement.
+
+## 2026-11-26 — A late sync cannot exceed one day's cap
+
+Offline taps have no client timestamp. `tap_batch` prices every row with
+`env.ledger().timestamp()` at inclusion. The cap day is that timestamp
+divided by 86400.
+
+A batch that contains more bus and train value than `daily_cap` charges
+until the cap is met and returns CapReached for the rest. Those rows are
+stored under `client_seq`. Sending the same sequence again, including on a
+later day, returns Duplicate and does not charge. A later batch with new
+sequence numbers is priced on the ledger day it is included. That day has
+its own `daily_cap`, and the batch stops there too. Two included days
+therefore settle at most two caps. They never put one day's rides on top of
+a cap that is already spent.
+
+The offline snapshot on the phone is a pre-check. A stale snapshot can
+queue taps the contract later rejects, or can hold taps past UTC midnight.
+A validator that syncs before the ledger day changes spends the cap of the
+day the rides were queued. A validator that syncs after midnight spends the
+new day's cap instead. In both cases the included day cannot be charged
+above `daily_cap`. The contract does not accept a phone clock, because that
+clock can be moved to stretch the cap.
 
 `MAX_BATCH` is 40. A longer vector is rejected before any row is charged.
 The heavy case is a distinct card on every row, bus mode. The host meter for

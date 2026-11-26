@@ -52,6 +52,20 @@ function readEnvFile(): Record<string, string> {
   return parseEnv(readFileSync(file, "utf8"));
 }
 
+export function loadWebhookSecret(): string {
+  const env = { ...readEnvFile(), ...process.env };
+  const secret = env.WEBHOOK_SECRET || "";
+  if (!secret) {
+    throw new Error("WEBHOOK_SECRET is missing. Keep it in the server env.");
+  }
+  return secret;
+}
+
+export function paymentApiBase(): string {
+  const env = { ...readEnvFile(), ...process.env };
+  return (env.PUBLIC_API_URL || "http://127.0.0.1:8788").replace(/\/$/, "");
+}
+
 export function loadDemoSecrets(config: PublicConfig = defaultNetwork): DemoSecrets {
   const env = { ...readEnvFile(), ...process.env };
   const secrets: DemoSecrets = {
