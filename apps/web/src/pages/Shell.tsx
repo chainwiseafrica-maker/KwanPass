@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { explorerTx } from "@kwanpass/clients";
 
-const roles = [
-  ["/commuter", "Ride"],
-  ["/validator", "Validate"],
-  ["/driver", "Drive"],
-  ["/ops", "Operate"],
-] as const;
-
-export function Shell({ role, children }: { role: string; children: ReactNode }) {
+export function Shell({ role, title, lede, children }: { role: string; title: string; lede: string; children: ReactNode }) {
   return (
     <>
       <header className="topbar">
@@ -17,21 +10,20 @@ export function Shell({ role, children }: { role: string; children: ReactNode })
           <span className="mark" aria-hidden="true">K</span>
           <span className="brand-name">
             <strong>KwanPass</strong>
-            <span>Testnet · {role}</span>
+            <span>{role}</span>
           </span>
         </Link>
       </header>
-      <nav className="role-trail" aria-label="Roles">
-        {roles.map(([to, label]) => (
-          <NavLink key={to} to={to}>{label}</NavLink>
-        ))}
-      </nav>
-      <main>{children}</main>
+      <main id="content">
+        <h1>{title}</h1>
+        <p className="lede">{lede}</p>
+        {children}
+      </main>
     </>
   );
 }
 
-export function Banner({ kind, children }: { kind: "ok" | "bad"; children: ReactNode }) {
+export function Banner({ kind, children }: { kind: "ok" | "bad" | "warn"; children: ReactNode }) {
   return (
     <p className={`banner toast ${kind}`} role={kind === "bad" ? "alert" : "status"}>
       <span className="toast-mark" aria-hidden="true">{kind === "ok" ? "✓" : "!"}</span>

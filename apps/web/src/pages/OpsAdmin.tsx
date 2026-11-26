@@ -226,7 +226,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
   }
 
   return (
-    <div className="stack">
+    <div className="stack ops-admin">
       {notice ? (
         <Banner kind={notice.ok ? "ok" : "bad"}>
           {notice.text} {notice.hash ? <TxLink hash={notice.hash} /> : null}

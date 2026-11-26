@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createClients, parsePublicConfig, type KwanpassClients } from "@kwanpass/clients";
 
-export function useClients(): { clients: KwanpassClients | null; error: string | null } {
+export function useClients(): { clients: KwanpassClients | null; error: string | null; loading: boolean } {
   const [clients, setClients] = useState<KwanpassClients | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -17,11 +18,14 @@ export function useClients(): { clients: KwanpassClients | null; error: string |
       })
       .catch(() => {
         if (!cancelled) setError("The Testnet config file did not load.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return { clients, error };
+  return { clients, error, loading };
 }

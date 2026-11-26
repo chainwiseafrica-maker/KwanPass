@@ -17,6 +17,7 @@ import { initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
+import { SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
 import { CapMeter, Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
@@ -55,6 +56,10 @@ export function CommuterPage() {
   const [phase, setPhase] = useState<"idle" | "pending" | "confirmed">("idle");
   const [checkout, setCheckout] = useState<string | null>(null);
   const [sandbox, setSandbox] = useState(true);
+  const [showQr, setShowQr] = useState(false);
+  const [topUpSheet, setTopUpSheet] = useState(false);
+  const balanceSlow = useWake(balance === null && !balanceError);
+  const paymentSlow = useWake(phase === "pending", 2000);
 
   const payload = useMemo(() => encodeCardPayload(card), [card]);
 
@@ -151,6 +156,7 @@ export function CommuterPage() {
         if (stop || status.status === "pending" || status.status === "processing") return;
         if (status.status === "credited" && status.tx_hash) {
           setPhase("confirmed");
+          setTopUpSheet(true);
           setCelebrate(true);
           window.setTimeout(() => setCelebrate(false), 1700);
           setTxHash(status.tx_hash);
@@ -197,17 +203,14 @@ export function CommuterPage() {
   const trips = history.filter((entry) => entry.kind !== "withdraw");
 
   return (
-    <Shell role="Commuter">
-      <h1>Your card</h1>
-      <p className="lede">Custodial KGHS. No wallet on the phone — the card number is the account.</p>
+    <Shell
+      role="Commuter"
+      title="Your card"
+      lede="This card is the account. Top up in the sandbox, then show the code to a validator or a driver."
+    >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="split-2">
+      <div className="split-2 wallet">
         <div className="stack">
-          <label>
-            Card number
-            <input data-testid="card-input" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
-          </label>
-          <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Switch card</button>
           <div className="tilt-clip">
           <div className="pass-stage" ref={tiltRef}>
           <button
@@ -223,19 +226,12 @@ export function CommuterPage() {
             </span>
             <p className="eyebrow">Balance</p>
             <p className="balance" data-testid="balance" aria-busy={balance === null && !balanceError}>
-              {balance === null && !balanceError ? <span className="skeleton" /> : null}
-              {balanceError ? <span className="balance-error">{balanceError}</span> : null}
+              {balance === null && !balanceError ? <span className="skeleton balance-skel" /> : null}
+              {balanceError ? <span className="balance-error">Unavailable</span> : null}
               {balance !== null ? <><CountUp value={balance} /> <small>KGHS</small></> : null}
             </p>
             <p className="number">{card.toString()}</p>
             <p className="hint">Tap the card to present it. Bus and train share a {formatGhs(dailyCap)} KGHS cap.</p>
-            {qr ? (
-              <div className="qr">
-                <img alt={`QR code for KwanPass card ${card.toString()}`} src={qr} />
-              </div>
-            ) : (
-              <div className="skeleton-line" aria-hidden="true" />
-            )}
             <span key={pulse} className="ripple" aria-hidden="true" />
             <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span className="pay-flash" aria-hidden="true">
@@ -253,14 +249,37 @@ export function CommuterPage() {
           <p className="visually-hidden" aria-live="polite">
             {celebrate ? `Added ${ghs} KGHS` : pressed ? "Card presented" : ""}
           </p>
+          {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
+          {balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
+          <a className="button xl wide jump-topup" href="#top-up">Top up</a>
+          <button className="button secondary wide" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
+            {showQr ? "Hide card code" : "Show card code"}
+          </button>
+          {showQr ? (
+            qr ? (
+              <div className="qr">
+                <img alt={`QR code for KwanPass card ${card.toString()}`} src={qr} />
+              </div>
+            ) : (
+              <div className="skeleton-line" aria-hidden="true" />
+            )
+          ) : null}
           <CapMeter spent={spent} cap={dailyCap} />
+          <details className="fold switch-card">
+            <summary>Use another card</summary>
+            <label>
+              Card number
+              <input data-testid="card-input" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+            </label>
+            <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Switch card</button>
+          </details>
         </div>
         <div className="stack">
-          <section className="panel stack">
+          <section className="panel stack" id="top-up">
             <h2>Top up</h2>
             <p className="hint">
-              MoMo or card. The sandbox is labelled TEST and credits KGHS only after a signed webhook.
-              {demoCap ? ` Public demo top-ups are capped at ${demoCap} KGHS.` : ""}
+              Sandbox MoMo or card. Nothing real is charged. KGHS lands after you approve the test payment.
+              {demoCap ? ` Public demo top-ups stop at ${demoCap} KGHS.` : ""}
             </p>
             <div className="segment" role="group" aria-label="Payment method">
               <button type="button" data-testid="method-momo" aria-pressed={method === "momo"} onClick={() => setMethod("momo")}>MoMo</button>
@@ -277,6 +296,7 @@ export function CommuterPage() {
             <button className="button xl wide" type="button" data-testid="topup" disabled={busy || phase === "pending"} onClick={() => void topUp()}>
               {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Top up ${ghs} KGHS`}
             </button>
+            {phase === "pending" ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
             {phase === "pending" && checkout && sandbox ? (
               <iframe className="sandbox-frame" title="Sandbox checkout" data-testid="sandbox-frame" src={checkout} />
             ) : null}
@@ -284,19 +304,43 @@ export function CommuterPage() {
               <a href={checkout} target="_blank" rel="noreferrer">Continue at the anchor</a>
             ) : null}
           </section>
-          {message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
+          {phase === "confirmed" && txHash ? (
+            <SheetFrame open={topUpSheet} onClose={() => setTopUpSheet(false)} labelledBy="topup-title">
+              <article className="receipt ok">
+                <div className="stamp ok" aria-hidden="true">
+                  <svg className="check-svg" viewBox="0 0 72 72">
+                    <circle cx="36" cy="36" r="28" />
+                    <path d="M22 37 l10 10 18-22" />
+                  </svg>
+                </div>
+                <h2 id="topup-title">Added {ghs} KGHS</h2>
+                <p><span className="badge">Sandbox</span></p>
+                <dl>
+                  <dt>Amount</dt>
+                  <dd>{ghs} KGHS</dd>
+                  <dt>Method</dt>
+                  <dd>{method === "momo" ? "MoMo" : "Card"}</dd>
+                  <dt>Card</dt>
+                  <dd>{card.toString()}</dd>
+                </dl>
+                <TxLink hash={txHash} />
+              </article>
+            </SheetFrame>
+          ) : null}
+          {phase !== "confirmed" && message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
           <section className="panel stack">
             <h2>Trips</h2>
             {!historyReady ? (
               <div aria-busy="true" aria-label="Loading trips">
                 <div className="skeleton-line" />
+                <div className="skeleton-line" />
               </div>
             ) : null}
             {historyReady && trips.length === 0 ? (
               <div className="empty">
                 <p>No trips on this card yet.</p>
-                <p className="hint">Bus, train, and taxi fares will list here with a Stellar Expert link.</p>
+                <p className="hint">Top up, then hand the code to a validator or a driver. Each fare lands here with a Stellar Expert link.</p>
               </div>
             ) : null}
             <ul className="history trips" data-testid="history">

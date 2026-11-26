@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { formatGhs } from "@kwanpass/clients";
+import { formatHero } from "./display";
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -39,7 +39,7 @@ export function CountUp({ value }: { value: bigint }) {
     return () => cancelAnimationFrame(frame);
   }, [value]);
 
-  return <span className={glow ? "balance-glow" : undefined}>{formatGhs(shown)}</span>;
+  return <span className={glow ? "balance-glow" : undefined}>{formatHero(shown)}</span>;
 }
 
 /** Pointer tilt, with a light device tilt on phones that already expose orientation. */

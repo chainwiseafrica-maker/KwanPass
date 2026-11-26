@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { RouteScene } from "../scene";
-import { Glyph } from "../ui";
+import { Glyph } from "../glyph";
+
+const RouteScene = lazy(() => import("../scene").then((mod) => ({ default: mod.RouteScene })));
 
 const INTRO_KEY = "kwanpass-intro";
 
@@ -26,7 +27,7 @@ export function LandingPage() {
   }
 
   return (
-    <main>
+    <main id="content">
       <header className="topbar">
         <div className="brand">
           <span className="mark" aria-hidden="true">K</span>
@@ -39,33 +40,37 @@ export function LandingPage() {
       {showIntro ? (
         <aside className="intro" aria-label="How the demo runs">
           <p>
-            <strong>Pitch path.</strong> Ride, top up 50 KGHS, validate a bus then a train, drive the 3.2 km taxi, then open Operate.
+            <strong>Testnet demo.</strong> Open a card, add 50 KGHS in the sandbox, tap a bus, then a train at half fare, then a 3.2 km taxi.
           </p>
           <button className="button secondary" type="button" onClick={dismiss}>Got it</button>
         </aside>
       ) : null}
       <section className="hero-stage">
-        <RouteScene />
+        <Suspense fallback={<div className="iso-clip scene-fallback" aria-hidden="true"><div className="skeleton-block" /></div>}>
+          <RouteScene />
+        </Suspense>
         <div className="hero-copy">
           <p className="eyebrow">One card for the ride</p>
           <h1>Bus, train, and taxi on a single balance.</h1>
           <p className="lede">
-            Accra riders still juggle cash and MoMo between the Aayalolo bus, the train, and a metered taxi. KwanPass is one KGHS card. The cap and the transfer discount are in the contract, and the driver is paid in the same transaction.
+            One KGHS balance for the Aayalolo bus, the train, and a metered taxi. Bus and train share 20 GHS a day, a bus-to-train transfer is half fare, and the driver is paid in the same trip.
           </p>
-          <Link className="button xl" to="/commuter">Ride</Link>
+          <Link className="button xl" to="/commuter">Open your card</Link>
         </div>
       </section>
+      <h2 className="section-title">Fares</h2>
       <section className="facts" aria-label="Fares">
         <article className="fact"><Glyph kind="bus" /><span>Aayalolo bus</span><strong>5.00</strong><em>Flat fare</em></article>
         <article className="fact"><Glyph kind="train" /><span>Train</span><strong>8.00</strong><em>4.00 after a bus</em></article>
         <article className="fact"><Glyph kind="settle" /><span>Daily cap</span><strong>20.00</strong><em>Bus and train only</em></article>
-        <article className="fact"><Glyph kind="taxi" /><span>Taxi</span><strong>Full fare</strong><em>Driver paid now</em></article>
+        <article className="fact"><Glyph kind="taxi" /><span>Taxi</span><strong>97.5%</strong><em>To the driver, now</em></article>
       </section>
+      <h2 className="section-title">How a ride settles</h2>
       <section className="steps" aria-label="How a ride settles">
         <article className="step">
           <em>01</em>
           <h2>Load the card</h2>
-          <p>The phone has no wallet. A sandbox MoMo prompt credits KGHS only after a signed webhook.</p>
+          <p>The phone holds no wallet. A labelled sandbox payment credits KGHS after you approve it.</p>
         </article>
         <article className="step">
           <em>02</em>
@@ -75,9 +80,10 @@ export function LandingPage() {
         <article className="step">
           <em>03</em>
           <h2>Pay the driver</h2>
-          <p>A taxi does not touch the cap. The driver&apos;s share is credited in that same transaction.</p>
+          <p>A taxi leaves the cap untouched. The driver receives 97.5% in that same transaction.</p>
         </article>
       </section>
+      <h2 className="section-title">Choose a role</h2>
       <nav className="stack role-grid" aria-label="Choose a role">
         <Link className="role" to="/commuter" data-testid="role-commuter">
           <strong>Ride</strong>

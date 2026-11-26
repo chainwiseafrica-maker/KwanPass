@@ -41,9 +41,9 @@ import {
   saveSnapshot,
   type ReplayRow,
 } from "../offline-db";
+import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
-import { ModeRibbon } from "../scene";
 import { Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
@@ -81,6 +81,8 @@ export function ValidatorPage() {
   const [replayLines, setReplayLines] = useState<string[]>([]);
   const wasOffline = useRef(false);
   const syncing = useRef(false);
+  const [sheet, setSheet] = useState(false);
+  const chargingSlow = useWake(busy, 1500);
 
   const validatorKey = demo ? "demo-validator" : address ?? "wallet";
   const effectiveOffline = offlineToggle || !browserOnline;
@@ -393,13 +395,16 @@ export function ValidatorPage() {
 
   const fetched = snapshot ? new Date(snapshot.fetchedAt) : null;
 
+  useEffect(() => {
+    if (receipt) setSheet(true);
+  }, [receipt]);
+
   return (
-    <Shell role="Validator">
-      <h1>{mode === 1 ? "Bus" : "Train"} tap</h1>
-      <ModeRibbon kind={mode === 1 ? "bus" : "train"} />
-      <p className="lede">
-        A registered validator signs the fare. Offline taps are checked on this phone, then settled together when the network returns.
-      </p>
+    <Shell
+      role="Validator"
+      title={mode === 1 ? "Bus tap" : "Train tap"}
+      lede="Charge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns."
+    >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className={`split-2 mode-${mode === 1 ? "bus" : "train"}`}>
         <div className="stack">
@@ -408,6 +413,26 @@ export function ValidatorPage() {
               {effectiveOffline ? "Offline" : "Online"}
               {browserOnline ? "" : " · browser has no network"}
             </p>
+          </div>
+          <div className="segment big" role="group" aria-label="Mode">
+            <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
+              <Glyph kind="bus" />
+              Bus · 5 KGHS
+            </button>
+            <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>
+              <Glyph kind="train" />
+              Train · 8 KGHS
+            </button>
+          </div>
+          <p className="hint">A train within an hour of a bus on this card is 4.00 KGHS.</p>
+          <label>
+            Card number
+            <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+          </label>
+          <div className="action-bar">
+            <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
+              {busy ? (chargingSlow ? "Waking the network…" : "Charging…") : effectiveOffline ? "Queue tap" : "Charge tap"}
+            </button>
           </div>
           <label className="check">
             <input
@@ -418,61 +443,56 @@ export function ValidatorPage() {
             />
             Offline mode
           </label>
-          <div className="segment big" role="group" aria-label="Mode">
-            <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
-              <Glyph kind="bus" />
-              Bus
-            </button>
-            <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>
-              <Glyph kind="train" />
-              Train
-            </button>
-          </div>
-          <label>
-            Kilometres
-            <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />
-          </label>
-          <p className="hint">Kilometres are stored on the tap. Bus and train fares stay flat.</p>
-          <label>
-            Card number
-            <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
-          </label>
-          <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
-            {busy ? "Working…" : effectiveOffline ? "Queue tap" : "Charge tap"}
-          </button>
+          <details className="fold">
+            <summary>Trip distance</summary>
+            <label>
+              Kilometres
+              <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />
+            </label>
+            <p className="hint">Kilometres are stored on the tap. Bus and train fares stay flat.</p>
+          </details>
           {receipt ? (
-            <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
-              <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">{receipt.ok ? "✓" : "!"}</div>
-              <h2>{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
-              {receipt.ok ? (
-                <dl>
-                  <dt>Fare</dt>
-                  <dd data-testid="receipt-fare">{formatGhs(BigInt(receipt.charged ?? "0"))} KGHS</dd>
-                  <dt>Transfer discount</dt>
-                  <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
-                  <dt>Daily cap left</dt>
-                  <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
-                  {receipt.ms !== undefined ? (
-                    <>
-                      <dt>Check</dt>
-                      <dd data-testid="offline-ms">{receipt.ms} ms</dd>
-                    </>
-                  ) : null}
-                </dl>
-              ) : (
-                <Banner kind="bad">{receipt.error}</Banner>
-              )}
-              {receipt.queued ? <p className="hint">Held in the outbox until sync. The trotro can lose signal; the phone prices the tap now.</p> : null}
-              {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
-            </article>
+            <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
+              <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
+                <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
+                  {receipt.ok ? (
+                    <svg className="check-svg" viewBox="0 0 72 72">
+                      <circle cx="36" cy="36" r="28" />
+                      <path d="M22 37 l10 10 18-22" />
+                    </svg>
+                  ) : "!"}
+                </div>
+                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
+                {receipt.ok ? (
+                  <dl>
+                    <dt>Fare</dt>
+                    <dd data-testid="receipt-fare">{formatGhs(BigInt(receipt.charged ?? "0"))} KGHS</dd>
+                    <dt>Transfer discount</dt>
+                    <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
+                    <dt>Daily cap left</dt>
+                    <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
+                    {receipt.ms !== undefined ? (
+                      <>
+                        <dt>Check</dt>
+                        <dd data-testid="offline-ms">{receipt.ms} ms</dd>
+                      </>
+                    ) : null}
+                  </dl>
+                ) : (
+                  <Banner kind="bad">{receipt.error}</Banner>
+                )}
+                {receipt.queued ? <p className="hint">Held on this phone until you sync. The fare was priced here.</p> : null}
+                {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
+              </article>
+            </SheetFrame>
           ) : (
-            <p className="hint">Accept shows the fare, the transfer discount, and what is left of the 20 KGHS cap. A decline names the reason.</p>
+            <p className="hint">A charge shows the fare, any transfer discount, the cap still left, and a Stellar Expert link.</p>
           )}
         </div>
         <div className="stack">
           <section className="panel stack">
             <h2>Snapshot</h2>
-            <p className="hint">Balances, the block list, and today&apos;s cap spend for the cards you list. Refresh while you still have signal.</p>
+            <p className="hint">Save balances and today’s cap for the cards you list, while you still have signal.</p>
             <label>
               Cards to cache
               <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
@@ -511,7 +531,7 @@ export function ValidatorPage() {
                 </li>
               ))}
             </ul>
-            <button className="button xl wide" type="button" data-testid="sync-batch" disabled={busy || effectiveOffline || pending.length === 0} onClick={() => void syncBatch()}>
+            <button className={`button wide ${pending.length > 0 ? "xl" : "secondary"}`} type="button" data-testid="sync-batch" disabled={busy || effectiveOffline || pending.length === 0} onClick={() => void syncBatch()}>
               Sync batch
             </button>
             <button className="button secondary" type="button" data-testid="resync-batch" disabled={busy || effectiveOffline || lastBatch.length === 0} onClick={() => void replayBatch()}>

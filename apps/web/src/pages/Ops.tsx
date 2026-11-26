@@ -11,9 +11,9 @@ import {
   type TodaySummary,
 } from "@kwanpass/clients";
 import { demoReady, requestCashout, type CashoutResult } from "../api";
+import { WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
-import { ModeRibbon } from "../scene";
 import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell } from "./Shell";
@@ -136,25 +136,29 @@ export function OpsPage() {
   }
 
   const peak = Math.max(summary.busTaps, summary.trainTaps, summary.taxiTrips, 1);
+  const waiting = !updated && !bad;
+  const slow = useWake(waiting);
 
   return (
-    <Shell role="Ops">
-      <h1>Live network</h1>
-      <ModeRibbon kind="train" />
-      <p className="lede">Fares, caps, validators, and what the ledger settled today. Figures refresh from Testnet.</p>
+    <Shell
+      role="Ops"
+      title="Live network"
+      lede="Today’s taps, fares, and what Testnet has settled."
+    >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {bad ? <Banner kind="bad">{bad}</Banner> : null}
       <div className="ops-layout">
         <div className="stack">
           <div className="row">
-            <p className="hint grow" data-testid="ops-updated">{updated ? `Updated ${updated}` : "Waiting for Testnet…"}</p>
+            <p className="hint grow" data-testid="ops-updated">{updated ? `Updated ${updated}` : "Reading Testnet…"}</p>
             <button className="button secondary" type="button" onClick={() => void refresh()}>Refresh</button>
           </div>
-          <div className="metrics" aria-busy={!updated && !bad}>
+          {waiting ? <WakeNotice show={slow} kind="ledger" /> : null}
+          <div className="metrics" aria-busy={waiting}>
+            <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong><Chart amount={summary.revenue} max={200_000_000n} /></article>
             <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong><Chart amount={summary.busTaps} max={peak} /></article>
             <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong><Chart amount={summary.trainTaps} max={peak} /></article>
             <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong><Chart amount={summary.taxiTrips} max={peak} /></article>
-            <article className="stat"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong><Chart amount={summary.revenue} max={200_000_000n} /></article>
             <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatGhs(summary.discountValue)}`)}</strong><Chart amount={summary.discountValue} max={80_000_000n} /></article>
             <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatGhs(summary.operator))}</strong><Chart amount={summary.operator} max={200_000_000n} /></article>
             <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatGhs(summary.driver))}</strong><Chart amount={summary.driver} max={200_000_000n} /></article>
@@ -213,7 +217,7 @@ export function OpsPage() {
               <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
               Demo mode
             </label>
-            {demo && ready ? <Banner kind="bad">{ready}</Banner> : null}
+            {demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
             <button className="button secondary" type="button" onClick={() => void connect()}>
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
             </button>
