@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatGhs } from "@kwanpass/clients";
-import { createApp, type Sep24Port } from "./app.js";
+import { createApp, DEFAULT_ORIGINS, type Sep24Port } from "./app.js";
 import { createChain, networkFromEnv } from "./chain.js";
 import { stdoutLog } from "./log.js";
 import { startSep24Deposit } from "./sep24.js";
@@ -66,6 +66,11 @@ if (databasePath !== ":memory:") {
   mkdirSync(path.dirname(databasePath), { recursive: true });
 }
 
+const allowedOrigins = (env.APP_ORIGINS ?? DEFAULT_ORIGINS.join(","))
+  .split(",")
+  .map((item) => item.trim())
+  .filter((item) => item.length > 0);
+
 const server = createApp({
   store: PaymentStore.open(databasePath),
   chain,
@@ -74,6 +79,8 @@ const server = createApp({
   sep24,
   rateLimitPerMinute: Number(env.RATE_LIMIT_PER_MINUTE ?? 60),
   log: stdoutLog,
+  allowedOrigins,
+  signerReady: true,
 });
 
 server.listen(port, "127.0.0.1", () => {

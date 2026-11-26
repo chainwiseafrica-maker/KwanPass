@@ -5,7 +5,7 @@ extern crate std;
 use super::*;
 use crate::test_token::{TestToken, TestTokenClient};
 use soroban_sdk::{
-    testutils::Address as _,
+    testutils::{storage::Persistent, Address as _},
     token::TokenClient,
     Address, Env, InvokeError,
 };
@@ -105,12 +105,12 @@ fn assert_parts(world: &World, amount: i128, operator_bps: i128, driver_bps: i12
 fn odd_amounts_sum_across_both_splits() {
     let env = Env::default();
     let world = world(&env);
-    world.client.set_split(&world.admin, &world.operator, &9750, &0, &100, &150);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
     let amounts = [
         1_i128, 2, 3, 7, 9, 10, 99, 100, 9_999, 10_000, 10_001, 50_000_000, 80_000_001, 123_456_789,
     ];
     for (index, amount) in amounts.iter().enumerate() {
-        assert_parts(&world, *amount, 9750, 0, 100, 150, index as u32);
+        assert_parts(&world, *amount, 9000, 0, 100, 150, index as u32);
     }
 
     world.client.set_split(&world.admin, &world.operator, &0, &9750, &100, &150);
@@ -128,7 +128,7 @@ fn odd_amounts_sum_across_both_splits() {
 fn accrual_matches_instant_when_driver_share_is_zero() {
     let env = Env::default();
     let world = world(&env);
-    world.client.set_split(&world.admin, &world.operator, &9750, &0, &100, &150);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
     world.client.record_operator_accrual(&world.fare, &world.operator, &80_000_001);
     let operator = world.client.pending(&world.operator);
     let driver = world.client.pending(&world.driver);
@@ -139,17 +139,38 @@ fn accrual_matches_instant_when_driver_share_is_zero() {
 }
 
 #[test]
-fn split_must_sum_to_10_000() {
+fn split_above_10_000_is_rejected() {
     let env = Env::default();
     let world = world(&env);
-    assert_contract_err(
-        world.client.try_set_split(&world.admin, &world.operator, &9000, &0, &100, &150),
-        Error::SplitMismatch,
-    );
     assert_contract_err(
         world.client.try_set_split(&world.admin, &world.operator, &10_000, &1, &0, &0),
         Error::SplitMismatch,
     );
+    assert_contract_err(
+        world
+            .client
+            .try_set_split(&world.admin, &world.operator, &9000, &1000, &100, &150),
+        Error::SplitMismatch,
+    );
+}
+
+#[test]
+fn bus_split_pays_the_unallocated_share_to_the_operator() {
+    let env = Env::default();
+    let world = world(&env);
+    world
+        .client
+        .set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
+    world
+        .client
+        .record_operator_accrual(&world.fare, &world.operator, &50_000_000);
+    assert_eq!(world.client.pending(&world.driver), 0);
+    assert_eq!(world.client.pending(&world.union_addr), 500_000);
+    assert_eq!(world.client.pending(&world.platform), 750_000);
+    assert_eq!(world.client.pending(&world.operator), 48_750_000);
+    let stored = world.client.get_split(&world.operator);
+    assert_eq!(stored.operator_bps, 9_000);
+    assert_eq!(stored.driver_bps, 0);
 }
 
 #[test]
@@ -158,7 +179,7 @@ fn non_admin_cannot_set_split() {
     let world = world(&env);
     let stranger = Address::generate(&env);
     assert_contract_err(
-        world.client.try_set_split(&stranger, &world.operator, &9750, &0, &100, &150),
+        world.client.try_set_split(&stranger, &world.operator, &9000, &0, &100, &150),
         Error::Unauthorized,
     );
 }
@@ -167,7 +188,7 @@ fn non_admin_cannot_set_split() {
 fn unauthorized_caller_cannot_settle() {
     let env = Env::default();
     let world = world(&env);
-    world.client.set_split(&world.admin, &world.operator, &9750, &0, &100, &150);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
     let stranger = Address::generate(&env);
     assert_contract_err(
         world.client.try_settle_instant(&stranger, &world.operator, &world.driver, &10, &trip(&env, 1)),
@@ -209,7 +230,7 @@ fn replayed_trip_hash_is_rejected() {
 fn withdraw_zeroes_pending_and_transfers_kghs() {
     let env = Env::default();
     let world = world(&env);
-    world.client.set_split(&world.admin, &world.operator, &9750, &0, &100, &150);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
     world.client.record_operator_accrual(&world.fare, &world.operator, &50_000_000);
     let operator_due = world.client.pending(&world.operator);
     let union_due = world.client.pending(&world.union_addr);
@@ -231,4 +252,22 @@ fn withdraw_zeroes_pending_and_transfers_kghs() {
     assert_eq!(world.token.balance(&world.platform), platform_due);
 
     assert_contract_err(world.client.try_withdraw(&world.operator), Error::NothingToWithdraw);
+}
+
+#[test]
+fn pending_balance_ttl_is_extended() {
+    let env = Env::default();
+    let world = world(&env);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
+    world.client.record_operator_accrual(&world.fare, &world.operator, &50_000_000);
+    let operator = world.operator.clone();
+    env.as_contract(&world.client.address, || {
+        let ttl = env.storage().persistent().get_ttl(&DataKey::Pending(operator));
+        assert!(ttl >= PERSISTENT_THRESHOLD);
+    });
+    let _ = world.client.pending(&world.operator);
+    env.as_contract(&world.client.address, || {
+        let ttl = env.storage().persistent().get_ttl(&DataKey::Pending(world.operator.clone()));
+        assert!(ttl >= PERSISTENT_THRESHOLD);
+    });
 }

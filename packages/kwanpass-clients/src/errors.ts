@@ -1,15 +1,16 @@
 const HUMAN: Record<string, string> = {
-  CardBlocked: "This card is blocked. Unblock it before it can pay.",
-  InsufficientBalance: "This card does not have enough KGHS for that fare.",
-  CapReached: "This card has reached its daily fare cap.",
-  NotRegistered: "This validator is not registered.",
-  InactiveValidator: "This validator is not active.",
+  CardBlocked: "Card blocked",
+  InsufficientBalance: "Low balance",
+  CapReached: "Daily cap reached",
+  NotRegistered: "Unknown validator",
+  InactiveValidator: "Unknown validator",
   Unauthorized: "That account is not allowed to do this.",
   BatchTooLarge: "That sync batch is too large. Sync fewer taps.",
   Replay: "This trip was already paid.",
   NothingToWithdraw: "There is no pending balance to withdraw.",
   UnknownTariff: "The taxi tariff is not set.",
   InvalidAmount: "The amount has to be greater than zero.",
+  UnknownMode: "That mode is not bus or train.",
 };
 
 const FARE: Record<number, string> = {

@@ -271,7 +271,9 @@ impl Settlement {
             + u64::from(driver_bps)
             + u64::from(union_bps)
             + u64::from(platform_bps);
-        if sum != 10_000 {
+        // Weights may sum to less than 10_000. shares_of adds the unpaid
+        // basis points and any division dust to the operator.
+        if sum > 10_000 {
             fail(&env, Error::SplitMismatch);
         }
         let key = DataKey::Split(operator);

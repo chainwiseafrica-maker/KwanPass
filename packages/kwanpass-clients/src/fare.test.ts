@@ -5,6 +5,7 @@ import {
   quoteTrainFare,
   splitFare,
   taxiDriverCredit,
+  BUS_SPLIT,
   TAXI_SPLIT,
 } from "./fare.js";
 
@@ -34,6 +35,9 @@ describe("fare quote mirror", () => {
     expect(taxi.driver).toBe(103_350_000n);
     expect(taxi.operator + taxi.driver + taxi.union + taxi.platform).toBe(106_000_000n);
     expect(taxiDriverCredit(106_000_000n)).toBe(103_350_000n);
+    const bus = splitFare(50_000_000n, BUS_SPLIT);
+    expect(bus).toEqual({ operator: 48_750_000n, driver: 0n, union: 500_000n, platform: 750_000n });
+    expect(bus.operator).toBeGreaterThan((50_000_000n * 9_000n) / 10_000n);
   });
 
   it("keeps a 300 metre hop on the shared formula", () => {

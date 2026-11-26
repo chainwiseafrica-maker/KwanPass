@@ -19,6 +19,7 @@ import {
   type MeterSample,
 } from "@kwanpass/clients";
 import { demoPayTrip, demoReady, demoWithdraw, requestCashout, type CashoutResult } from "../api";
+import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
 import { CashoutReceipt } from "./CashoutReceipt";
@@ -33,7 +34,7 @@ export function DriverPage() {
   const [metres, setMetres] = useState(0);
   const [waitSecs, setWaitSecs] = useState(0);
   const [quote, setQuote] = useState<bigint | null>(null);
-  const [cardText, setCardText] = useState("1001");
+  const [cardText, setCardText] = useState(readDemoCard);
   const [pending, setPending] = useState<bigint | null>(null);
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +89,15 @@ export function DriverPage() {
     }
   }, [clients, address, demo, txHash]);
 
+  useEffect(() => {
+    const onCard = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail) setCardText(detail);
+    };
+    window.addEventListener(DEMO_CARD_EVENT, onCard);
+    return () => window.removeEventListener(DEMO_CARD_EVENT, onCard);
+  }, []);
+
   function simulate() {
     setRunning(false);
     totals.current = { distanceMetres: 3200, waitSeconds: 240 };
@@ -110,6 +120,7 @@ export function DriverPage() {
     setMessage(null);
     try {
       const card = parseCardId(cardText);
+      writeDemoCard(card.toString());
       if (demo) {
         const ready = await demoReady();
         if (ready) throw new Error(ready);
@@ -214,6 +225,7 @@ export function DriverPage() {
           <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
           <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
         </section>
+        {metres === 0 && waitSecs === 0 ? <p className="hint">Meter is idle. Simulate 3.2 km for the indoor pitch.</p> : null}
         <p className="hint">Taxi fares come off the card balance in full. The daily cap applies to bus and train only.</p>
         <label>
           Metres

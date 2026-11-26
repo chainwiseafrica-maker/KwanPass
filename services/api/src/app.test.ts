@@ -37,10 +37,19 @@ function harness(options?: { sep24?: Sep24Port | null; topUpDelayMs?: number }) 
   return { server, store, calls };
 }
 
+async function postSigned(server: ReturnType<typeof createApp>, path: string, body: unknown, timestamp = Math.floor(NOW / 1000)) {
+  const raw = JSON.stringify(body);
+  const stamped = signed(raw, timestamp);
+  return request(server)
+    .post(path)
+    .set("content-type", "application/json")
+    .set("x-kwanpass-timestamp", stamped.timestamp)
+    .set("x-kwanpass-signature", stamped.signature)
+    .send(raw);
+}
+
 async function initiate(server: ReturnType<typeof createApp>) {
-  const response = await request(server)
-    .post("/api/topup/initiate")
-    .send({ card: "1001", amount: "20", method: "momo" });
+  const response = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" });
   expect(response.status).toBe(201);
   return response.body as {
     payment_ref: string;
@@ -196,15 +205,17 @@ describe("payments", () => {
   it("validates cash-out and records one withdraw", async () => {
     const { server, calls, store } = harness();
     try {
-      const missing = await request(server).post("/api/cashout").send({ role: "driver" });
-      const badRole = await request(server).post("/api/cashout").send({ role: "admin", phone: "0244123456" });
-      const badPhone = await request(server).post("/api/cashout").send({ role: "driver", phone: "123" });
+      const unsigned = await request(server).post("/api/cashout").send({ role: "driver", phone: "0244123456" });
+      const missing = await postSigned(server, "/api/cashout", { role: "driver" });
+      const badRole = await postSigned(server, "/api/cashout", { role: "admin", phone: "0244123456" });
+      const badPhone = await postSigned(server, "/api/cashout", { role: "driver", phone: "123" });
+      expect(unsigned.status).toBe(401);
       expect(missing.status).toBe(400);
       expect(badRole.status).toBe(400);
       expect(badPhone.status).toBe(400);
       expect(calls.withdraw).toBe(0);
 
-      const ok = await request(server).post("/api/cashout").send({ role: "driver", phone: "0244123456" });
+      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" });
       expect(ok.status).toBe(200);
       expect(ok.body.sandbox).toBe(true);
       expect(ok.body.tx_hash).toBe(HASH);
@@ -251,6 +262,21 @@ describe("payments", () => {
     }
   });
 
+  it("rejects top-up and cash-out calls that are not signed", async () => {
+    const { server, calls, store } = harness();
+    try {
+      const open = await request(server).post("/api/topup/initiate").send({ card: "1001", amount: "20", method: "momo" });
+      expect(open.status).toBe(401);
+      expect(calls.topUp).toBe(0);
+      const stale = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, Math.floor(NOW / 1000) - 301);
+      expect(stale.status).toBe(401);
+      expect(store.getPayment("kp_" + "ab".repeat(12))).toBeNull();
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
   it("answers health", async () => {
     const { server, store } = harness();
     try {
@@ -258,6 +284,81 @@ describe("payments", () => {
       expect(response.status).toBe(200);
       expect(response.body.ok).toBe(true);
       expect(response.body.network).toBe("testnet");
+      expect(response.body.signer).toBe("ready");
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("allows the app origin and refuses any other origin", async () => {
+    const { server, store } = harness();
+    try {
+      const allowed = await request(server).get("/api/health").set("Origin", "http://127.0.0.1:5173");
+      expect(allowed.headers["access-control-allow-origin"]).toBe("http://127.0.0.1:5173");
+      const preflight = await request(server).options("/api/webhooks/payment").set("Origin", "http://127.0.0.1:5173");
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers["access-control-allow-origin"]).toBe("http://127.0.0.1:5173");
+      const blocked = await request(server).get("/api/health").set("Origin", "https://evil.example");
+      expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("rate limits repeated posts", async () => {
+    const store = new PaymentStore(new DatabaseSync(":memory:"));
+    const server = createApp({
+      store,
+      chain: { async topUp() { return { hash: HASH }; }, async withdraw() { return { hash: HASH, amount: 1n, recipient: "G" }; } },
+      webhookSecret: SECRET,
+      publicBaseUrl: "http://127.0.0.1:8788",
+      now: () => NOW,
+      rateLimitPerMinute: 2,
+      log: () => undefined,
+    });
+    try {
+      const first = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
+      const second = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
+      const third = await postSigned(server, "/api/topup/initiate", { card: "nope", amount: "1", method: "momo" });
+      expect(first.status).toBe(400);
+      expect(second.status).toBe(400);
+      expect(third.status).toBe(429);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("records a decline once and does not credit", async () => {
+    const { server, calls, store } = harness();
+    try {
+      const created = await initiate(server);
+      const raw = JSON.stringify({
+        payment_ref: created.payment_ref,
+        card: "1001",
+        amount: created.amount,
+        method: "momo",
+        status: "declined",
+      });
+      const stamped = signed(raw);
+      const first = await request(server)
+        .post("/api/webhooks/payment")
+        .set("x-kwanpass-timestamp", stamped.timestamp)
+        .set("x-kwanpass-signature", stamped.signature)
+        .send(raw);
+      const second = await request(server)
+        .post("/api/webhooks/payment")
+        .set("x-kwanpass-timestamp", stamped.timestamp)
+        .set("x-kwanpass-signature", stamped.signature)
+        .send(raw);
+      expect(first.status).toBe(200);
+      expect(first.body.status).toBe("failed");
+      expect(first.body.replay).toBe(false);
+      expect(second.body.replay).toBe(true);
+      expect(calls.topUp).toBe(0);
+      expect(store.getPayment(created.payment_ref)?.status).toBe("failed");
     } finally {
       server.close();
       store.close();

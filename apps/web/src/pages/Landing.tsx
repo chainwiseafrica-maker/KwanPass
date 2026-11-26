@@ -14,7 +14,7 @@ export function LandingPage() {
       <p className="lede">
         Tap a custodial card. Bus and train share a daily cap and a transfer discount. A taxi fare is charged in full, and the driver is paid in the same transaction.
       </p>
-      <nav className="stack" aria-label="Choose a role">
+      <nav className="stack role-grid" aria-label="Choose a role">
         <Link className="role" to="/commuter" data-testid="role-commuter">
           <strong>Ride</strong>
           <span>Card, balance, top-up, and trip history</span>

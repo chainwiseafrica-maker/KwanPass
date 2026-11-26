@@ -8,12 +8,14 @@ Run on 2026-11-26 against Stellar Testnet (passphrase `Test SDF Network ; Septem
 
 KGHS is the classic asset `KGHS:GARWMRLABB2VQZFRG3NYC6QPDTKHSQ3K27PHBWMGNWCHIOPC5DE5GKEA` wrapped by its Stellar Asset Contract.
 
+The KGHS SAC and the role accounts below are unchanged. Settlement, FareEngine, and TaxiTariff were deployed again after the bus/train split was stored as 9,000 / 0 / 100 / 150. Those contracts have no upgrade entry point, and each one stores the others' addresses, so all three moved together.
+
 | Contract | Id | Explorer |
 |---|---|---|
 | KGHS SAC | `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ` | https://stellar.expert/explorer/testnet/contract/CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ |
-| Settlement | `CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT` | https://stellar.expert/explorer/testnet/contract/CCCQAWLYLPEYBGBZZNNOLXCWTUTAZYPGZYH5OWRAWCMOVYYOH7YFQJRT |
-| FareEngine | `CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX` | https://stellar.expert/explorer/testnet/contract/CC2PCIJB7IFVSZU3ENBLK2MN3M5FLET3SWZDYV4N3Z6BZO2Q72JDPEOX |
-| TaxiTariff | `CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND` | https://stellar.expert/explorer/testnet/contract/CB7ITNOX6JBQ2T6YMPCU7BIDOLNJCGVOVALH7NF6BJMNVFQ4W4VHUFND |
+| Settlement | `CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3` | https://stellar.expert/explorer/testnet/contract/CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3 |
+| FareEngine | `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW` | https://stellar.expert/explorer/testnet/contract/CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW |
+| TaxiTariff | `CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2` | https://stellar.expert/explorer/testnet/contract/CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2 |
 
 | Role | Account |
 |---|---|
@@ -25,6 +27,8 @@ KGHS is the classic asset `KGHS:GARWMRLABB2VQZFRG3NYC6QPDTKHSQ3K27PHBWMGNWCHIOPC
 | Driver | `GASCZFNOCRJMWJBQS7OJXXNYJOCS7F5NKBTK7ERYFNSQLQN2YQPTMEWQ` |
 | Union | `GAMBFJ7M2D2DUYGHPBSSJV45MX7AX7JKXOAQKEFYT6D3DHLKJJNWRKII` |
 | Platform | `GABR7UGHG4Q2RHD3C5UO2UNQC6SF5DHTYD6IK3TZIG3J6EHXRDSZFHUN` |
+
+The transactions below deployed the KGHS asset and the first copy of the three contracts. The ids in force are the contract table above.
 
 | Step | Hash |
 |---|---|
@@ -87,6 +91,67 @@ Wasm from this `stellar contract build`:
 | `taxi_tariff.wasm` | 8,091 |
 
 Each is under the 128 KiB limit (131,072 bytes).
+
+## Wave 5 — pitch rehearsal
+
+`stellar contract build` produced `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, and `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB. Settlement was deployed again so a bus/train split of 9,000 / 0 / 100 / 150 is accepted and the unpaid share is paid to the operator. FareEngine and TaxiTariff were deployed again because they store the settlement address. The KGHS SAC did not move.
+
+| Step | Hash |
+|---|---|
+| Deploy Settlement | `dc22f2f4051078ede129109d9c3a22bca6816bb09a48d21bbfa0a71308954f99` |
+| Deploy FareEngine | `92d3a51fbce92406b94178f301f06cd80f9ba437b3655e148562bf0f6bc69f92` |
+| Deploy TaxiTariff | `87c25fc170508d32e168fedaad1beedbe14a0ecadd4b181aa107d712cbaf6fee` |
+| Link callers | `75e47cf6c9d8aa54955c06c03781c1ea3913673e57e6fb6a09603a5787980a67` |
+| Set union | `584694f6d44350de493a42dcd56cb45e711a10c3d5448f44735b4ba09b33ee15` |
+| Link taxi tariff | `7dd954156974ee43e3051b1b336a75df2379c675912240375fa12b15d93b0342` |
+| Bus/train split 9000/0/100/150 | `77a029c9cfee859268dc610d9b0821554fa6437a28a65a448c75d8471e7df828` |
+| Taxi split | `e17ed4abfc1c9e31bdb2d6d094f3c5da3b48450c44ff2215c467df4abcc7a5d9` |
+| Taxi operator | `e3742970a5ce2e396461b6f7a17e020b19e2ff23440686ebc5bf8a186d61c7ca` |
+| Register validator | `a4b45a278ef8fa52165adda1500f7c21d7361d8829ade73e71b5d84da7d56a16` |
+| Set tariff | `6b73b63a4e061fc0b85c1cdaf871568b713d72a333e465477f69237b36453be1` |
+
+Two fresh cards, each topped up 50 KGHS through the sandbox MoMo webhook, then a bus tap (5.00), a train tap (4.00 with the transfer discount, 11.00 cap left), a 3.2 km / 4 min taxi (21.60, driver 21.06), and a driver cash-out.
+
+| Step | Card 9401 | Card 9402 |
+|---|---|---|
+| Top up | `3073a96b1897574113751b97c6d66368a52f8658e78122ad54463b8ae06a9177` | `aea84ffeb4bc5d72630b6ac550bc09d8892c09391696b3eb4d18f5d3d9e3ff98` |
+| Bus tap | `6fc9a9fb9e83fc96b328f381dc4218d27ae8a5c7487e4f2d80036f0a44a81e1b` | `15ff379fff8889207d7b0cc81a3becaa98e99ad3586508bfd417c32b0a61f855` |
+| Train tap | `cc6e29685204a7fd05a924f67404daac367da06552e4df535c015ea0a0280756` | `77eaff2d9b474a6ca226544b65c7f7cce4f68618addcc14171e0aacb1353c027` |
+| Taxi pay_trip | `f7f32561cdc42c6214234f2511cec57188b6dad8938c14ad4d731acb1c19b84a` | `4555dc759e2c78a4bc9542146c45c6ecb745e55d9a029f77d4922c966146481d` |
+| Driver cash-out | `674b22c2c9667977d9a45af1c49bcd6fae4aab0441ee5a5509469f7279657e3a` | `b76e5bbd817fa6d18f51618a84f94cba53e3670243ca73e059da3402e7155b78` |
+
+Those two cards were charged on the previous contract ids. After the redeploy, `scripts/testnet-demo.sh` on card 1001 exited 0. Bus 50,000,000, train 40,000,000, taxi 106,000,000, card balance 804,000,000. Payout deltas: operator 87,750,000, driver 103,350,000, union 1,960,000, platform 2,940,000.
+
+| Step | Hash |
+|---|---|
+| Top up | `73dc06b8640d350fb7d9b3633715b4d18ec71a64330e68f7d63d39e0721d5ed1` |
+| Bus tap | `3c02e268289d6ff34bdd197cc4c0f2b4b021b345508906af2659ceb61628ddba` |
+| Train tap | `7685386e95a5ce1968a38e5573b1e67153abd1aad821d497c2dd1921a1bb4bb7` |
+| Taxi pay_trip | `cd8a18601e6714b8180677754363d067fa42a6add02c21bfb81c77f60a5bb883` |
+| Driver withdraw | `b20f4b790a16e118dc5d18d209121dd387f0d29d31df9147553a62abf5621618` |
+| Operator withdraw | `4ae41bef1b6fc67eae314d47e59fb2c1dd2c945d2aa32ab88de6ff018f66b07d` |
+| Union withdraw | `ea715ee119692e8c196a05de5e9813853b28ef9c96ced2f20ee481181f8e9059` |
+| Platform withdraw | `614b37daa2eb25482e542dbbd49170535ac2c549ede2b124fc6bb00b80654451` |
+
+Card 9403 through the app on the new contracts. Top up 50, bus 5.00, train 4.00 with the discount, taxi 21.60 with driver credit 21.06, then cash-out.
+
+| Step | Hash |
+|---|---|
+| Top up | `7d2639ed19ede3606c1acc19050ea138876e043c261ed36cc806bc6ffe655f98` |
+| Bus tap | `0b38892c640adce8aa1010cbf989575a84e859f35ff5e4356cb79e3914b554cd` |
+| Train tap | `798e731c86d8fd1c2ef1b773c597f8dc9e8667b92eaa9381275835df16bd3e6c` |
+| Taxi pay_trip | `029d564513998b156f4ea9f0fe4682427bcaa915b32540784655f228a59366f8` |
+| Driver cash-out | `a76851283b93511fc327f133475a7c76e441c64b6e39346bec11514fed4f77d7` |
+
+Card 9404, the same path again: top up 50, bus 5.00, train 4.00 with the discount, taxi 21.60 with driver credit 21.06, then cash-out.
+
+| Step | Hash |
+|---|---|
+| Top up | `e31fa9caf3f58f158f20573bd3a4a37e8c8c6bb4bdc44436bd76b090c49ddbe8` |
+| Bus tap | `bb5e09de5f19e79d4eafbb5ea40d6a6f42f31cff80ada375276c8e8a584bfe23` |
+| Train tap | `f98354bbaf72450fb5cfbe1483deec8ed580086be0fea951184fa111ed597fde` |
+| Taxi pay_trip | `ae1691d77a42c3ab92055e4ea8e363b2a4e56de2d4d4138a4330447be1c2feeb` |
+| Driver cash-out | `99b4ed2cccb4588913b91e016108a2a29ecd7554ee84dd2283b9cf5e8e8f1e1e` |
 
 ## Earlier runs
 

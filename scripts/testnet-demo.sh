@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Top up card 1001, tap bus, tap train inside the discount window, pay a taxi, withdraw.
+# Exits non-zero when a fare, balance, or payout does not match the contract rules.
 
 set -euo pipefail
 
@@ -25,6 +26,61 @@ TOP_UP=1000000000
 METRES=200
 WAIT_SECS=0
 TRIP_HASH="0101010101010101010101010101010101010101010101010101010101010101"
+BUS_FARE=50000000
+TRAIN_FARE=40000000
+TAXI_FARE=106000000
+
+expect_eq() {
+  local name="$1" got="$2" want="$3"
+  if [[ "$got" != "$want" ]]; then
+    echo "mismatch $name: got $got want $want" >&2
+    exit 1
+  fi
+}
+
+read_pending() {
+  local address="$1"
+  run_stellar stellar contract invoke \
+    --network "$STELLAR_NETWORK" \
+    --id "$SETTLEMENT" \
+    --source admin \
+    --send no \
+    -- \
+    pending \
+    --recipient "$address" >/dev/null
+  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
+}
+
+read_kghs() {
+  local address="$1"
+  run_stellar stellar contract invoke \
+    --network "$STELLAR_NETWORK" \
+    --id "$KGHS_SAC" \
+    --source admin \
+    --send no \
+    -- \
+    balance \
+    --id "$address" >/dev/null
+  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
+}
+
+read_card() {
+  run_stellar stellar contract invoke \
+    --network "$STELLAR_NETWORK" \
+    --id "$FARE_ENGINE" \
+    --source admin \
+    --send no \
+    -- \
+    balance \
+    --card "$CARD" >/dev/null
+  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
+}
+
+CARD_BEFORE="$(read_card)"
+DRIVER_PENDING_BEFORE="$(read_pending "$DRIVER1")"
+OPERATOR_PENDING_BEFORE="$(read_pending "$OPERATOR1")"
+UNION_PENDING_BEFORE="$(read_pending "$UNION1")"
+PLATFORM_PENDING_BEFORE="$(read_pending "$PLATFORM")"
 
 echo "top_up card $CARD by $TOP_UP stroops"
 run_stellar stellar contract invoke \
@@ -83,98 +139,64 @@ run_stellar stellar contract invoke \
 TAXI_TX="$LAST_HASH"
 TAXI_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
 
-read_pending() {
-  local who="$1"
+CARD_AFTER="$(read_card)"
+DRIVER_PENDING="$(read_pending "$DRIVER1")"
+OPERATOR_PENDING="$(read_pending "$OPERATOR1")"
+UNION_PENDING="$(read_pending "$UNION1")"
+PLATFORM_PENDING="$(read_pending "$PLATFORM")"
+
+expect_eq bus_fare "$BUS_CHARGED" "$BUS_FARE"
+expect_eq train_fare "$TRAIN_CHARGED" "$TRAIN_FARE"
+expect_eq taxi_fare "$TAXI_CHARGED" "$TAXI_FARE"
+expect_eq card_balance "$CARD_AFTER" "$((CARD_BEFORE + TOP_UP - BUS_FARE - TRAIN_FARE - TAXI_FARE))"
+
+BUS_TRAIN=$((BUS_FARE + TRAIN_FARE))
+# Bus/train weights are 9000/0/100/150. The unpaid 750 bps land on the operator.
+EXPECT_OPERATOR=$((BUS_TRAIN - BUS_TRAIN * 100 / 10000 - BUS_TRAIN * 150 / 10000))
+# Taxi weights are 0/9750/100/150. The driver leg is the driver payout.
+EXPECT_DRIVER=$((TAXI_FARE * 9750 / 10000))
+EXPECT_UNION=$((BUS_TRAIN * 100 / 10000 + TAXI_FARE * 100 / 10000))
+EXPECT_PLATFORM=$((BUS_TRAIN * 150 / 10000 + TAXI_FARE * 150 / 10000))
+
+expect_eq operator_payout "$((OPERATOR_PENDING - OPERATOR_PENDING_BEFORE))" "$EXPECT_OPERATOR"
+expect_eq driver_payout "$((DRIVER_PENDING - DRIVER_PENDING_BEFORE))" "$EXPECT_DRIVER"
+expect_eq union_payout "$((UNION_PENDING - UNION_PENDING_BEFORE))" "$EXPECT_UNION"
+expect_eq platform_payout "$((PLATFORM_PENDING - PLATFORM_PENDING_BEFORE))" "$EXPECT_PLATFORM"
+expect_eq payout_sum "$((EXPECT_OPERATOR + EXPECT_DRIVER + EXPECT_UNION + EXPECT_PLATFORM))" "$((BUS_FARE + TRAIN_FARE + TAXI_FARE))"
+
+withdraw_party() {
+  local source="$1"
   local address="$2"
+  local pending="$3"
+  local kghs_before tx paid kghs_after
+  kghs_before="$(read_kghs "$address")"
   run_stellar stellar contract invoke \
     --network "$STELLAR_NETWORK" \
     --id "$SETTLEMENT" \
-    --source admin \
-    --send no \
+    --source "$source" \
     -- \
-    pending \
+    withdraw \
     --recipient "$address" >/dev/null
-  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
+  tx="$LAST_HASH"
+  paid="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
+  kghs_after="$(read_kghs "$address")"
+  expect_eq "${source}_withdraw" "$paid" "$pending"
+  expect_eq "${source}_kghs" "$((kghs_after - kghs_before))" "$paid"
+  printf '%s' "$tx"
 }
-
-DRIVER_PENDING="$(read_pending driver "$DRIVER1")"
-OPERATOR_PENDING="$(read_pending operator "$OPERATOR1")"
-UNION_PENDING="$(read_pending union "$UNION1")"
-PLATFORM_PENDING="$(read_pending platform "$PLATFORM")"
 
 echo "withdrawing accrued KGHS"
-run_stellar stellar contract invoke \
-  --network "$STELLAR_NETWORK" \
-  --id "$SETTLEMENT" \
-  --source driver1 \
-  -- \
-  withdraw \
-  --recipient "$DRIVER1"
-DRIVER_WITHDRAW_TX="$LAST_HASH"
-
-run_stellar stellar contract invoke \
-  --network "$STELLAR_NETWORK" \
-  --id "$SETTLEMENT" \
-  --source operator1 \
-  -- \
-  withdraw \
-  --recipient "$OPERATOR1"
-OPERATOR_WITHDRAW_TX="$LAST_HASH"
-
-run_stellar stellar contract invoke \
-  --network "$STELLAR_NETWORK" \
-  --id "$SETTLEMENT" \
-  --source union1 \
-  -- \
-  withdraw \
-  --recipient "$UNION1"
-UNION_WITHDRAW_TX="$LAST_HASH"
-
-run_stellar stellar contract invoke \
-  --network "$STELLAR_NETWORK" \
-  --id "$SETTLEMENT" \
-  --source platform \
-  -- \
-  withdraw \
-  --recipient "$PLATFORM"
-PLATFORM_WITHDRAW_TX="$LAST_HASH"
-
-read_balance() {
-  local address="$1"
-  run_stellar stellar contract invoke \
-    --network "$STELLAR_NETWORK" \
-    --id "$KGHS_SAC" \
-    --source admin \
-    --send no \
-    -- \
-    balance \
-    --id "$address" >/dev/null
-  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
-}
-
-CARD_BALANCE="$(
-  run_stellar stellar contract invoke \
-    --network "$STELLAR_NETWORK" \
-    --id "$FARE_ENGINE" \
-    --source admin \
-    --send no \
-    -- \
-    balance \
-    --card "$CARD" >/dev/null
-  printf '%s' "$LAST_OUT" | tr -d '"[:space:]'
-)"
-DRIVER_KGHS="$(read_balance "$DRIVER1")"
-OPERATOR_KGHS="$(read_balance "$OPERATOR1")"
-UNION_KGHS="$(read_balance "$UNION1")"
-PLATFORM_KGHS="$(read_balance "$PLATFORM")"
+DRIVER_WITHDRAW_TX="$(withdraw_party driver1 "$DRIVER1" "$DRIVER_PENDING")"
+OPERATOR_WITHDRAW_TX="$(withdraw_party operator1 "$OPERATOR1" "$OPERATOR_PENDING")"
+UNION_WITHDRAW_TX="$(withdraw_party union1 "$UNION1" "$UNION_PENDING")"
+PLATFORM_WITHDRAW_TX="$(withdraw_party platform "$PLATFORM" "$PLATFORM_PENDING")"
 
 echo
-echo "card $CARD balance (stroops): $CARD_BALANCE"
-echo "bus charged (stroops): $BUS_CHARGED  (full bus fare 50000000)"
-echo "train charged (stroops): $TRAIN_CHARGED  (full train fare 80000000; 50% discount is 40000000)"
+echo "card $CARD balance (stroops): $CARD_AFTER"
+echo "bus charged (stroops): $BUS_CHARGED"
+echo "train charged (stroops): $TRAIN_CHARGED"
 echo "taxi charged (stroops): $TAXI_CHARGED"
-echo "pending before withdraw: driver $DRIVER_PENDING operator $OPERATOR_PENDING union $UNION_PENDING platform $PLATFORM_PENDING"
-echo "KGHS after withdraw: driver $DRIVER_KGHS operator $OPERATOR_KGHS union $UNION_KGHS platform $PLATFORM_KGHS"
+echo "payout deltas: driver $EXPECT_DRIVER operator $EXPECT_OPERATOR union $EXPECT_UNION platform $EXPECT_PLATFORM"
 echo "top_up tx $TOPUP_TX $(explorer_tx "$TOPUP_TX")"
 echo "bus tx $BUS_TX $(explorer_tx "$BUS_TX")"
 echo "train tx $TRAIN_TX $(explorer_tx "$TRAIN_TX")"
@@ -183,3 +205,4 @@ echo "driver withdraw tx $DRIVER_WITHDRAW_TX $(explorer_tx "$DRIVER_WITHDRAW_TX"
 echo "operator withdraw tx $OPERATOR_WITHDRAW_TX $(explorer_tx "$OPERATOR_WITHDRAW_TX")"
 echo "union withdraw tx $UNION_WITHDRAW_TX $(explorer_tx "$UNION_WITHDRAW_TX")"
 echo "platform withdraw tx $PLATFORM_WITHDRAW_TX $(explorer_tx "$PLATFORM_WITHDRAW_TX")"
+echo "demo assertions passed"

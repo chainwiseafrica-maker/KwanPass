@@ -122,6 +122,7 @@ export function OpsPage() {
             <p className="hint grow" data-testid="ops-updated">{updated ? `Updated ${updated}` : "Waiting for Testnet…"}</p>
             <button className="button secondary" type="button" onClick={() => void refresh()}>Refresh</button>
           </div>
+          {!updated && !bad ? <p className="hint" aria-busy="true">Loading live figures…</p> : null}
           <div className="metrics">
             <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{summary.busTaps}</strong></article>
             <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{summary.trainTaps}</strong></article>
@@ -165,7 +166,7 @@ export function OpsPage() {
                     {event.discounted ? <span className="badge">Discount</span> : null}
                   </span>
                   <strong>{formatGhs(event.amount)}</strong>
-                  <a href={explorerTx(event.txHash)} target="_blank" rel="noreferrer">Explorer</a>
+                  <a href={explorerTx(event.txHash)} target="_blank" rel="noreferrer">{event.txHash.slice(0, 8)}… on Stellar Expert</a>
                 </li>
               ))}
             </ul>

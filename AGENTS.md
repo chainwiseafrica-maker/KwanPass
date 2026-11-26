@@ -10,7 +10,7 @@ union, and platform.
 - KGHS is a Stellar Asset Contract. 1 GHS = 10_000_000 stroops. No floating point.
 - Economics live in `docs/DECISIONS.md`. Do not change them in code.
 - Time comes only from `env.ledger().timestamp()`.
-- `contracts/kwanpass` stays as it is. Do not edit `web/`.
+- `contracts/kwanpass` stays as it is.
 - Network is Testnet only. SDK pin is the Testnet row on
   https://developers.stellar.org/docs/networks/software-versions
   (`soroban-sdk` 30.0.0-rc.1, Stellar CLI 30.0.1, target `wasm32v1-none`).
@@ -41,7 +41,6 @@ union, and platform.
 - Deploy and demo: `scripts/testnet-setup.sh` then `scripts/testnet-demo.sh`
 - Web app and API: `pnpm install`, `scripts/export-demo-env.sh`, `pnpm dev`
 - Workspace checks: `pnpm -r typecheck`, `pnpm -r test`, `pnpm -r build`
-- Legacy Next app (do not edit): `pnpm --dir web install`, `pnpm --dir web dev`, `pnpm --dir web build`
 
 ## Layout
 
@@ -51,7 +50,6 @@ union, and platform.
 - `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap, tap_batch.
 - `contracts/taxi_tariff` — versioned meter, quote, pay_trip.
 - `contracts/settlement` — bps splits, accrual, instant taxi payout, withdraw.
-- `web/` — legacy Next.js frontend. Do not edit it.
 - `packages/kwanpass-clients` — generated Testnet bindings and fare helpers.
 - `apps/web` — React + Vite PWA for commuter, validator, driver, and ops.
 - `services/api` — top-up webhooks, sandbox checkout, and cash-out.
