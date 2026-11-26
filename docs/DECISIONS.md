@@ -1,21 +1,33 @@
 # Decisions
 
 ## 2026-11-25 — KGHS is a Stellar Asset Contract with 7 decimals
-Why: fares must settle on-chain in a stable unit; the SAC gives us standard
-transfer/mint/burn semantics and a real testnet asset.
+
+Why: fares must settle on-chain in a stable unit. The SAC gives standard
+transfer semantics and a real Testnet asset.
+
 Cost: every amount is an integer in stroops (`1 GHS = 10_000_000`). No floats.
 
 ## 2026-11-25 — Custody model
-- **FareEngine** custodies the fare pool and keeps internal per-card balances.
-- **Settlement** holds internal accrued balances per payee and pays out with
-  `withdraw`.
-- **Taxi payouts are instant**: a taxi trip credits the split immediately.
-Why: cards aren't Stellar accounts, so fares need an internal ledger; payees
-still get real on-chain withdrawal.
-Cost: two internal balance ledgers to keep consistent; Settlement is now a
-trusted component.
 
-## 2026-11-25 — Fare economics (defaults, changeable)
+- **FareEngine** custodies the fare pool and keeps internal per-card balances.
+  A top-up transfers KGHS from the payer into FareEngine and credits the card.
+  A bus or train tap, and a taxi debit, transfers that KGHS from FareEngine to
+  Settlement and reduces the card balance by the same amount.
+- **Settlement** holds internal accrued balances per payee and pays out with
+  `withdraw`, which transfers KGHS from Settlement to the recipient.
+- **Taxi payouts are instant**: `pay_trip` debits the card and then calls
+  `settle_instant`, which credits driver, union, and platform in the same
+  transaction. Bus and train taps call `record_operator_accrual` instead, and
+  the payees withdraw later.
+- Time comes only from `env.ledger().timestamp()`. The day key is
+  `timestamp / 86400` (UTC). Callers cannot supply a timestamp.
+
+Why: cards are not Stellar accounts, so fares need an internal ledger. Payees
+still withdraw real KGHS. Keeping the SAC tokens inside Settlement makes
+`withdraw` a pull payment against an internal balance.
+
+## 2026-11-25 — Fare economics (defaults, changeable by admin)
+
 All values in stroops.
 
 | Parameter | Value | Stroops |
@@ -23,45 +35,103 @@ All values in stroops.
 | Daily cap per card | 20 GHS | 200_000_000 |
 | Bus tap | 5 GHS | 50_000_000 |
 | Train tap | 8 GHS | 80_000_000 |
-| Train discount | 50% within 60 min | 40_000_000 effective |
+| Train discount | 50% within 60 min of a bus tap | 40_000_000 effective |
 | Taxi base | 10 GHS | 100_000_000 |
 | Taxi per km | 3 GHS | 30_000_000 |
-| Taxi per min wait | 0.5 GHS | 5_000_000 |
+| Taxi per minute waiting | 0.5 GHS | 5_000_000 |
 
-Daily cap semantics: a tap charges at most `cap - spent_today`, so the cap is
-never exceeded and the final tap may be partial. The cap resets when the ledger
-day (UTC, `timestamp / 86400`) changes.
+Modes on `FareEngine::tap`: `1` bus, `2` train. Any other mode is rejected.
+`km` is stored on the tap event and does not change the flat bus or train fare.
 
-## 2026-11-25 — Payout split and rounding
-| Party | Share | Basis points |
-|---|---|---|
-| Operator | 90% | 9000 |
-| Driver | 0% | 0 |
-| Union | 1% | 100 |
-| Platform | 1.5% | 150 |
-| Remainder → operator | 7.5% | 750 |
+Daily cap on a tap: charge `min(fare, cap - spent_today)`. The cap is never
+exceeded. The last tap of the day may be partial. A tap that would charge 0
+because the cap is already spent is rejected. If the card balance is below
+that charge, the tap is rejected and no state changes.
 
-Declared shares total 9250 bps. Any remainder after integer division goes to the
-**operator**, making the effective operator share 9750 bps. Invariant every
-implementation and test must hold:
+`debit_for_taxi` charges the exact quoted fare. It counts toward the same
+daily cap. If the quote is above the remaining cap, or above the card balance,
+the whole trip is rejected. A taxi quote is not partial.
+
+The 50% train discount applies when a train tap on a card happens at ledger
+time `t` and that card has a bus tap at `t0` with `t >= t0` and
+`t - t0 <= window_secs` (default 3600). The window is measured from the latest
+bus tap only. `LastBus` is temporary storage; if it expires, the discount does
+not apply, which is the safe direction. `Bal` and `Spent` are persistent and
+their TTL is extended on every write.
+
+## 2026-11-26 — Payout split sums to 10,000 bps
+
+The pitch figures are operator 90%, driver 0% (bus and train), union 1%,
+platform 1.5%. Those shares sum to 92.5% (9,250 bps), not 100%.
+
+The missing 7.5% (750 bps) is assigned to the operator so the stored split is
+exact:
+
+| Product | Operator | Driver | Union | Platform | Sum |
+|---|---:|---:|---:|---:|---:|
+| Bus / train | 9,750 | 0 | 100 | 150 | 10,000 |
+| Taxi | 0 | 9,750 | 100 | 150 | 10,000 |
+
+Taxi gives the driver the 9,750 bps that a bus operator keeps. A 0% driver
+share would make the instant taxi payout zero, which hides the point of the
+demo. Union stays 1% and platform stays 1.5%.
+
+`set_split` rejects any rule that does not sum to exactly 10,000 bps.
+Integer division dust is added to the operator part so:
 
 ```
-operator + driver + union + platform == total
+operator + driver + union + platform == amount
 ```
 
-Never distribute by repeated percentage multiplication without a remainder step.
+Bus and train accrual requires `driver_bps == 0`, because that call has no
+driver address. The taxi split is a second `set_split` record. The demo stores
+it on the driver identity and passes that same identity as both the operator
+argument and the driver, so the driver receives the 9,750 bps plus any dust.
 
-## 2026-11-25 — Three contracts, built by Cursor
-`Settlement`, `FareEngine` and `TaxiTariff` do not exist yet and are built by
-Cursor, not by the OpenCode agent. `contracts/kwanpass` is frozen and must not be
-modified — it is the pass contract and unrelated to fare logic.
+## 2026-11-26 — Who may call what
 
-## Open questions for Cursor to confirm
-1. **Discount window origin** — assumption: the 50% train discount applies when
-   a train tap occurs within 60 minutes of a preceding **bus** tap on the same
-   card. If the window should instead start from the train tap or from the first
-   tap of the day, this must be corrected.
-2. **Driver share is 0%** — this conflicts with the demo requirement to "check
-   the instant driver payout", which would show zero. Either drivers are paid
-   out-of-band by the operator, or the split needs revisiting. Currently
-   implemented as written: 0%.
+Constructors do not require auth. They run once at deploy.
+
+Privileged admin calls require the stored admin: `set_cfg`,
+`register_validator`, `set_card_blocked`, `set_taxi_tariff`, `set_split`,
+`set_union`, `set_callers`, `set_tariff`, `set_operator`.
+
+`tap` requires the validator signature and an active registration.
+`top_up` requires the payer signature and pulls KGHS from that payer. Any
+funded payer may top up a card, because they pay their own tokens.
+`pay_trip` requires the driver signature.
+`withdraw` requires the recipient signature.
+
+`debit_for_taxi` accepts only the taxi contract stored by `set_taxi_tariff`.
+`settle_instant` and `record_operator_accrual` accept only the FareEngine and
+TaxiTariff addresses stored by `set_callers`. Those two setters exist because
+FareEngine, TaxiTariff, and Settlement refer to each other and cannot all
+appear in every constructor. The deploy script links them after all three
+contracts exist.
+
+Settlement also stores the union address (`set_union`) and the platform
+address (constructor). `set_split` carries the four basis-point weights, not
+the union address.
+
+## 2026-11-26 — Workspace excludes the old pass contract
+
+`contracts/kwanpass` stays in the tree and is not edited. It is excluded from
+the Cargo workspace. It depends on `soroban-sdk` 30.0.0, and Cargo cannot
+resolve that together with the Testnet pin `=30.0.0-rc.1` used by the fare
+contracts. `cargo test --workspace` therefore runs the three fare contracts
+only.
+
+## 2026-11-26 — Token and rounding
+
+KGHS on Testnet is the built-in Stellar Asset Contract for a classic issued
+asset, not a custom token contract. Tests use a SEP-41 token that implements
+the same transfer and balance interface.
+
+Taxi fare, shared by `quote` and `pay_trip`:
+
+```
+base + per_km * metres / 1000 + per_min_wait * wait_secs / 60
+```
+
+Division truncates toward zero. A replayed `trip_hash` is rejected by
+TaxiTariff and by `settle_instant`.

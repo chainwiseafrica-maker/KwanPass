@@ -1,39 +1,64 @@
 # Project instructions
 
-## What this project is
-KwanPass — a Stellar/Soroban transport-fare system for Ghana: bus and train tap
-fares with a daily cap and a train discount window, plus metered taxi trips with
-split payouts, denominated in the KGHS stable asset.
+KwanPass is a Stellar Testnet tap-to-pay fare system for Ghana: one KGHS balance
+pays Aayalolo bus, train, and metered taxi. Soroban contracts enforce the daily
+cap and the bus-to-train discount, then split each fare to operator, driver,
+union, and platform.
+
+## Assumptions
+
+- KGHS is a Stellar Asset Contract. 1 GHS = 10_000_000 stroops. No floating point.
+- Economics live in `docs/DECISIONS.md`. Do not change them in code.
+- Time comes only from `env.ledger().timestamp()`.
+- `contracts/kwanpass` stays as it is. Do not edit `web/`.
+- Network is Testnet only. SDK pin is the Testnet row on
+  https://developers.stellar.org/docs/networks/software-versions
+  (`soroban-sdk` 30.0.0-rc.1, Stellar CLI 30.0.1, target `wasm32v1-none`).
+
+## Working rules
+
+- Ask instead of guessing when a rule is not in the docs or in `docs/DECISIONS.md`.
+- Plan the storage keys, auth, and tests before editing a contract.
+- Keep each change small and covered by a test.
+- Do not claim a contract task is done until `cargo test --workspace` passes.
+  Paste the test output.
+- If two fixes in a row fail, stop and re-plan before the third attempt.
+- Prefer a short answer that names the command, the result, and any limit.
+
+## Stellar rules
+
+- Build with `stellar contract build` (wasm32v1-none). Do not call `cargo build --target wasm32v1-none` directly.
+- `require_auth` on every privileged call.
+- Checked arithmetic on every amount.
+- Persist card balances and daily spend. Call `extend_ttl` on those entries.
+- Take ledger time only from `env.ledger().timestamp()`.
 
 ## Commands
-- Install web deps: `pnpm --dir web install`
-- Run web dev server: `pnpm --dir web dev`
+
 - Test contracts: `cargo test --workspace`
-- Build web: `pnpm --dir web build`
 - Build contract wasm: `stellar contract build`
-- Deploy/testnet: `scripts/testnet-setup.sh` then `scripts/testnet-demo.sh`
-  (planned — do not rely on them until they exist)
+- Check scripts: `bash -n scripts/*.sh`
+- Deploy and demo: `scripts/testnet-setup.sh` then `scripts/testnet-demo.sh`
+- Web (unchanged, not part of the contract work): `pnpm --dir web install`, `pnpm --dir web dev`, `pnpm --dir web build`
 
 ## Layout
-- `contracts/kwanpass` — existing pass contract. **Frozen: do not modify.**
-- `contracts/settlement`, `contracts/fare-engine`, `contracts/taxi-tariff`
-  — planned; owned by Cursor, not created yet.
-- `web/` — Next.js frontend (App Router, TypeScript, Tailwind).
-- `scripts/` — testnet setup and demo scripts (planned).
-- `docs/` — acceptance criteria, decisions, task briefs.
 
-## Rules
-- Run `cargo test --workspace` before saying a contract task is done, and paste the output.
-- Do not edit generated files or lockfiles by hand.
-- Do not add dependencies without asking.
-- New behaviour needs a test that fails before the change and passes after.
-- Never commit secrets. Update `.env.example` instead. `.env.testnet` is gitignored.
-- Do not change the economics; they live in `docs/DECISIONS.md`.
+- `contracts/kwanpass` — existing pass contract. Do not modify it. It is
+  excluded from the Cargo workspace because it pins `soroban-sdk` 30.0.0 and
+  that cannot resolve beside the Testnet pin `30.0.0-rc.1`.
+- `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap.
+- `contracts/taxi_tariff` — versioned meter, quote, pay_trip.
+- `contracts/settlement` — bps splits, accrual, instant taxi payout, withdraw.
+- `web/` — Next.js frontend. Do not edit it for contract work.
+- `scripts/` — Testnet setup and demo.
+- `docs/` — acceptance, decisions, testnet record.
 
 ## Where the truth lives
-- `docs/ACCEPTANCE.md` — definition of done. Check work against this, not against style.
-- `docs/DECISIONS.md` — economics and architecture. Do not re-litigate.
 
-## Money units
-KGHS has 7 decimals. All amounts are integer stroops: `1 GHS = 10_000_000`.
-Never use floating point for money.
+- `docs/ACCEPTANCE.md` — definition of done.
+- `docs/DECISIONS.md` — economics and architecture.
+
+## Secrets
+
+Never commit secrets. Update `.env.example` when a new variable is required.
+`.env.testnet` is gitignored.
