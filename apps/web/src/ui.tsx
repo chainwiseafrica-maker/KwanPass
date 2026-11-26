@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { formatGhs } from "@kwanpass/clients";
 import { capLeft, capShare } from "./cap-progress";
 
@@ -45,6 +45,22 @@ export function Glyph({ kind }: { kind: GlyphKind }) {
 }
 
 export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) {
+  const share = spent === null ? 0 : capShare(spent, cap);
+  const [drawn, setDrawn] = useState(0);
+  useEffect(() => {
+    if (spent === null) {
+      setDrawn(0);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDrawn(share);
+      return;
+    }
+    setDrawn(0);
+    const frame = requestAnimationFrame(() => setDrawn(share));
+    return () => cancelAnimationFrame(frame);
+  }, [share, spent]);
+
   if (spent === null) {
     return (
       <section className="panel cap" data-testid="cap-progress" aria-busy="true" aria-label="Daily cap">
@@ -53,7 +69,6 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
       </section>
     );
   }
-  const share = capShare(spent, cap);
   const left = capLeft(spent, cap);
   return (
     <section className="panel cap" data-testid="cap-progress">
@@ -69,7 +84,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         aria-valuenow={Math.round(share)}
         aria-label="Daily cap used"
       >
-        <span style={{ width: `${share}%` }} />
+        <span style={{ width: `${drawn}%` }} />
       </div>
       <p className="hint">
         {formatGhs(spent)} of {formatGhs(cap)} KGHS used. A taxi is charged in full and does not use this cap.

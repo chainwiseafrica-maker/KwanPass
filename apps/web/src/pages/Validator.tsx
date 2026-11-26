@@ -43,6 +43,7 @@ import {
 } from "../offline-db";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
+import { ModeRibbon } from "../scene";
 import { Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
@@ -395,11 +396,12 @@ export function ValidatorPage() {
   return (
     <Shell role="Validator">
       <h1>{mode === 1 ? "Bus" : "Train"} tap</h1>
+      <ModeRibbon kind={mode === 1 ? "bus" : "train"} />
       <p className="lede">
         A registered validator signs the fare. Offline taps are checked on this phone, then settled together when the network returns.
       </p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="split-2">
+      <div className={`split-2 mode-${mode === 1 ? "bus" : "train"}`}>
         <div className="stack">
           <div className="status-sticky">
             <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">
