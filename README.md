@@ -1,5 +1,7 @@
 # KwanPass
 
+[![CI](https://github.com/dr-winner/KwanPass/actions/workflows/ci.yml/badge.svg)](https://github.com/dr-winner/KwanPass/actions/workflows/ci.yml)
+
 One KGHS balance for Accra. Tap the bus, take the train at half fare, and pay a metered taxi, with the driver settled on Stellar in the same transaction.
 
 ## Problem
@@ -61,7 +63,7 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 | FareEngine | [CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW](https://stellar.expert/explorer/testnet/contract/CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW) |
 | TaxiTariff | [CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2](https://stellar.expert/explorer/testnet/contract/CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2) |
 
-Transaction hashes from setup and earlier demos are in `docs/TESTNET.md`.
+Transaction hashes from setup and the canonical rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw) for these ids. It needs the local Testnet identities.
 
 ## Run locally
 
@@ -81,7 +83,9 @@ The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md
 
 One Render Blueprint hosts the web app, the payment API, and the demo signer. The site stays on the private repository. Routes are `/`, `/commuter`, `/validator`, `/driver`, and `/ops` on the `kwanpass-web` URL. The owner steps are in `docs/HOSTING.md`.
 
-The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. Signing keys stay in the API and signer environment. They are not in the static build.
+The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. The signer accepts taps and taxi trips only for cards 1001–1040. Admin routes stay closed until `ADMIN_TOKEN` is set on `kwanpass-signer`. Signing keys stay in the API and signer environment. They are not in the static build.
+
+The live site is https://kwanpass-web-rpq9.onrender.com .
 
 ## Tests
 

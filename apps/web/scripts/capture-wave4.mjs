@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
-const out = "/opt/cursor/artifacts";
+const out = "/tmp/kwanpass-shots";
 mkdirSync(out, { recursive: true });
 const card = process.env.WAVE4_CARD || "1005";
 const base = process.env.WAVE4_BASE || "http://127.0.0.1:5173";

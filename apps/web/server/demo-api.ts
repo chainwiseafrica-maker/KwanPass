@@ -24,7 +24,7 @@ import {
   tapEventForTx,
   type ErrorScope,
 } from "@kwanpass/clients";
-import { demoMaxTopUp, topUpOverCap } from "./demo-guard.js";
+import { adminAccess, demoCardAllowed, demoMaxTopUp, isAdminRoute, topUpOverCap } from "./demo-guard.js";
 import { signBody } from "./hmac.js";
 import { loadDemoSecrets, loadWebhookSecret, paymentApiBase, type DemoSecrets } from "./secrets.js";
 
@@ -92,12 +92,27 @@ function asString(source: Record<string, unknown>, key: string): string {
   return String(value);
 }
 
+function rejectForeignCard(card: bigint): { status: number; body: unknown } | null {
+  if (demoCardAllowed(card)) return null;
+  return json(403, { error: "That card is outside the public demo range." });
+}
+
 export async function handleDemoApi(
   method: string,
   pathname: string,
   rawBody: string,
+  adminHeader?: string,
 ): Promise<{ status: number; body: unknown }> {
   try {
+    if (method === "POST" && isAdminRoute(pathname)) {
+      const access = adminAccess(adminHeader);
+      if (access === "disabled") {
+        return json(403, { error: "Admin routes are disabled." });
+      }
+      if (access === "denied") {
+        return json(403, { error: "Admin token was rejected." });
+      }
+    }
     if (method === "GET" && pathname === "/api/health") {
       const cap = demoMaxTopUp();
       return json(200, {
@@ -123,13 +138,15 @@ export async function handleDemoApi(
     if (method !== "POST") return json(404, { error: "Not found." });
 
     const body = await readJson(rawBody);
-    const keys = requireSecrets();
 
     if (pathname === "/api/demo/top-up") {
       if (process.env.ALLOW_DEMO_TOPUP !== "1") {
         return json(403, { error: "Direct demo top-up is off. Use MoMo or card top-up." });
       }
       const card = parseCardId(asString(body, "card"));
+      const foreign = rejectForeignCard(card);
+      if (foreign) return foreign;
+      const keys = requireSecrets();
       const amount = parseGhs(asString(body, "ghs"));
       const cap = demoMaxTopUp();
       if (cap !== null && amount > cap) {
@@ -142,6 +159,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/block") {
+      const keys = requireSecrets();
       const card = parseCardId(asString(body, "card"));
       const blocked = body.blocked === true;
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
@@ -151,6 +169,9 @@ export async function handleDemoApi(
 
     if (pathname === "/api/demo/tap") {
       const card = parseCardId(asString(body, "card"));
+      const foreign = rejectForeignCard(card);
+      if (foreign) return foreign;
+      const keys = requireSecrets();
       const mode = Number(body.mode);
       const km = Number(body.km);
       if (mode !== 1 && mode !== 2) throw new Error("Choose bus or train.");
@@ -176,6 +197,9 @@ export async function handleDemoApi(
 
     if (pathname === "/api/demo/pay-trip") {
       const card = parseCardId(asString(body, "card"));
+      const foreign = rejectForeignCard(card);
+      if (foreign) return foreign;
+      const keys = requireSecrets();
       const metres = Number(body.metres);
       const waitSecs = Number(body.waitSecs);
       if (!Number.isInteger(metres) || metres < 0) throw new Error("Enter metres as a whole number.");
@@ -193,6 +217,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/withdraw") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.driver, defaultNetwork.networkPassphrase);
       const sent = await submitWithdraw(clients, signer);
       const pending = await readPending(clients, signer.publicKey ?? "");
@@ -204,6 +229,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/withdraw-operator") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.operator, defaultNetwork.networkPassphrase);
       const sent = await submitWithdraw(clients, signer);
       const pending = await readPending(clients, signer.publicKey ?? "");
@@ -223,13 +249,18 @@ export async function handleDemoApi(
         const km = Number(row.km);
         if (mode !== 1 && mode !== 2) throw new Error("Choose bus or train.");
         if (!Number.isInteger(km) || km < 0) throw new Error("Enter kilometres as a whole number.");
+        const card = parseCardId(asString(row, "card"));
+        if (!demoCardAllowed(card)) {
+          throw new Error("OUT_OF_RANGE");
+        }
         return {
-          card: parseCardId(asString(row, "card")),
+          card,
           mode,
           km,
           clientSeq: BigInt(asString(row, "clientSeq")),
         };
       });
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.validator, defaultNetwork.networkPassphrase);
       const sent = await submitTapBatch(clients, signer, taps);
       return json(200, {
@@ -245,6 +276,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-cfg") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetCfg(clients, signer, {
         bus_fare: BigInt(asString(body, "busFare")),
@@ -257,6 +289,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-tariff") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetTariff(
         clients,
@@ -271,6 +304,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/register-validator") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitRegisterValidator(
         clients,
@@ -283,6 +317,7 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-split") {
+      const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetSplit(clients, signer, asString(body, "operator"), {
         operatorBps: Number(body.operatorBps),
@@ -302,6 +337,9 @@ export async function handleDemoApi(
         : pathname.includes("set-tariff")
           ? "taxi"
           : "fare";
+    if (error instanceof Error && error.message === "OUT_OF_RANGE") {
+      return json(403, { error: "That card is outside the public demo range." });
+    }
     const message = error instanceof SyntaxError ? "The request was not valid JSON." : explainError(error, scope);
     return json(400, { error: message });
   }

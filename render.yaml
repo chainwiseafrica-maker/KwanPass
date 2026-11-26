@@ -100,6 +100,8 @@ services:
         sync: false
       - key: ADMIN_SECRET
         sync: false
+      - key: ADMIN_TOKEN
+        sync: false
       - key: POOL_SECRET
         sync: false
       - key: VALIDATOR_SECRET

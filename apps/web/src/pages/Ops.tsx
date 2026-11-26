@@ -218,7 +218,9 @@ export function OpsPage() {
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
             </button>
           </section>
-          {clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : configError ? null : (
+          {!demo && clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : demo ? (
+            <p className="hint">Fare, split, validator, and block changes are not on the public demo.</p>
+          ) : configError ? null : (
             <div className="stack" aria-busy="true" aria-label="Loading network controls">
               <div className="panel skeleton-block" />
               <div className="panel skeleton-block" />

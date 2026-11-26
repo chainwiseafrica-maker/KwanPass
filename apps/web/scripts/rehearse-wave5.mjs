@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 const base = process.env.PITCH_BASE || "http://127.0.0.1:5173";
 const card = process.env.PITCH_CARD || "9401";
 const record = process.argv.includes("--record");
-const out = "/opt/cursor/artifacts";
+const out = "/tmp/kwanpass-shots";
 mkdirSync(out, { recursive: true });
 mkdirSync("/tmp/kwanpass-video", { recursive: true });
 
