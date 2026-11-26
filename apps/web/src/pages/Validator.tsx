@@ -43,6 +43,7 @@ import {
 } from "../offline-db";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
+import { Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 
@@ -398,114 +399,134 @@ export function ValidatorPage() {
         A registered validator signs the fare. Offline taps are checked on this phone, then settled together when the network returns.
       </p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="stack">
-        <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">
-          {effectiveOffline ? "Offline" : "Online"}
-          {browserOnline ? "" : " · browser has no network"}
-        </p>
-        <label className="check">
-          <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-          Demo mode
-        </label>
-        <button className="button secondary" type="button" onClick={connect}>
-          {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
-        </button>
-        <section className="panel stack">
-          <h2>Snapshot</h2>
-          <p className="hint">Balances, the block list, and today's cap spend for the cards you list.</p>
-          <label>
-            Cards to cache
-            <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
+      <div className="split-2">
+        <div className="stack">
+          <div className="status-sticky">
+            <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">
+              {effectiveOffline ? "Offline" : "Online"}
+              {browserOnline ? "" : " · browser has no network"}
+            </p>
+          </div>
+          <label className="check">
+            <input
+              data-testid="offline-toggle"
+              type="checkbox"
+              checked={offlineToggle || !browserOnline}
+              onChange={(event) => setOfflineToggle(event.target.checked)}
+            />
+            Offline mode
           </label>
-          <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
-            {busy ? "Refreshing…" : "Refresh snapshot"}
+          <div className="segment big" role="group" aria-label="Mode">
+            <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
+              <Glyph kind="bus" />
+              Bus
+            </button>
+            <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>
+              <Glyph kind="train" />
+              Train
+            </button>
+          </div>
+          <label>
+            Kilometres
+            <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />
+          </label>
+          <p className="hint">Kilometres are stored on the tap. Bus and train fares stay flat.</p>
+          <label>
+            Card number
+            <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+          </label>
+          <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
+            {busy ? "Working…" : effectiveOffline ? "Queue tap" : "Charge tap"}
           </button>
-          <p className="hint" data-testid="snapshot-time">
-            {fetched
-              ? `Saved ${fetched.toLocaleString()} · ledger ${snapshot?.ledgerTime.toString()} · ${Object.keys(snapshot?.cards ?? {}).length} cards`
-              : "No snapshot yet."}
-          </p>
-        </section>
-        <label className="check">
-          <input
-            data-testid="offline-toggle"
-            type="checkbox"
-            checked={offlineToggle || !browserOnline}
-            onChange={(event) => setOfflineToggle(event.target.checked)}
-          />
-          Offline mode
-        </label>
-        <div className="segment" role="group" aria-label="Mode">
-          <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>Bus</button>
-          <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>Train</button>
+          {receipt ? (
+            <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
+              <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">{receipt.ok ? "✓" : "!"}</div>
+              <h2>{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
+              {receipt.ok ? (
+                <dl>
+                  <dt>Fare</dt>
+                  <dd data-testid="receipt-fare">{formatGhs(BigInt(receipt.charged ?? "0"))} KGHS</dd>
+                  <dt>Transfer discount</dt>
+                  <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
+                  <dt>Daily cap left</dt>
+                  <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
+                  {receipt.ms !== undefined ? (
+                    <>
+                      <dt>Check</dt>
+                      <dd data-testid="offline-ms">{receipt.ms} ms</dd>
+                    </>
+                  ) : null}
+                </dl>
+              ) : (
+                <Banner kind="bad">{receipt.error}</Banner>
+              )}
+              {receipt.queued ? <p className="hint">Held in the outbox until sync. The trotro can lose signal; the phone prices the tap now.</p> : null}
+              {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
+            </article>
+          ) : (
+            <p className="hint">Accept shows the fare, the transfer discount, and what is left of the 20 KGHS cap. A decline names the reason.</p>
+          )}
         </div>
-        <label>
-          Kilometres
-          <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />
-        </label>
-        <p className="hint">Kilometres are stored on the tap. Bus and train fares stay flat.</p>
-        <Scanner onResult={applyScan} />
-        <label>
-          Card number
-          <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
-        </label>
-        <button className="button wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
-          {busy ? "Working…" : effectiveOffline ? "Queue tap" : "Charge tap"}
-        </button>
-        {receipt ? (
-          <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
-            <h2>{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
-            {receipt.ok ? (
-              <dl>
-                <dt>Fare</dt>
-                <dd data-testid="receipt-fare">{formatGhs(BigInt(receipt.charged ?? "0"))} KGHS</dd>
-                <dt>Transfer discount</dt>
-                <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
-                <dt>Daily cap left</dt>
-                <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
-                {receipt.ms !== undefined ? (
-                  <>
-                    <dt>Check</dt>
-                    <dd data-testid="offline-ms">{receipt.ms} ms</dd>
-                  </>
-                ) : null}
-              </dl>
-            ) : (
-              <Banner kind="bad">{receipt.error}</Banner>
-            )}
-            {receipt.queued ? <p className="hint">Held in the outbox until sync.</p> : null}
-            {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
-          </article>
-        ) : null}
-        <section className="panel stack">
-          <h2>Outbox <span className="badge" data-testid="outbox-count">{pending.length} pending</span></h2>
-          {outbox.length === 0 ? <p className="hint">No taps stored on this phone.</p> : null}
-          <ul className="history" data-testid="outbox-list">
-            {outbox.map((item) => (
-              <li key={item.clientSeq.toString()}>
-                <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
-                <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
-                <span className="hint">{formatGhs(item.charged ?? 0n)} KGHS{item.discounted ? " · discount" : ""}</span>
-              </li>
-            ))}
-          </ul>
-          <button className="button wide" type="button" data-testid="sync-batch" disabled={busy || effectiveOffline || pending.length === 0} onClick={() => void syncBatch()}>
-            Sync batch
+        <div className="stack">
+          <section className="panel stack">
+            <h2>Snapshot</h2>
+            <p className="hint">Balances, the block list, and today&apos;s cap spend for the cards you list. Refresh while you still have signal.</p>
+            <label>
+              Cards to cache
+              <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
+            </label>
+            <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
+              {busy ? "Refreshing…" : "Refresh snapshot"}
+            </button>
+            <p className="hint" data-testid="snapshot-time">
+              {fetched
+                ? `Saved ${fetched.toLocaleString()} · ledger ${snapshot?.ledgerTime.toString()} · ${Object.keys(snapshot?.cards ?? {}).length} cards`
+                : "No snapshot yet."}
+            </p>
+          </section>
+          <Scanner onResult={applyScan} />
+          <label className="check">
+            <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+            Demo mode
+          </label>
+          <button className="button secondary" type="button" onClick={connect}>
+            {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
           </button>
-          <button className="button secondary" type="button" data-testid="resync-batch" disabled={busy || effectiveOffline || lastBatch.length === 0} onClick={() => void replayBatch()}>
-            Re-sync last batch
-          </button>
-          {syncNote ? <Banner kind="ok">{syncNote}</Banner> : null}
-          {syncBad ? <Banner kind="bad">{syncBad}</Banner> : null}
-          {replayLines.length > 0 ? (
-            <ul className="history" data-testid="replay-lines">
-              {replayLines.map((line) => (
-                <li key={line}><span>{line}</span></li>
+          <section className="panel stack">
+            <h2>Outbox <span className="badge" data-testid="outbox-count">{pending.length} pending</span></h2>
+            {outbox.length === 0 ? (
+              <div className="empty">
+                <p>No taps stored on this phone.</p>
+                <p className="hint">Queued taps wait here until the network returns, then sync as one batch.</p>
+              </div>
+            ) : null}
+            <ul className="history" data-testid="outbox-list">
+              {outbox.map((item) => (
+                <li key={item.clientSeq.toString()}>
+                  <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
+                  <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
+                  <span className="hint">{formatGhs(item.charged ?? 0n)} KGHS{item.discounted ? " · discount" : ""}</span>
+                </li>
               ))}
             </ul>
-          ) : null}
-          {syncHash ? <TxLink hash={syncHash} /> : null}
-        </section>
+            <button className="button xl wide" type="button" data-testid="sync-batch" disabled={busy || effectiveOffline || pending.length === 0} onClick={() => void syncBatch()}>
+              Sync batch
+            </button>
+            <button className="button secondary" type="button" data-testid="resync-batch" disabled={busy || effectiveOffline || lastBatch.length === 0} onClick={() => void replayBatch()}>
+              Re-sync last batch
+            </button>
+            {syncNote ? <Banner kind="ok">{syncNote}</Banner> : null}
+            {syncBad ? <Banner kind="bad">{syncBad}</Banner> : null}
+            {replayLines.length > 0 ? (
+              <ul className="history" data-testid="replay-lines">
+                {replayLines.map((line) => (
+                  <li key={line}><span>{line}</span></li>
+                ))}
+              </ul>
+            ) : null}
+            {syncHash ? <TxLink hash={syncHash} /> : null}
+          </section>
+        </div>
       </div>
     </Shell>
   );
