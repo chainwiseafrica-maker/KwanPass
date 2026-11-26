@@ -9,9 +9,15 @@ import {
   readBalance,
   readPending,
   signerFromSecret,
+  statusCode,
   submitBlock,
   submitPayTrip,
+  submitRegisterValidator,
+  submitSetCfg,
+  submitSetSplit,
+  submitSetTariff,
   submitTap,
+  submitTapBatch,
   submitTopUp,
   submitWithdraw,
   tapEventForTx,
@@ -147,13 +153,105 @@ export async function handleDemoApi(
       });
     }
 
+    if (pathname === "/api/demo/withdraw-operator") {
+      const signer = signerFromSecret(keys.operator, defaultNetwork.networkPassphrase);
+      const sent = await submitWithdraw(clients, signer);
+      const pending = await readPending(clients, signer.publicKey ?? "");
+      return json(200, {
+        txHash: sent.hash,
+        amount: sent.result.toString(),
+        pending: pending.toString(),
+      });
+    }
+
+    if (pathname === "/api/demo/tap-batch") {
+      if (!Array.isArray(body.taps)) throw new Error("Missing taps.");
+      const taps = body.taps.map((item) => {
+        if (typeof item !== "object" || item === null) throw new Error("Each tap must be an object.");
+        const row = item as Record<string, unknown>;
+        const mode = Number(row.mode);
+        const km = Number(row.km);
+        if (mode !== 1 && mode !== 2) throw new Error("Choose bus or train.");
+        if (!Number.isInteger(km) || km < 0) throw new Error("Enter kilometres as a whole number.");
+        return {
+          card: parseCardId(asString(row, "card")),
+          mode,
+          km,
+          clientSeq: BigInt(asString(row, "clientSeq")),
+        };
+      });
+      const signer = signerFromSecret(keys.validator, defaultNetwork.networkPassphrase);
+      const sent = await submitTapBatch(clients, signer, taps);
+      return json(200, {
+        txHash: sent.hash,
+        results: sent.result.map((row) => ({
+          clientSeq: row.clientSeq.toString(),
+          card: row.card.toString(),
+          status: statusCode(row.status),
+          charged: row.charged.toString(),
+          discounted: row.discounted,
+        })),
+      });
+    }
+
+    if (pathname === "/api/demo/set-cfg") {
+      const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
+      const sent = await submitSetCfg(clients, signer, {
+        bus_fare: BigInt(asString(body, "busFare")),
+        train_fare: BigInt(asString(body, "trainFare")),
+        daily_cap: BigInt(asString(body, "dailyCap")),
+        discount_bps: Number(body.discountBps),
+        window_secs: BigInt(asString(body, "windowSecs")),
+      });
+      return json(200, { txHash: sent.hash });
+    }
+
+    if (pathname === "/api/demo/set-tariff") {
+      const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
+      const sent = await submitSetTariff(
+        clients,
+        signer,
+        Number(body.version),
+        Number(body.mode),
+        BigInt(asString(body, "base")),
+        BigInt(asString(body, "perKm")),
+        BigInt(asString(body, "perMinWait")),
+      );
+      return json(200, { txHash: sent.hash });
+    }
+
+    if (pathname === "/api/demo/register-validator") {
+      const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
+      const sent = await submitRegisterValidator(
+        clients,
+        signer,
+        asString(body, "validator"),
+        asString(body, "operator"),
+        body.active === true,
+      );
+      return json(200, { txHash: sent.hash });
+    }
+
+    if (pathname === "/api/demo/set-split") {
+      const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
+      const sent = await submitSetSplit(clients, signer, asString(body, "operator"), {
+        operatorBps: Number(body.operatorBps),
+        driverBps: Number(body.driverBps),
+        unionBps: Number(body.unionBps),
+        platformBps: Number(body.platformBps),
+      });
+      return json(200, { txHash: sent.hash });
+    }
+
     return json(404, { error: "Not found." });
   } catch (error) {
     const scope: ErrorScope = pathname.includes("pay-trip")
       ? "payment"
-      : pathname.includes("withdraw")
+      : pathname.includes("withdraw") || pathname.includes("set-split")
         ? "settlement"
-        : "fare";
+        : pathname.includes("set-tariff")
+          ? "taxi"
+          : "fare";
     const message = error instanceof SyntaxError ? "The request was not valid JSON." : explainError(error, scope);
     return json(400, { error: message });
   }

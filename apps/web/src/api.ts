@@ -43,6 +43,67 @@ export function demoWithdraw(): Promise<TxResult & { amount: string; pending: st
   return post("/api/demo/withdraw", {});
 }
 
+export interface DemoTapRow {
+  card: string;
+  mode: number;
+  km: number;
+  clientSeq: string;
+}
+
+export interface DemoTapResult {
+  clientSeq: string;
+  card: string;
+  status: number;
+  charged: string;
+  discounted: boolean;
+}
+
+export function demoTapBatch(taps: DemoTapRow[]): Promise<TxResult & { results: DemoTapResult[] }> {
+  return post("/api/demo/tap-batch", { taps });
+}
+
+export function demoSetCfg(body: {
+  busFare: string;
+  trainFare: string;
+  dailyCap: string;
+  discountBps: number;
+  windowSecs: string;
+}): Promise<TxResult> {
+  return post("/api/demo/set-cfg", body);
+}
+
+export function demoSetTariff(body: {
+  version: number;
+  mode: number;
+  base: string;
+  perKm: string;
+  perMinWait: string;
+}): Promise<TxResult> {
+  return post("/api/demo/set-tariff", body);
+}
+
+export function demoRegisterValidator(body: {
+  validator: string;
+  operator: string;
+  active: boolean;
+}): Promise<TxResult> {
+  return post("/api/demo/register-validator", body);
+}
+
+export function demoSetSplit(body: {
+  operator: string;
+  operatorBps: number;
+  driverBps: number;
+  unionBps: number;
+  platformBps: number;
+}): Promise<TxResult> {
+  return post("/api/demo/set-split", body);
+}
+
+export function demoOperatorWithdraw(): Promise<TxResult & { amount: string; pending: string }> {
+  return post("/api/demo/withdraw-operator", {});
+}
+
 export async function demoReady(): Promise<string | null> {
   const response = await fetch("/api/demo/ready");
   const payload = (await response.json()) as { ok?: boolean; error?: string };

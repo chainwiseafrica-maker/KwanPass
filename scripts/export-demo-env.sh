@@ -22,6 +22,7 @@ ADMIN_SECRET=$(secret_of admin)
 POOL_SECRET=$(secret_of pool)
 VALIDATOR_SECRET=$(secret_of validator1)
 DRIVER_SECRET=$(secret_of driver1)
+OPERATOR_SECRET=$(secret_of operator1)
 EOF
 chmod 600 "$OUT"
 echo "Wrote demo signing keys to .env"

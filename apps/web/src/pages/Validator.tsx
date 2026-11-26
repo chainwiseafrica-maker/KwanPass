@@ -1,15 +1,45 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  MAX_BATCH,
+  TAP_STATUS,
+  applyBatchResults,
   capRemaining,
+  chunkPending,
+  decideOfflineTap,
   decodeCardPayload,
   explainError,
   formatGhs,
   loadHistory,
+  nextClientSeq,
   parseCardId,
+  parseLedgerTime,
+  readCardBlocked,
+  readCfg,
+  readLastBus,
+  readMaxBatch,
+  readSpentToday,
+  statusCode,
+  statusLabel,
+  readBalance,
   submitTap,
+  submitTapBatch,
   TESTNET_PASSPHRASE,
+  type OfflineSnapshot,
+  type OutboxRecord,
+  type TapBatchOutput,
 } from "@kwanpass/clients";
-import { demoReady, demoTap } from "../api";
+import { demoReady, demoTap, demoTapBatch } from "../api";
+import {
+  loadLastBatch,
+  loadLastSeq,
+  loadOutbox,
+  loadSnapshot,
+  saveLastBatch,
+  saveLastSeq,
+  saveOutbox,
+  saveSnapshot,
+  type ReplayRow,
+} from "../offline-db";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
 import { Banner, Shell, TxLink } from "./Shell";
@@ -22,6 +52,8 @@ interface Receipt {
   capRemaining?: string;
   txHash?: string;
   error?: string;
+  queued?: boolean;
+  ms?: number;
 }
 
 export function ValidatorPage() {
@@ -31,8 +63,61 @@ export function ValidatorPage() {
   const [mode, setMode] = useState<1 | 2>(1);
   const [km, setKm] = useState("3");
   const [cardText, setCardText] = useState("1001");
+  const [cacheText, setCacheText] = useState("1001,1002");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [offlineToggle, setOfflineToggle] = useState(false);
+  const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine);
+  const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
+  const [outbox, setOutbox] = useState<OutboxRecord[]>([]);
+  const [lastSeq, setLastSeq] = useState<bigint | null>(null);
+  const [lastBatch, setLastBatch] = useState<ReplayRow[]>([]);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+  const [syncBad, setSyncBad] = useState<string | null>(null);
+  const [syncHash, setSyncHash] = useState<string | null>(null);
+  const [replayLines, setReplayLines] = useState<string[]>([]);
+  const wasOffline = useRef(false);
+  const syncing = useRef(false);
+
+  const validatorKey = demo ? "demo-validator" : address ?? "wallet";
+  const effectiveOffline = offlineToggle || !browserOnline;
+  const pending = outbox.filter((item) => item.state === "pending");
+
+  useEffect(() => {
+    const on = () => setBrowserOnline(true);
+    const off = () => setBrowserOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch()])
+      .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch]) => {
+        if (cancelled) return;
+        setSnapshot(storedSnapshot);
+        setOutbox(storedOutbox);
+        setLastSeq(storedSeq);
+        setLastBatch(storedBatch);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [validatorKey]);
+
+  useEffect(() => {
+    if (wasOffline.current && !effectiveOffline && pending.length > 0) {
+      void syncBatch();
+    }
+    wasOffline.current = effectiveOffline;
+    // syncBatch closes over the latest outbox via state; the toggle edge is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveOffline]);
 
   async function connect() {
     try {
@@ -45,11 +130,100 @@ export function ValidatorPage() {
 
   function applyScan(value: string) {
     try {
-      const card = decodeCardPayload(value);
-      setCardText(card.toString());
+      setCardText(decodeCardPayload(value).toString());
     } catch (error) {
       setReceipt({ ok: false, error: error instanceof Error ? error.message : "That QR is not a card." });
     }
+  }
+
+  function cardList(): bigint[] {
+    const ids = new Set<bigint>();
+    for (const part of cacheText.split(/[\s,]+/)) {
+      if (!part) continue;
+      ids.add(parseCardId(part));
+    }
+    if (cardText.trim()) ids.add(parseCardId(cardText));
+    return [...ids];
+  }
+
+  async function refreshSnapshot() {
+    if (!clients) throw new Error("The Testnet config is still loading.");
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const cards = cardList();
+      const [cfg, maxBatch, latest] = await Promise.all([
+        readCfg(clients),
+        readMaxBatch(clients),
+        clients.server.getLatestLedger(),
+      ]);
+      const views: OfflineSnapshot["cards"] = {};
+      await Promise.all(
+        cards.map(async (card) => {
+          const [balance, blocked, spent, lastBus] = await Promise.all([
+            readBalance(clients, card),
+            readCardBlocked(clients, card),
+            readSpentToday(clients, card),
+            readLastBus(clients, card),
+          ]);
+          views[card.toString()] = { balance, blocked, spent, lastBus };
+        }),
+      );
+      const next: OfflineSnapshot = {
+        fetchedAt: new Date().toISOString(),
+        ledgerTime: parseLedgerTime(latest.closeTime),
+        maxBatch: maxBatch || MAX_BATCH,
+        rules: {
+          dailyCap: cfg.daily_cap,
+          busFare: cfg.bus_fare,
+          trainFare: cfg.train_fare,
+          discountBps: cfg.discount_bps,
+          windowSecs: cfg.window_secs,
+        },
+        cards: views,
+      };
+      setSnapshot(next);
+      await saveSnapshot(next);
+    } catch (error) {
+      setReceipt({ ok: false, error: explainError(error, "fare") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function queueTap(card: bigint, kilometres: number) {
+    if (!snapshot) throw new Error("Refresh the snapshot while online before going offline.");
+    const started = performance.now();
+    const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
+    const ms = Math.max(0, Math.round(performance.now() - started));
+    if (!outcome.queued) {
+      setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
+      return;
+    }
+    const seq = nextClientSeq(lastSeq);
+    const item: OutboxRecord = {
+      clientSeq: seq,
+      card,
+      mode,
+      km: kilometres,
+      state: "pending",
+      status: TAP_STATUS.Ok,
+      charged: outcome.charged,
+      discounted: outcome.discounted,
+    };
+    const nextOutbox = [...outbox, item];
+    setLastSeq(seq);
+    setSnapshot(outcome.snapshot);
+    setOutbox(nextOutbox);
+    setReceipt({
+      ok: true,
+      queued: true,
+      charged: outcome.charged.toString(),
+      discounted: outcome.discounted,
+      capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
+      ms,
+    });
+    await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(outcome.snapshot), saveOutbox(nextOutbox)]);
   }
 
   async function tap() {
@@ -59,6 +233,10 @@ export function ValidatorPage() {
       const card = parseCardId(cardText);
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
+      if (effectiveOffline) {
+        await queueTap(card, kilometres);
+        return;
+      }
       if (demo) {
         const ready = await demoReady();
         if (ready) throw new Error(ready);
@@ -92,12 +270,119 @@ export function ValidatorPage() {
     }
   }
 
+  async function sendBatch(rows: ReplayRow[]): Promise<{ hash: string; results: TapBatchOutput[] }> {
+    if (demo) {
+      const ready = await demoReady();
+      if (ready) throw new Error(ready);
+      const sent = await demoTapBatch(
+        rows.map((row) => ({
+          card: row.card.toString(),
+          mode: row.mode,
+          km: row.km,
+          clientSeq: row.clientSeq.toString(),
+        })),
+      );
+      return {
+        hash: sent.txHash,
+        results: sent.results.map((row) => ({
+          clientSeq: BigInt(row.clientSeq),
+          card: BigInt(row.card),
+          status: statusCode(row.status),
+          charged: BigInt(row.charged),
+          discounted: row.discounted,
+        })),
+      };
+    }
+    if (!clients || !address) throw new Error("Connect a wallet or turn demo mode on.");
+    const signer = walletSigner(address, TESTNET_PASSPHRASE);
+    const sent = await submitTapBatch(clients, signer, rows);
+    return { hash: sent.hash, results: sent.result };
+  }
+
+  async function syncBatch() {
+    if (syncing.current || effectiveOffline) return;
+    const waiting = outbox.filter((item) => item.state === "pending").sort((a, b) => (a.clientSeq < b.clientSeq ? -1 : 1));
+    if (waiting.length === 0) return;
+    syncing.current = true;
+    setBusy(true);
+    setSyncBad(null);
+    setSyncNote(null);
+    setReplayLines([]);
+    try {
+      let current = outbox;
+      const submitted: ReplayRow[] = [];
+      let lastHash = "";
+      let chargedCount = 0;
+      const size = snapshot?.maxBatch || MAX_BATCH;
+      for (const chunk of chunkPending(waiting, size)) {
+        const rows = chunk.map((item) => ({
+          card: item.card,
+          mode: item.mode,
+          km: item.km,
+          clientSeq: item.clientSeq,
+        }));
+        const sent = await sendBatch(rows);
+        lastHash = sent.hash;
+        chargedCount += sent.results.filter((row) => row.status === TAP_STATUS.Ok).length;
+        current = applyBatchResults(current, sent.results, sent.hash);
+        submitted.push(...rows);
+        setOutbox(current);
+        await saveOutbox(current);
+      }
+      setLastBatch(submitted);
+      await saveLastBatch(submitted);
+      setSyncHash(lastHash);
+      setSyncNote(`Synced ${submitted.length} taps, ${chargedCount} charged.`);
+    } catch (error) {
+      setSyncBad(explainError(error, "fare"));
+    } finally {
+      syncing.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function replayBatch() {
+    if (lastBatch.length === 0 || effectiveOffline) return;
+    setBusy(true);
+    setSyncBad(null);
+    setReplayLines([]);
+    try {
+      const size = snapshot?.maxBatch || MAX_BATCH;
+      const lines: string[] = [];
+      let hash = "";
+      for (const chunk of chunkPending(lastBatch, size)) {
+        const sent = await sendBatch(chunk);
+        hash = sent.hash;
+        for (const result of sent.results) {
+          const label = statusLabel(result.status);
+          const extra = result.status === TAP_STATUS.Duplicate ? " · no extra charge" : "";
+          lines.push(`#${result.clientSeq.toString()} ${label}${extra}`);
+        }
+      }
+      setSyncHash(hash);
+      setReplayLines(lines);
+      setSyncNote("Re-sync finished. Duplicate means the tap was already settled.");
+    } catch (error) {
+      setSyncBad(explainError(error, "fare"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fetched = snapshot ? new Date(snapshot.fetchedAt) : null;
+
   return (
     <Shell role="Validator">
       <h1>{mode === 1 ? "Bus" : "Train"} tap</h1>
-      <p className="lede">A registered validator signs the fare. Demo mode uses the Testnet validator identity.</p>
+      <p className="lede">
+        A registered validator signs the fare. Offline taps are checked on this phone, then settled together when the network returns.
+      </p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className="stack">
+        <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">
+          {effectiveOffline ? "Offline" : "Online"}
+          {browserOnline ? "" : " · browser has no network"}
+        </p>
         <label className="check">
           <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
           Demo mode
@@ -105,6 +390,31 @@ export function ValidatorPage() {
         <button className="button secondary" type="button" onClick={connect}>
           {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
         </button>
+        <section className="panel stack">
+          <h2>Snapshot</h2>
+          <p className="hint">Balances, the block list, and today's cap spend for the cards you list.</p>
+          <label>
+            Cards to cache
+            <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
+          </label>
+          <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
+            Refresh snapshot
+          </button>
+          <p className="hint" data-testid="snapshot-time">
+            {fetched
+              ? `Saved ${fetched.toLocaleString()} · ledger ${snapshot?.ledgerTime.toString()} · ${Object.keys(snapshot?.cards ?? {}).length} cards`
+              : "No snapshot yet."}
+          </p>
+        </section>
+        <label className="check">
+          <input
+            data-testid="offline-toggle"
+            type="checkbox"
+            checked={offlineToggle || !browserOnline}
+            onChange={(event) => setOfflineToggle(event.target.checked)}
+          />
+          Offline mode
+        </label>
         <div className="segment" role="group" aria-label="Mode">
           <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>Bus</button>
           <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>Train</button>
@@ -119,12 +429,12 @@ export function ValidatorPage() {
           Card number
           <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
         </label>
-        <button className="button wide" type="button" data-testid="tap-submit" disabled={busy} onClick={tap}>
-          {busy ? "Submitting…" : "Charge tap"}
+        <button className="button wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
+          {busy ? "Working…" : effectiveOffline ? "Queue tap" : "Charge tap"}
         </button>
         {receipt ? (
           <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
-            <h2>{receipt.ok ? "Fare charged" : "Tap rejected"}</h2>
+            <h2>{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
             {receipt.ok ? (
               <dl>
                 <dt>Fare</dt>
@@ -133,13 +443,49 @@ export function ValidatorPage() {
                 <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
                 <dt>Daily cap left</dt>
                 <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
+                {receipt.ms !== undefined ? (
+                  <>
+                    <dt>Check</dt>
+                    <dd data-testid="offline-ms">{receipt.ms} ms</dd>
+                  </>
+                ) : null}
               </dl>
             ) : (
               <Banner kind="bad">{receipt.error}</Banner>
             )}
+            {receipt.queued ? <p className="hint">Held in the outbox until sync.</p> : null}
             {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
           </article>
         ) : null}
+        <section className="panel stack">
+          <h2>Outbox <span className="badge" data-testid="outbox-count">{pending.length} pending</span></h2>
+          {outbox.length === 0 ? <p className="hint">No taps stored on this phone.</p> : null}
+          <ul className="history" data-testid="outbox-list">
+            {outbox.map((item) => (
+              <li key={item.clientSeq.toString()}>
+                <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
+                <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
+                <span className="hint">{formatGhs(item.charged ?? 0n)} KGHS{item.discounted ? " · discount" : ""}</span>
+              </li>
+            ))}
+          </ul>
+          <button className="button wide" type="button" data-testid="sync-batch" disabled={busy || effectiveOffline || pending.length === 0} onClick={() => void syncBatch()}>
+            Sync batch
+          </button>
+          <button className="button secondary" type="button" data-testid="resync-batch" disabled={busy || effectiveOffline || lastBatch.length === 0} onClick={() => void replayBatch()}>
+            Re-sync last batch
+          </button>
+          {syncNote ? <Banner kind="ok">{syncNote}</Banner> : null}
+          {syncBad ? <Banner kind="bad">{syncBad}</Banner> : null}
+          {replayLines.length > 0 ? (
+            <ul className="history" data-testid="replay-lines">
+              {replayLines.map((line) => (
+                <li key={line}><span>{line}</span></li>
+              ))}
+            </ul>
+          ) : null}
+          {syncHash ? <TxLink hash={syncHash} /> : null}
+        </section>
       </div>
     </Shell>
   );

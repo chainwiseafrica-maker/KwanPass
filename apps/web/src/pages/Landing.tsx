@@ -27,6 +27,10 @@ export function LandingPage() {
           <strong>Drive</strong>
           <span>Meter a taxi, take the fare, withdraw</span>
         </Link>
+        <Link className="role" to="/ops" data-testid="role-ops">
+          <strong>Operate</strong>
+          <span>Live fares, revenue, and network controls</span>
+        </Link>
       </nav>
     </>
   );

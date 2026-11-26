@@ -16,6 +16,16 @@ export const Error = {
 }
 
 /**
+ * Struct: Split
+ */
+export interface Split {
+  driver_bps: number;
+  operator_bps: number;
+  platform_bps: number;
+  union_bps: number;
+}
+
+/**
  * Event: Settle
  */
 export interface SettleEvent {

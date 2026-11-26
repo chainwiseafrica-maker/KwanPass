@@ -143,3 +143,39 @@ base + per_km * metres / 1000 + per_min_wait * wait_secs / 60
 
 Division truncates toward zero. A replayed `trip_hash` is rejected by
 TaxiTariff and by `settle_instant`.
+
+## 2026-11-26 — Offline taps are priced when they sync
+
+A validator may queue taps with no network. `tap_batch` does not take a
+client timestamp. The only clock is `env.ledger().timestamp()` at the moment
+the batch is included: the cap day is `timestamp / 86400`, and the bus-to-train
+window is measured from `LastBus` to that same timestamp.
+
+Why: a phone clock can be moved to dodge the cap or to stretch the discount.
+Pricing at sync time checks every validator, online or not, against one ledger
+clock. Two taps in one batch share that timestamp, so a bus tap followed by a
+train tap in the same batch is inside the window. A tap queued on a previous
+day is charged against the cap of the day it syncs.
+
+The idempotency key is persistent `TapSeen(validator, client_seq)`, with
+`extend_ttl` on every read and write. The first time a key is seen, the
+contract decides it (charged, blocked, short balance, cap, or bad mode) and
+stores the key. A later copy of that `client_seq`, in the same batch or a
+later one, returns Duplicate and does not charge again.
+
+One batch is one validator, so it is one operator. The contract sums the
+charged rows and calls `record_operator_accrual` once with that sum. Rows that
+are not charged add nothing, and a zero sum does not call Settlement.
+
+`MAX_BATCH` is 40. A longer vector is rejected before any row is charged.
+The heavy case is a distinct card on every row, bus mode. The host meter for
+that case is 37,522,168 instructions, 7,411,231 memory bytes, 381 counted
+footprint entries (memory reads plus writes), 167 writes, 21,036 write bytes,
+and 7,800 event bytes. Forty-two rows reach 399 on that footprint meter.
+
+A Testnet simulation of the same 40-row batch, then a submitted transaction,
+used 68,326,067 instructions, 21,316 write bytes, 144 disk-read bytes, and a
+footprint of 47 read-only plus 166 read-write entries (213). Caps are
+400,000,000 instructions, 400 footprint entries, 200 writes, 132,096 write
+bytes, and 16,384 event bytes. The live write set is the tight limit. Forty
+leaves about 30 write entries free. The transaction hash is in `docs/TESTNET.md`.
