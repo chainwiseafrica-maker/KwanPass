@@ -3,10 +3,7 @@
 extern crate std;
 
 use super::*;
-use soroban_sdk::{
-    testutils::Address as _,
-    Address, Env, InvokeError,
-};
+use soroban_sdk::{testutils::Address as _, Address, Env, InvokeError};
 
 fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
     res: Result<Result<T, E>, Result<soroban_sdk::Error, InvokeError>>,
@@ -39,6 +36,10 @@ fn quote_matches_the_shared_fare() {
     let env = Env::default();
     let (taxi, admin) = client(&env);
     taxi.set_tariff(&admin, &1, &1, &100_000_000, &30_000_000, &5_000_000);
+    let stored = taxi.get_tariff(&1, &1);
+    assert_eq!(stored.base, 100_000_000);
+    assert_eq!(stored.per_km, 30_000_000);
+    assert_eq!(stored.per_min_wait, 5_000_000);
     assert_eq!(taxi.quote(&1, &1, &1500, &90), 152_500_000);
     assert_eq!(taxi.quote(&1, &1, &1, &0), 100_030_000);
     assert_eq!(taxi.quote(&1, &1, &0, &1), 100_000_000 + 5_000_000 / 60);
@@ -68,7 +69,9 @@ fn unauthorized_driver_is_rejected() {
     );
     let taxi = TaxiTariffClient::new(&env, &id);
     let driver = Address::generate(&env);
-    assert!(taxi.try_pay_trip(&driver, &1001, &1, &1, &0, &0, &trip(&env, 1)).is_err());
+    assert!(taxi
+        .try_pay_trip(&driver, &1001, &1, &1, &0, &0, &trip(&env, 1))
+        .is_err());
 }
 
 #[test]

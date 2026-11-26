@@ -48,12 +48,12 @@ union, and platform.
 - `contracts/kwanpass` — existing pass contract. Do not modify it. It is
   excluded from the Cargo workspace because it pins `soroban-sdk` 30.0.0 and
   that cannot resolve beside the Testnet pin `30.0.0-rc.1`.
-- `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap.
+- `contracts/fare_engine` — custodial KGHS pool, caps, discount, tap, tap_batch.
 - `contracts/taxi_tariff` — versioned meter, quote, pay_trip.
 - `contracts/settlement` — bps splits, accrual, instant taxi payout, withdraw.
 - `web/` — legacy Next.js frontend. Do not edit it.
 - `packages/kwanpass-clients` — generated Testnet bindings and fare helpers.
-- `apps/web` — React + Vite PWA for commuter, validator, and driver.
+- `apps/web` — React + Vite PWA for commuter, validator, driver, and ops.
 - `scripts/` — Testnet setup, demo, binding generation, and demo-key export.
 - `docs/` — acceptance, decisions, testnet record.
 

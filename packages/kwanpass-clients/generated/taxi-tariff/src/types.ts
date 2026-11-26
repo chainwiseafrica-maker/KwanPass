@@ -14,6 +14,15 @@ export const Error = {
 }
 
 /**
+ * Struct: Tariff
+ */
+export interface Tariff {
+  base: bigint;
+  per_km: bigint;
+  per_min_wait: bigint;
+}
+
+/**
  * Event: PayTrip
  */
 export interface PayTripEvent {

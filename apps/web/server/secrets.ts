@@ -12,6 +12,7 @@ export interface DemoSecrets {
   pool: string;
   validator: string;
   driver: string;
+  operator: string;
 }
 
 function parseEnv(text: string): Record<string, string> {
@@ -58,12 +59,14 @@ export function loadDemoSecrets(config: PublicConfig = defaultNetwork): DemoSecr
     pool: env.POOL_SECRET || secretFromCli("pool"),
     validator: env.VALIDATOR_SECRET || secretFromCli("validator1"),
     driver: env.DRIVER_SECRET || secretFromCli("driver1"),
+    operator: env.OPERATOR_SECRET || secretFromCli("operator1"),
   };
   const expected: Record<keyof DemoSecrets, string> = {
     admin: config.accounts.admin,
     pool: config.accounts.pool,
     validator: config.accounts.validator,
     driver: config.accounts.driver,
+    operator: config.accounts.operator,
   };
   for (const role of Object.keys(expected) as (keyof DemoSecrets)[]) {
     if (!secrets[role]) {

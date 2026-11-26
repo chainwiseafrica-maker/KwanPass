@@ -27,7 +27,8 @@ export const Error = {
   7 : { message: "InvalidCfg" },
   8 : { message: "Overflow" },
   9 : { message: "NotRegistered" },
-  10 : { message: "InactiveValidator" }
+  10 : { message: "InactiveValidator" },
+  11 : { message: "BatchTooLarge" }
 }
 
 /**
@@ -52,5 +53,77 @@ export interface FareCfg {
   train_fare: bigint;
   window_secs: bigint;
 }
-    export type ContractEvent = TapEvent | TopUpEvent;
+
+/**
+ * One offline tap. `client_seq` is the validator's monotonic idempotency key.
+ */
+export interface TapItem {
+  card: bigint;
+  client_seq: bigint;
+  km: number;
+  mode: number;
+}
+
+/**
+ * One event for the whole batch. Each charged tap also emits `Tap`.
+ */
+export interface TapBatchEvent {
+  name: "TapBatch";
+  data: {
+    validator: string;
+    count?: number;
+    accepted?: number;
+    charged?: bigint;
+  };
+}
+
+/**
+ * Struct: TapResult
+ */
+export interface TapResult {
+  card: bigint;
+  charged: bigint;
+  client_seq: bigint;
+  discounted: boolean;
+  status: TapStatus;
+}
+
+/**
+ * Per-item outcome. A non-Ok status does not revert the rest of the batch.
+ */
+export enum TapStatus {
+  /**
+   * Enum Case: Ok
+   */
+  Ok = 0,
+  /**
+   * Enum Case: Duplicate
+   */
+  Duplicate = 1,
+  /**
+   * Enum Case: Blocked
+   */
+  Blocked = 2,
+  /**
+   * Enum Case: InsufficientBalance
+   */
+  InsufficientBalance = 3,
+  /**
+   * Enum Case: CapReached
+   */
+  CapReached = 4,
+  /**
+   * Enum Case: BadMode
+   */
+  BadMode = 5
+}
+
+/**
+ * Struct: ValidatorReg
+ */
+export interface ValidatorReg {
+  active: boolean;
+  operator: string;
+}
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent;
     

@@ -5,6 +5,7 @@ const HUMAN: Record<string, string> = {
   NotRegistered: "This validator is not registered.",
   InactiveValidator: "This validator is not active.",
   Unauthorized: "That account is not allowed to do this.",
+  BatchTooLarge: "That sync batch is too large. Sync fewer taps.",
   Replay: "This trip was already paid.",
   NothingToWithdraw: "There is no pending balance to withdraw.",
   UnknownTariff: "The taxi tariff is not set.",
@@ -20,6 +21,7 @@ const FARE: Record<number, string> = {
   6: "UnknownMode",
   9: "NotRegistered",
   10: "InactiveValidator",
+  11: "BatchTooLarge",
 };
 
 const TAXI: Record<number, string> = {

@@ -4,12 +4,12 @@ KwanPass is one tap-to-pay balance for Ghana's buses, trains, and metered taxis.
 
 ## Layout
 
-- `contracts/fare_engine` — KGHS pool, card balances, daily cap, bus-to-train discount, tap.
+- `contracts/fare_engine` — KGHS pool, card balances, daily cap, bus-to-train discount, tap, and offline `tap_batch`.
 - `contracts/taxi_tariff` — versioned taxi tariff, `quote`, and `pay_trip`.
 - `contracts/settlement` — basis-point splits, bus/train accrual, instant taxi credit, `withdraw`.
 - `contracts/kwanpass` — older pass contract. It is not part of the fare workspace.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.
-- `apps/web` — React + Vite PWA: commuter, validator, and driver.
+- `apps/web` — React + Vite PWA: commuter, validator (offline outbox), driver, and ops.
 - `web/` — older Next.js app. Leave it as it is.
 - `scripts/testnet-setup.sh` — identities, KGHS, deploy, link.
 - `scripts/testnet-demo.sh` — CLI demo for card 1001.
@@ -31,6 +31,8 @@ KGHS has 7 decimals. `1 GHS = 10_000_000` stroops. Contracts and the app use int
 Bus and train pay the operator 9,750 bps. Taxi pays that 9,750 to the driver. Union is 100 bps and platform is 150. Integer dust goes to the operator leg. See `docs/DECISIONS.md`.
 
 The 20 GHS daily cap applies to bus and train taps only. A taxi is charged in full from the card balance and does not change the cap remaining. A 3.2 km ride with 4 minutes of waiting is 21.60 GHS.
+
+`FareEngine::tap_batch` settles up to 40 offline taps in one transaction. A longer batch is rejected. Time comes from the ledger at sync, not from the phone. See `docs/DECISIONS.md`.
 
 ## Contracts
 
@@ -58,7 +60,7 @@ scripts/export-demo-env.sh
 pnpm --dir apps/web dev
 ```
 
-Open http://127.0.0.1:5173 . The dev command starts the Vite app and a local demo API on port 8787. Demo signing reads `ADMIN_SECRET`, `POOL_SECRET`, `VALIDATOR_SECRET`, and `DRIVER_SECRET` from the gitignored `.env`. Those values are never sent to the browser. `.env.example` lists the names.
+Open http://127.0.0.1:5173 . The dev command starts the Vite app and a local demo API on port 8787. Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. On `/validator`, refresh the snapshot, turn on offline mode, queue taps, then sync them in batches of at most 40. `/ops` reads live Testnet events and can update fares, the tariff, validators, and the split. Demo signing reads `ADMIN_SECRET`, `POOL_SECRET`, `VALIDATOR_SECRET`, `DRIVER_SECRET`, and `OPERATOR_SECRET` from the gitignored `.env`. Those values are never sent to the browser. `.env.example` lists the names.
 
 `scripts/export-demo-env.sh` copies the seeds out of `.stellar-cli` with `stellar keys secret`. If you already have a deployment, skip `testnet-setup.sh` and point `.env` at that deployment's keys. The committed config matches the Wave 2 ids in `docs/TESTNET.md`.
 

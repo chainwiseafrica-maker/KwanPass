@@ -81,12 +81,18 @@ fn fail(env: &Env, error: Error) -> ! {
 }
 
 fn bump_instance(env: &Env) {
-    env.storage().instance().extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
+    env.storage()
+        .instance()
+        .extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
 }
 
 fn require_admin(env: &Env, admin: &Address) {
     admin.require_auth();
-    let stored: Address = env.storage().instance().get(&DataKey::Admin).unwrap_or_else(|| fail(env, Error::NotConfigured));
+    let stored: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .unwrap_or_else(|| fail(env, Error::NotConfigured));
     if admin != &stored {
         fail(env, Error::Unauthorized);
     }
@@ -113,8 +119,14 @@ fn compute_fare(env: &Env, tariff: &Tariff, metres: u32, wait_secs: u32) -> i128
 
 fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
     let key = DataKey::Tariff(version, mode);
-    let tariff: Tariff = env.storage().persistent().get(&key).unwrap_or_else(|| fail(env, Error::UnknownTariff));
-    env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    let tariff: Tariff = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .unwrap_or_else(|| fail(env, Error::UnknownTariff));
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     compute_fare(env, &tariff, metres, wait_secs)
 }
 
@@ -122,8 +134,12 @@ fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) ->
 impl TaxiTariff {
     pub fn __constructor(env: Env, admin: Address, fare_engine: Address, settlement: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::FareEngine, &fare_engine);
-        env.storage().instance().set(&DataKey::Settlement, &settlement);
+        env.storage()
+            .instance()
+            .set(&DataKey::FareEngine, &fare_engine);
+        env.storage()
+            .instance()
+            .set(&DataKey::Settlement, &settlement);
         bump_instance(&env);
     }
 
@@ -156,12 +172,28 @@ impl TaxiTariff {
                 per_min_wait,
             },
         );
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
 
     pub fn quote(env: Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
         bump_instance(&env);
         load_fare(&env, version, mode, metres, wait_secs)
+    }
+
+    pub fn get_tariff(env: Env, version: u32, mode: u32) -> Tariff {
+        bump_instance(&env);
+        let key = DataKey::Tariff(version, mode);
+        let tariff: Tariff = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .unwrap_or_else(|| fail(&env, Error::UnknownTariff));
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        tariff
     }
 
     pub fn pay_trip(
@@ -192,10 +224,13 @@ impl TaxiTariff {
         let fare_engine: Address = env.storage().instance().get(&DataKey::FareEngine).unwrap();
         let settlement: Address = env.storage().instance().get(&DataKey::Settlement).unwrap();
         env.storage().persistent().set(&trip_key, &true);
-        env.storage().persistent().extend_ttl(&trip_key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&trip_key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
         let me = env.current_contract_address();
         FareInvoke::new(&env, &fare_engine).debit_for_taxi(&me, &card, &amount);
-        SettleInvoke::new(&env, &settlement).settle_instant(&me, &operator, &driver, &amount, &trip_hash);
+        SettleInvoke::new(&env, &settlement)
+            .settle_instant(&me, &operator, &driver, &amount, &trip_hash);
         PayTrip {
             card,
             driver,

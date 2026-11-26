@@ -37,17 +37,50 @@ export type { AccountSigner, KwanpassClients } from "./clients.js";
 export {
   capRemaining,
   modeName,
+  parseLedgerTime,
   randomTripHash,
   readBalance,
+  readCardBlocked,
+  readCfg,
+  readLastBus,
+  readMaxBatch,
   readPending,
   readQuote,
+  readSpentToday,
+  readSplit,
+  readTariff,
+  readValidator,
   submitBlock,
   submitPayTrip,
+  submitRegisterValidator,
+  submitSetCfg,
+  submitSetSplit,
+  submitSetTariff,
   submitTap,
+  submitTapBatch,
   submitTopUp,
   submitWithdraw,
   tapEventForTx,
   tripHashHex,
 } from "./chain.js";
-export { loadHistory, spentToday, withdrawnTotal } from "./history.js";
-export type { HistoryEntry, HistoryKind } from "./history.js";
+export type { OnChainSplit, OnChainTariff, OnChainValidator, TapBatchInput, TapBatchOutput } from "./chain.js";
+export { loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
+export type { HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
+export {
+  MAX_BATCH,
+  TAP_STATUS,
+  applyBatchResults,
+  chunkPending,
+  decideOfflineTap,
+  nextClientSeq,
+  statusCode,
+  statusLabel,
+} from "./offline.js";
+export type {
+  BatchItemResult,
+  CardView,
+  FareRules,
+  OfflineOutcome,
+  OfflineSnapshot,
+  OutboxRecord,
+} from "./offline.js";

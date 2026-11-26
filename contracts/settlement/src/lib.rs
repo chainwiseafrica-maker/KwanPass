@@ -86,12 +86,18 @@ fn fail(env: &Env, error: Error) -> ! {
 }
 
 fn bump_instance(env: &Env) {
-    env.storage().instance().extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
+    env.storage()
+        .instance()
+        .extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
 }
 
 fn require_admin(env: &Env, admin: &Address) {
     admin.require_auth();
-    let stored: Address = env.storage().instance().get(&DataKey::Admin).unwrap_or_else(|| fail(env, Error::NotConfigured));
+    let stored: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .unwrap_or_else(|| fail(env, Error::NotConfigured));
     if admin != &stored {
         fail(env, Error::Unauthorized);
     }
@@ -132,8 +138,12 @@ fn shares_of(env: &Env, amount: i128, split: &Split) -> Shares {
         .and_then(|value| value.checked_add(union_share))
         .and_then(|value| value.checked_add(platform))
         .unwrap_or_else(|| fail(env, Error::Overflow));
-    let remainder = amount.checked_sub(sum).unwrap_or_else(|| fail(env, Error::Overflow));
-    operator = operator.checked_add(remainder).unwrap_or_else(|| fail(env, Error::Overflow));
+    let remainder = amount
+        .checked_sub(sum)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
+    operator = operator
+        .checked_add(remainder)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
     let total = operator
         .checked_add(driver)
         .and_then(|value| value.checked_add(union_share))
@@ -154,7 +164,9 @@ fn pending_of(env: &Env, id: &Address) -> i128 {
     let key = DataKey::Pending(id.clone());
     let value = env.storage().persistent().get(&key).unwrap_or(0);
     if env.storage().persistent().has(&key) {
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
     value
 }
@@ -167,16 +179,30 @@ fn credit(env: &Env, id: &Address, amount: i128) {
         fail(env, Error::InvalidAmount);
     }
     let key = DataKey::Pending(id.clone());
-    let next = pending_of(env, id).checked_add(amount).unwrap_or_else(|| fail(env, Error::Overflow));
+    let next = pending_of(env, id)
+        .checked_add(amount)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
     env.storage().persistent().set(&key, &next);
-    env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
 }
 
 fn require_solvent(env: &Env, amount: i128) {
-    let sac: Address = env.storage().instance().get(&DataKey::Sac).unwrap_or_else(|| fail(env, Error::NotConfigured));
+    let sac: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Sac)
+        .unwrap_or_else(|| fail(env, Error::NotConfigured));
     let held = TokenClient::new(env, &sac).balance(&env.current_contract_address());
-    let outstanding: i128 = env.storage().instance().get(&DataKey::Outstanding).unwrap_or(0);
-    let next = outstanding.checked_add(amount).unwrap_or_else(|| fail(env, Error::Overflow));
+    let outstanding: i128 = env
+        .storage()
+        .instance()
+        .get(&DataKey::Outstanding)
+        .unwrap_or(0);
+    let next = outstanding
+        .checked_add(amount)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
     if next > held {
         fail(env, Error::Insolvent);
     }
@@ -205,7 +231,9 @@ impl Settlement {
     pub fn __constructor(env: Env, admin: Address, kghs_sac: Address, platform_addr: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Sac, &kghs_sac);
-        env.storage().instance().set(&DataKey::Platform, &platform_addr);
+        env.storage()
+            .instance()
+            .set(&DataKey::Platform, &platform_addr);
         env.storage().instance().set(&DataKey::Outstanding, &0_i128);
         bump_instance(&env);
     }
@@ -214,8 +242,12 @@ impl Settlement {
     pub fn set_callers(env: Env, admin: Address, fare_engine: Address, taxi_tariff: Address) {
         require_admin(&env, &admin);
         bump_instance(&env);
-        env.storage().instance().set(&DataKey::FareEngine, &fare_engine);
-        env.storage().instance().set(&DataKey::TaxiTariff, &taxi_tariff);
+        env.storage()
+            .instance()
+            .set(&DataKey::FareEngine, &fare_engine);
+        env.storage()
+            .instance()
+            .set(&DataKey::TaxiTariff, &taxi_tariff);
     }
 
     pub fn set_union(env: Env, admin: Address, union_addr: Address) {
@@ -252,7 +284,9 @@ impl Settlement {
                 platform_bps,
             },
         );
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
 
     pub fn settle_instant(
@@ -276,7 +310,9 @@ impl Settlement {
         let shares = shares_of(&env, amount, &split);
         require_solvent(&env, amount);
         env.storage().persistent().set(&trip_key, &true);
-        env.storage().persistent().extend_ttl(&trip_key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&trip_key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
         apply_shares(&env, &operator, &driver, &shares);
         Settle {
             operator,
@@ -325,26 +361,39 @@ impl Settlement {
         if amount <= 0 {
             fail(&env, Error::NothingToWithdraw);
         }
-        let outstanding: i128 = env.storage().instance().get(&DataKey::Outstanding).unwrap_or(0);
-        let next = outstanding.checked_sub(amount).unwrap_or_else(|| fail(&env, Error::Overflow));
+        let outstanding: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::Outstanding)
+            .unwrap_or(0);
+        let next = outstanding
+            .checked_sub(amount)
+            .unwrap_or_else(|| fail(&env, Error::Overflow));
         env.storage().instance().set(&DataKey::Outstanding, &next);
         env.storage().persistent().set(&key, &0_i128);
-        env.storage().persistent().extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
-        let sac: Address = env.storage().instance().get(&DataKey::Sac).unwrap_or_else(|| fail(&env, Error::NotConfigured));
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        let sac: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Sac)
+            .unwrap_or_else(|| fail(&env, Error::NotConfigured));
         let token = TokenClient::new(&env, &sac);
         let dest = MuxedAddress::from(recipient.clone());
         token.transfer(&env.current_contract_address(), &dest, &amount);
-        Withdraw {
-            recipient,
-            amount,
-        }
-        .publish(&env);
+        Withdraw { recipient, amount }.publish(&env);
         amount
     }
 
     pub fn pending(env: Env, recipient: Address) -> i128 {
         bump_instance(&env);
         pending_of(&env, &recipient)
+    }
+
+    pub fn get_split(env: Env, operator: Address) -> Split {
+        bump_instance(&env);
+        split_of(&env, &operator)
     }
 }
 
