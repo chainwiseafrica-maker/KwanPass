@@ -226,7 +226,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
   }
 
   return (
-    <div className="stack ops-admin">
+    <div className="stack">
       {notice ? (
         <Banner kind={notice.ok ? "ok" : "bad"}>
           {notice.text} {notice.hash ? <TxLink hash={notice.hash} /> : null}
@@ -244,9 +244,11 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
           </div>
         </section>
       ) : null}
+      <p className="lock-note">Each change still needs the admin token on the signer.</p>
+      <div className="ops-admin-grid">
 
-      <section className="panel stack">
-        <h2>Fares and cap</h2>
+      <details className="fold">
+        <summary>Fares and cap</summary>
         <p className="hint" data-testid="cfg-now">On chain: bus {bus} · train {train} · cap {cap} · discount {discount}% · window {windowMin} min</p>
         <label>Bus fare (GHS)<input data-testid="cfg-bus" value={bus} onChange={(event) => setBus(event.target.value)} /></label>
         <label>Train fare (GHS)<input value={train} onChange={(event) => setTrain(event.target.value)} /></label>
@@ -254,19 +256,19 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
         <label>Train discount (%)<input value={discount} onChange={(event) => setDiscount(event.target.value)} /></label>
         <label>Discount window (minutes)<input value={windowMin} onChange={(event) => setWindowMin(event.target.value)} /></label>
         <button className="button secondary" type="button" disabled={busy} onClick={() => setReview("cfg")}>Review fare update</button>
-      </section>
+      </details>
 
-      <section className="panel stack">
-        <h2>Taxi tariff</h2>
+      <details className="fold">
+        <summary>Taxi tariff</summary>
         <p className="hint">On chain: base {base} · per km {perKm} · per waiting minute {perMin}</p>
         <label>Base (GHS)<input value={base} onChange={(event) => setBase(event.target.value)} /></label>
         <label>Per km (GHS)<input value={perKm} onChange={(event) => setPerKm(event.target.value)} /></label>
         <label>Per waiting minute (GHS)<input value={perMin} onChange={(event) => setPerMin(event.target.value)} /></label>
         <button className="button secondary" type="button" disabled={busy} onClick={() => setReview("tariff")}>Review tariff</button>
-      </section>
+      </details>
 
-      <section className="panel stack">
-        <h2>Validator</h2>
+      <details className="fold">
+        <summary>Validator</summary>
         <p className="hint">On chain: {active ? "active" : "inactive"} · operator {operator.slice(0, 4)}…{operator.slice(-4)}</p>
         <label>Validator account<input value={validator} onChange={(event) => setValidator(event.target.value)} /></label>
         <label>Operator account<input value={operator} onChange={(event) => setOperator(event.target.value)} /></label>
@@ -275,10 +277,10 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
           Active
         </label>
         <button className="button secondary" type="button" disabled={busy} onClick={() => setReview("validator")}>Review registration</button>
-      </section>
+      </details>
 
-      <section className="panel stack">
-        <h2>Split</h2>
+      <details className="fold">
+        <summary>Split</summary>
         <p className="hint">On chain for the operator: {operatorBps} / {driverBps} / {unionBps} / {platformBps} bps. A total above 10,000 is rejected. Any shortfall, and division dust, is paid to the operator.</p>
         <label>Operator account<input value={splitOperator} onChange={(event) => setSplitOperator(event.target.value)} /></label>
         <div className="meter">
@@ -288,22 +290,23 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
           <label>Platform<input value={platformBps} onChange={(event) => setPlatformBps(event.target.value)} /></label>
         </div>
         <button className="button secondary" type="button" disabled={busy} onClick={() => setReview("split")}>Review split</button>
-      </section>
+      </details>
 
-      <section className="panel stack">
-        <h2>Card block</h2>
+      <details className="fold">
+        <summary>Card block</summary>
         <label>Card number<input value={card} onChange={(event) => setCard(event.target.value)} /></label>
         <div className="row">
           <button className="button danger grow" type="button" disabled={busy} onClick={() => setReview("block")}>Review block</button>
           <button className="button secondary grow" type="button" disabled={busy} onClick={() => setReview("unblock")}>Review unblock</button>
         </div>
-      </section>
+      </details>
 
-      <section className="panel stack">
-        <h2>Operator withdraw</h2>
+      <details className="fold">
+        <summary>Operator withdraw</summary>
         <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} KGHS. Demo mode signs as the operator account.</p>
         <button className="button" type="button" data-testid="ops-withdraw" disabled={busy} onClick={() => setReview("withdraw")}>Review withdraw</button>
-      </section>
+      </details>
+      </div>
     </div>
   );
 }

@@ -20,7 +20,12 @@ export function App() {
     <div className={frame}>
       <a className="skip" href="#content">Skip to content</a>
       <div className="kente" />
-      <p className="testnet-flag" role="status">Stellar Testnet · sandbox KGHS is not real money</p>
+      <div className="mast">
+        <p className="testnet-flag" role="status">Stellar Testnet · sandbox KGHS is not real money</p>
+        <Suspense fallback={null}>
+          <DemoControl />
+        </Suspense>
+      </div>
       <TabBar />
       <div key={pathname} className="page">
         <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
@@ -33,9 +38,6 @@ export function App() {
           </Routes>
         </Suspense>
       </div>
-      <Suspense fallback={null}>
-        <DemoControl />
-      </Suspense>
     </div>
   );
 }

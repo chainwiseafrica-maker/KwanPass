@@ -91,6 +91,12 @@ export function DemoControl() {
     };
   }, [open, clients]);
 
+  useEffect(() => {
+    const shown = open && allowed;
+    document.documentElement.classList.toggle("demo-open", shown);
+    return () => document.documentElement.classList.remove("demo-open");
+  }, [open, allowed]);
+
   if (!allowed) return null;
 
   async function topUp() {
