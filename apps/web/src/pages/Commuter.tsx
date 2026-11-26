@@ -17,6 +17,7 @@ import { demoBlock, initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
+import { CountUp, useTilt } from "../motion";
 import { CapMeter, Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 
@@ -38,6 +39,7 @@ export function CommuterPage() {
   const [dailyCap, setDailyCap] = useState<bigint>(ECONOMICS.dailyCap);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
+  const tiltRef = useTilt();
   const [pressed, setPressed] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
@@ -220,12 +222,15 @@ export function CommuterPage() {
             <input data-testid="card-input" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Switch card</button>
+          <div className="tilt-clip">
+          <div className="pass-stage" ref={tiltRef}>
           <button
             type="button"
             className={`pass tap-card${pressed ? " is-tapped" : ""}${celebrate ? " is-success" : ""}`}
             onClick={presentCard}
             aria-label={`Present KwanPass card ${card.toString()}`}
           >
+            <span className="holo" aria-hidden="true" />
             <span className="pass-top">
               <span>KwanPass</span>
               <span className="chip" aria-hidden="true" />
@@ -234,7 +239,7 @@ export function CommuterPage() {
             <p className="balance" data-testid="balance" aria-busy={balance === null && !balanceError}>
               {balance === null && !balanceError ? <span className="skeleton" /> : null}
               {balanceError ? <span className="balance-error">{balanceError}</span> : null}
-              {balance !== null ? <>{formatGhs(balance)} <small>KGHS</small></> : null}
+              {balance !== null ? <><CountUp value={balance} /> <small>KGHS</small></> : null}
             </p>
             <p className="number">{card.toString()}</p>
             <p className="hint">Tap the card to present it. Bus and train share a {formatGhs(dailyCap)} KGHS cap.</p>
@@ -246,10 +251,18 @@ export function CommuterPage() {
               <div className="skeleton-line" aria-hidden="true" />
             )}
             <span key={pulse} className="ripple" aria-hidden="true" />
+            <span className="pay-flash" aria-hidden="true">
+              <svg className="check-svg" viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="28" />
+                <path d="M22 37 l10 10 18-22" />
+              </svg>
+            </span>
             <span className="ready-chip" aria-hidden="true">Ready to tap</span>
             <span className="success-veil" aria-hidden="true">+{ghs} KGHS credited</span>
             <span className="kente-mini" aria-hidden="true" />
           </button>
+          </div>
+          </div>
           <p className="visually-hidden" aria-live="polite">
             {celebrate ? `Added ${ghs} KGHS` : pressed ? "Card presented" : ""}
           </p>

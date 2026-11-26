@@ -13,6 +13,7 @@ import {
 import { demoReady, requestCashout, type CashoutResult } from "../api";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
+import { ModeRibbon } from "../scene";
 import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell } from "./Shell";
@@ -128,6 +129,7 @@ export function OpsPage() {
   return (
     <Shell role="Ops">
       <h1>Live network</h1>
+      <ModeRibbon kind="train" />
       <p className="lede">Fares, caps, validators, and what the ledger settled today. Figures refresh from Testnet.</p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {bad ? <Banner kind="bad">{bad}</Banner> : null}

@@ -22,6 +22,7 @@ import { demoPayTrip, demoReady, demoWithdraw, requestCashout, type CashoutResul
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
+import { ModeRibbon } from "../scene";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
@@ -193,9 +194,10 @@ export function DriverPage() {
   return (
     <Shell role="Driver">
       <h1>Taxi meter</h1>
+      <ModeRibbon kind="taxi" />
       <p className="lede">Distance from the phone, waiting under 5 km/h, then one card payment.</p>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="split-2">
+      <div className="split-2 mode-taxi">
         <div className="stack">
           <section className={`lcd${running ? " is-running" : ""}`} aria-label="Taxi meter">
             <div className="lcd-top">

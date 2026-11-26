@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { RouteScene } from "../scene";
+import { Glyph } from "../ui";
 
 const INTRO_KEY = "kwanpass-intro";
 
@@ -51,17 +53,13 @@ export function LandingPage() {
           </p>
           <Link className="button xl" to="/commuter">Ride</Link>
         </div>
-        <aside className="hero-card">
-          <p>Today&apos;s cap</p>
-          <strong>20.00</strong>
-          <span>KGHS for bus and train. A taxi is charged in full, outside the cap.</span>
-        </aside>
+        <RouteScene />
       </div>
       <section className="facts" aria-label="Fares">
-        <article className="fact"><span>Aayalolo bus</span><strong>5.00</strong><em>Flat fare</em></article>
-        <article className="fact"><span>Train</span><strong>8.00</strong><em>4.00 after a bus</em></article>
-        <article className="fact"><span>Daily cap</span><strong>20.00</strong><em>Bus and train only</em></article>
-        <article className="fact"><span>Taxi</span><strong>Full fare</strong><em>Driver paid now</em></article>
+        <article className="fact"><Glyph kind="bus" /><span>Aayalolo bus</span><strong>5.00</strong><em>Flat fare</em></article>
+        <article className="fact"><Glyph kind="train" /><span>Train</span><strong>8.00</strong><em>4.00 after a bus</em></article>
+        <article className="fact"><Glyph kind="settle" /><span>Daily cap</span><strong>20.00</strong><em>Bus and train only</em></article>
+        <article className="fact"><Glyph kind="taxi" /><span>Taxi</span><strong>Full fare</strong><em>Driver paid now</em></article>
       </section>
       <section className="steps" aria-label="How a ride settles">
         <article className="step">

@@ -36,9 +36,23 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(1100px 420px at 50% -120px, rgba(224, 177, 90, 0.28), transparent 62%),
-    radial-gradient(700px 320px at 100% 0, rgba(157, 36, 51, 0.07), transparent 55%),
-    var(--paper);
+    radial-gradient(540px 420px at 0% -8%, rgba(224, 177, 90, 0.55), transparent 68%),
+    radial-gradient(520px 460px at 100% 0%, rgba(157, 36, 51, 0.28), transparent 64%),
+    radial-gradient(680px 520px at 80% 110%, rgba(12, 92, 52, 0.38), transparent 70%),
+    radial-gradient(420px 360px at 12% 88%, rgba(20, 122, 72, 0.22), transparent 70%),
+    linear-gradient(165deg, #f8f3e8 0%, #efe4cf 42%, #f4efe4 100%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.55), transparent 16%),
+    radial-gradient(circle at 78% 32%, rgba(224, 177, 90, 0.28), transparent 18%),
+    radial-gradient(circle at 60% 78%, rgba(12, 92, 52, 0.16), transparent 20%);
 }
 
 button, input, select { font: inherit; color: inherit; }
@@ -55,6 +69,8 @@ img, svg, iframe, video { max-width: 100%; }
 a { color: var(--green-deep); }
 
 .app {
+  position: relative;
+  z-index: 1;
   width: min(100%, 480px);
   margin: 0 auto;
   min-height: 100vh;
@@ -171,10 +187,14 @@ main { min-width: 0; }
   border-radius: var(--radius);
 }
 
-.panel, .role, .receipt, .step, .fact {
-  background: var(--card);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+.panel, .role, .receipt, .step, .fact, .intro, .metrics .stat {
+  background: rgba(255, 253, 248, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    0 16px 40px rgba(6, 50, 34, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
 }
 
 .panel { padding: 16px; }
@@ -612,9 +632,11 @@ input[type="text"], input[type="number"], input[type="tel"], input:not([type]) {
   gap: 8px;
 }
 .metrics .stat {
-  background: var(--card);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  background: rgba(255, 253, 248, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow: 0 16px 40px rgba(6, 50, 34, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
   position: relative;
   overflow: hidden;
   padding-top: 14px;
@@ -725,6 +747,8 @@ input[type="text"], input[type="number"], input[type="tel"], input:not([type]) {
 .facts, .steps { display: grid; gap: 10px; margin: 0 0 16px; }
 .facts { grid-template-columns: 1fr 1fr; }
 .fact, .step { padding: 14px; }
+.fact { display: grid; align-content: start; gap: 2px; }
+.fact .glyph { width: 34px; height: 34px; margin-bottom: 6px; }
 .fact strong, .step em {
   display: block;
   font-family: var(--display);
@@ -833,9 +857,187 @@ input[type="text"], input[type="number"], input[type="tel"], input:not([type]) {
   .app.desk { width: min(100% - 64px, 1180px); }
 }
 
+.pass-stage {
+  perspective: 1100px;
+  padding: 18px;
+}
+.tilt-clip { overflow: hidden; border-radius: 28px; }
+.pass {
+  --rx: 0deg;
+  --ry: 0deg;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.16s linear, box-shadow 0.2s ease;
+  box-shadow:
+    0 28px 50px rgba(6, 40, 26, 0.32),
+    0 2px 0 rgba(255, 255, 255, 0.18) inset;
+}
+.holo {
+  position: absolute;
+  inset: -20%;
+  background:
+    conic-gradient(from 80deg at var(--mx, 30%) var(--my, 20%), transparent 0 30%, rgba(224, 177, 90, 0.45), rgba(157, 36, 51, 0.28), rgba(120, 220, 180, 0.35), transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  pointer-events: none;
+  transform: translateZ(20px);
+}
+.pass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 28%) var(--my, 18%), rgba(255, 255, 255, 0.38), transparent 36%);
+  pointer-events: none;
+}
+.pay-flash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 40, 26, 0.28);
+  opacity: 0;
+  pointer-events: none;
+}
+.pass.is-tapped .pay-flash,
+.pass.is-success .pay-flash { animation: flash-in 0.35s ease forwards; }
+.check-svg { width: 84px; height: 84px; }
+.check-svg circle, .check-svg path {
+  fill: none;
+  stroke: #f2c14e;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.check-svg circle { stroke-dasharray: 180; stroke-dashoffset: 180; }
+.check-svg path { stroke-dasharray: 48; stroke-dashoffset: 48; }
+.pass.is-tapped .check-svg circle,
+.pass.is-success .check-svg circle { animation: draw 0.45s ease forwards; }
+.pass.is-tapped .check-svg path,
+.pass.is-success .check-svg path { animation: draw 0.35s 0.28s ease forwards; }
+
+.cap-track span { transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.button, .role, .fact, .step {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+@media (hover: hover) {
+  .button:hover { transform: translateY(-1px); filter: brightness(1.04); }
+  .role:hover, .fact:hover, .step:hover { transform: translateY(-3px); }
+}
+.button:active { transform: translateY(1px) scale(0.985); }
+
+main > * { animation: rise 0.55s cubic-bezier(0.2, 0.75, 0.2, 1) both; }
+main > *:nth-child(2) { animation-delay: 0.06s; }
+main > *:nth-child(3) { animation-delay: 0.12s; }
+main > *:nth-child(4) { animation-delay: 0.18s; }
+main > *:nth-child(5) { animation-delay: 0.24s; }
+main > *:nth-child(6) { animation-delay: 0.3s; }
+
+.trips li:has(.glyph-bus) { background: linear-gradient(90deg, rgba(12, 92, 52, 0.12), transparent 42%); }
+.trips li:has(.glyph-train) { background: linear-gradient(90deg, rgba(157, 36, 51, 0.12), transparent 42%); }
+.trips li:has(.glyph-taxi) { background: linear-gradient(90deg, rgba(224, 177, 90, 0.22), transparent 42%); }
+.mode-train [data-testid="tap-submit"] { background: linear-gradient(180deg, #c44755, #9d2433); }
+.mode-taxi .lcd { box-shadow: inset 0 0 0 1px rgba(224, 177, 90, 0.55), 0 22px 44px rgba(4, 23, 15, 0.28); }
+
+.scene-clip {
+  overflow: hidden;
+  border-radius: 28px;
+  min-height: 250px;
+}
+.scene {
+  position: relative;
+  min-height: 280px;
+  padding: 16px;
+  color: #f6f1e4;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(224, 177, 90, 0.35), transparent 12rem),
+    linear-gradient(160deg, #178a52, #0b4a30 46%, #062418);
+  transform: rotateX(4deg) rotateY(-5deg) scale(0.94);
+  transform-origin: center;
+  box-shadow: 0 30px 50px rgba(6, 40, 26, 0.28);
+}
+.scene-map { width: 100%; height: 168px; display: block; }
+.scene-glow, .scene-rail { fill: none; }
+.scene-glow { stroke: rgba(224, 177, 90, 0.35); stroke-width: 10; }
+.scene-rail {
+  stroke: #f2c14e;
+  stroke-width: 3;
+  stroke-dasharray: 8 10;
+  animation: dash 14s linear infinite;
+}
+.scene-stop circle, .ribbon .scene-stop { fill: #fff; stroke: #e0b15a; stroke-width: 2; }
+.scene-stop text { fill: rgba(246, 241, 228, 0.86); font-size: 11px; font-family: var(--font); font-weight: 700; }
+.vehicle { stroke-width: 1.2; }
+.vehicle.bus { fill: #f4f7f2; stroke: #0c5c34; }
+.vehicle.train { fill: #fff; stroke: #9d2433; }
+.vehicle.taxi { fill: #12241c; stroke: #e0b15a; }
+.float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.float svg { width: 36px; height: 28px; }
+.bus-card { top: 16px; left: 14px; animation: floaty 5.5s ease-in-out infinite; }
+.train-card { top: 18px; right: 14px; animation: floaty 6.2s 0.4s ease-in-out infinite; }
+.taxi-card { right: 18px; bottom: 92px; animation: floaty 5s 0.8s ease-in-out infinite; }
+.scene-cap {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(12px);
+}
+.scene-cap p { margin: 0; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.72rem; font-weight: 800; color: rgba(246, 241, 228, 0.75); }
+.scene-cap strong { display: block; font-family: var(--display); font-size: 2.2rem; letter-spacing: -0.04em; }
+.scene-cap span { color: rgba(246, 241, 228, 0.82); font-size: 0.88rem; }
+.ribbon { width: 100%; height: 54px; display: block; overflow: hidden; }
+.ribbon-rail { stroke: currentColor; }
+.ribbon-bus { color: var(--green); }
+.ribbon-train { color: var(--red); }
+.ribbon-taxi { color: var(--gold-deep); }
+.demo-drawer {
+  background: rgba(255, 253, 248, 0.78);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes flash-in { to { opacity: 1; } }
+@keyframes dash { to { stroke-dashoffset: -240; } }
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (max-width: 767px) {
+  .scene { transform: none; min-height: 260px; }
+  .taxi-card { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
   }
+  .pass { transform: none; }
+  .scene { transform: none; }
 }

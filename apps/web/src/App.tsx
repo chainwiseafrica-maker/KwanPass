@@ -16,13 +16,15 @@ export function App() {
     <div className={frame}>
       <div className="kente" />
       <p className="testnet-flag" role="status">Stellar Testnet · demo KGHS is not real money</p>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/commuter" element={<CommuterPage />} />
-        <Route path="/validator" element={<ValidatorPage />} />
-        <Route path="/driver" element={<DriverPage />} />
-        <Route path="/ops" element={<OpsPage />} />
-      </Routes>
+      <div key={pathname} className="page">
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/commuter" element={<CommuterPage />} />
+          <Route path="/validator" element={<ValidatorPage />} />
+          <Route path="/driver" element={<DriverPage />} />
+          <Route path="/ops" element={<OpsPage />} />
+        </Routes>
+      </div>
       <DemoControl />
     </div>
   );
