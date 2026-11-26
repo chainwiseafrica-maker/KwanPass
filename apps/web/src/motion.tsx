@@ -8,7 +8,14 @@ function reducedMotion(): boolean {
 /** Ease a stroop balance from the previous figure to the next. */
 export function CountUp({ value }: { value: bigint }) {
   const [shown, setShown] = useState(0n);
+  const [glow, setGlow] = useState(false);
   const fromRef = useRef(0n);
+
+  useEffect(() => {
+    setGlow(true);
+    const timer = window.setTimeout(() => setGlow(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [value]);
 
   useEffect(() => {
     const from = fromRef.current;
@@ -32,7 +39,7 @@ export function CountUp({ value }: { value: bigint }) {
     return () => cancelAnimationFrame(frame);
   }, [value]);
 
-  return <>{formatGhs(shown)}</>;
+  return <span className={glow ? "balance-glow" : undefined}>{formatGhs(shown)}</span>;
 }
 
 /** Pointer tilt, with a light device tilt on phones that already expose orientation. */

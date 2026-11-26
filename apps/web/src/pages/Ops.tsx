@@ -41,6 +41,15 @@ function feedKind(event: LedgerActivity): GlyphKind {
   return "settle";
 }
 
+function Chart({ amount, max }: { amount: number | bigint; max: number | bigint }) {
+  const width = max === 0 || max === 0n ? 8 : Math.max(8, Math.min(100, Number(amount) / Number(max) * 100));
+  return (
+    <span className="chart-track" aria-hidden="true">
+      <span className="chart-bar" style={{ width: `${width}%` }} />
+    </span>
+  );
+}
+
 function figure(updated: string | null, bad: string | null, value: string | number) {
   if (!updated && !bad) return <span className="skeleton" />;
   return value;
@@ -126,6 +135,8 @@ export function OpsPage() {
     }
   }
 
+  const peak = Math.max(summary.busTaps, summary.trainTaps, summary.taxiTrips, 1);
+
   return (
     <Shell role="Ops">
       <h1>Live network</h1>
@@ -140,14 +151,14 @@ export function OpsPage() {
             <button className="button secondary" type="button" onClick={() => void refresh()}>Refresh</button>
           </div>
           <div className="metrics" aria-busy={!updated && !bad}>
-            <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
-            <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
-            <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
-            <article className="stat"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong></article>
-            <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatGhs(summary.discountValue)}`)}</strong></article>
-            <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatGhs(summary.operator))}</strong></article>
-            <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatGhs(summary.driver))}</strong></article>
-            <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatGhs(summary.union + summary.platform))}</strong></article>
+            <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong><Chart amount={summary.busTaps} max={peak} /></article>
+            <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong><Chart amount={summary.trainTaps} max={peak} /></article>
+            <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong><Chart amount={summary.taxiTrips} max={peak} /></article>
+            <article className="stat"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong><Chart amount={summary.revenue} max={200_000_000n} /></article>
+            <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatGhs(summary.discountValue)}`)}</strong><Chart amount={summary.discountValue} max={80_000_000n} /></article>
+            <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatGhs(summary.operator))}</strong><Chart amount={summary.operator} max={200_000_000n} /></article>
+            <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatGhs(summary.driver))}</strong><Chart amount={summary.driver} max={200_000_000n} /></article>
+            <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatGhs(summary.union + summary.platform))}</strong><Chart amount={summary.union + summary.platform} max={40_000_000n} /></article>
           </div>
           <section className="panel stack">
             <h2>Pending settlement</h2>

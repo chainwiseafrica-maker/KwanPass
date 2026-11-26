@@ -112,7 +112,7 @@ export function CommuterPage() {
   function presentCard() {
     setPressed(true);
     setPulse((value) => value + 1);
-    window.setTimeout(() => setPressed(false), 900);
+    window.setTimeout(() => setPressed(false), 1200);
   }
 
   function switchCard() {
@@ -226,7 +226,7 @@ export function CommuterPage() {
           <div className="pass-stage" ref={tiltRef}>
           <button
             type="button"
-            className={`pass tap-card${pressed ? " is-tapped" : ""}${celebrate ? " is-success" : ""}`}
+            className={`pass tap-card${pressed ? " is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
             onClick={presentCard}
             aria-label={`Present KwanPass card ${card.toString()}`}
           >
@@ -251,6 +251,7 @@ export function CommuterPage() {
               <div className="skeleton-line" aria-hidden="true" />
             )}
             <span key={pulse} className="ripple" aria-hidden="true" />
+            <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span className="pay-flash" aria-hidden="true">
               <svg className="check-svg" viewBox="0 0 72 72">
                 <circle cx="36" cy="36" r="28" />
