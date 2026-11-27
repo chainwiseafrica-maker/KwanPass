@@ -1,9 +1,27 @@
 import { apiPath, signerPath } from "./endpoints";
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+function idempotencyKey(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return `kp${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+let topUpFlight: Promise<{
+  payment_ref: string;
+  status: string;
+  card: string;
+  amount: string;
+  method: "momo" | "card";
+  tx_hash: string | null;
+  sandbox: boolean;
+  confirmation_url: string;
+}> | null = null;
+let topUpKey: string | null = null;
+
+async function post<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
   const payload = (await response.json()) as { error?: string };
@@ -127,7 +145,15 @@ export interface TopUpStart {
 }
 
 export function initiateTopUp(body: { card: string; amount: string; method: "momo" | "card" }): Promise<TopUpStart> {
-  return post(signerPath("/api/topup/initiate"), body);
+  if (topUpFlight) return topUpFlight;
+  topUpKey = topUpKey ?? idempotencyKey();
+  const key = topUpKey;
+  const flight = post<TopUpStart>(signerPath("/api/topup/initiate"), body, { "idempotency-key": key }).finally(() => {
+    topUpFlight = null;
+    topUpKey = null;
+  });
+  topUpFlight = flight;
+  return flight;
 }
 
 export function paymentStatus(ref: string): Promise<TopUpStart> {
@@ -153,11 +179,11 @@ export interface CashoutResult {
 }
 
 export function requestCashout(body: { role: "driver" | "operator"; phone: string }): Promise<CashoutResult> {
-  return post(signerPath("/api/cashout"), body);
+  return post(signerPath("/api/cashout"), body, { "idempotency-key": idempotencyKey() });
 }
 
 export async function demoReady(): Promise<string | null> {
   const response = await fetch(signerPath("/api/demo/ready"));
   const payload = (await response.json()) as { ok?: boolean; error?: string };
-  return payload.ok ? null : payload.error || "Demo mode is not configured.";
+  return payload.ok ? null : payload.error || "The signer is not available.";
 }

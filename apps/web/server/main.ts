@@ -22,6 +22,14 @@ if (demoEnabled()) {
 const postLimit = demoEnabled() ? Number(process.env.DEMO_RATE_LIMIT_PER_MINUTE || 30) : 0;
 const allowPost = createLimiter(postLimit);
 
+const securityHeaders = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "geolocation=(), microphone=(), camera=()",
+  "x-frame-options": "DENY",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+};
+
 function corsHeaders(req: IncomingMessage): Record<string, string> {
   const origin = originAllowed(header(req, "origin"), allowedOrigins);
   if (!origin) return {};
@@ -29,7 +37,7 @@ function corsHeaders(req: IncomingMessage): Record<string, string> {
     "access-control-allow-origin": origin,
     vary: "Origin",
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "content-type, x-admin-token, idempotency-key",
     "access-control-max-age": "600",
   };
 }
@@ -44,7 +52,7 @@ const server = createServer(async (req, res) => {
   const method = req.method ?? "GET";
   const extra = corsHeaders(req);
   if (method === "OPTIONS") {
-    res.writeHead(204, extra);
+    res.writeHead(204, { ...securityHeaders, ...extra });
     res.end();
     return;
   }
@@ -54,21 +62,28 @@ const server = createServer(async (req, res) => {
     const buf = Buffer.from(chunk);
     size += buf.length;
     if (size > 16_384) {
-      res.writeHead(413, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra });
+      res.writeHead(413, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...securityHeaders, ...extra });
       res.end(JSON.stringify({ error: "Request is too large." }));
       return;
     }
     chunks.push(buf);
   }
   if (method === "POST" && !allowPost(clientAddress(header(req, "x-forwarded-for"), req.socket.remoteAddress))) {
-    res.writeHead(429, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra });
+    res.writeHead(429, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...securityHeaders, ...extra });
     res.end(JSON.stringify({ error: "Too many requests. Wait a minute and try again." }));
     return;
   }
-  const result = await handleDemoApi(method, url.pathname, Buffer.concat(chunks).toString("utf8"));
+  const result = await handleDemoApi(
+    method,
+    url.pathname,
+    Buffer.concat(chunks).toString("utf8"),
+    header(req, "x-admin-token"),
+    header(req, "idempotency-key") || header(req, "x-idempotency-key"),
+  );
   res.writeHead(result.status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
+    ...securityHeaders,
     ...extra,
   });
   res.end(JSON.stringify(result.body));

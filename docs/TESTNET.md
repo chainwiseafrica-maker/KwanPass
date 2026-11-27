@@ -46,7 +46,23 @@ The transactions below deployed the KGHS asset and the first copy of the three c
 | Register validator | `7944e083cfe10d48fbe71e37f78442af3acee34f0483cab2bbbb875d4b1f78a3` |
 | Set tariff | `38fd48b022fedbc47449efe6bfc71233bb550b80f3b1bf9866ce20dbc8c60ce1` |
 
+`scripts/demo-onchain.sh` repeats that path on these same contracts and adds a 40-row `tap_batch` plus a replay. It was not run from this checkout: `.env.testnet` and the Stellar CLI identities were not available, so there is no new hash list from that script yet. Run it where those identities exist and paste the printed hashes here.
+
+These five transactions are on the canonical Testnet deployment. Open each one on Stellar Expert:
+
+| Step | Hash | Explorer |
+|---|---|---|
+| Bus tap | `96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1` | https://stellar.expert/explorer/testnet/tx/96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1 |
+| Train tap with the transfer discount | `1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0` | https://stellar.expert/explorer/testnet/tx/1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0 |
+| 40-tap batch | `adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4` | https://stellar.expert/explorer/testnet/tx/adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4 |
+| Replay, all duplicates | `4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3` | https://stellar.expert/explorer/testnet/tx/4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3 |
+| Taxi 21.60 KGHS, driver paid 21.06 | `1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5` | https://stellar.expert/explorer/testnet/tx/1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5 |
+
+The canonical wasm is not source-verified on Stellar Expert (`validation.status` is `unverified` for FareEngine). Verification needs the account that deployed the contract to upload source whose wasm hash matches the on-chain wasm `ba988d7a3bc411bb00e8d2b2f568792a838edceacbbaf15f264121d5876f7e7c`.
+
 `scripts/fund-demo-cards.sh` credited cards 1001–1010 with 200 KGHS (2,000,000,000 stroops) each.
+
+`scripts/refill-demo-cards.sh` tops up cards 1001–1040 from the pool when those balances are empty. The default is 20 KGHS each, enough for a bus fare and a discounted train fare. It spends pool KGHS on Stellar Testnet and refuses to run unless `STELLAR_NETWORK` is `testnet`. Do not point it at a mainnet key or a funded production pool.
 
 | Card | Top-up hash |
 |---|---|
@@ -278,7 +294,9 @@ Card 1003, driven through the web app after the cap change. Top up 50 GHS. Bus c
 
 ## Wave 3 — tap_batch
 
-Wave 2 signing seeds were not on this machine, so this run deployed a new KGHS SAC, Settlement, FareEngine, and TaxiTariff and linked them again. The fare rules, the split, and the role names are unchanged. Public ids below replace the Wave 2 table for the app. They are also in `apps/web/public/kwanpass.config.json`.
+This section is an older deployment. It is not the canonical contracts at the top of this file. The 40-row batch, the offline sync, and the replay below were submitted to FareEngine `CCNF3PYZWTZOLTD5XWISWND4AME62YTGY6S5H72KYHAL4OEKPXIHIZNE`, not to `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`. Do not treat those hashes as history of the live contracts.
+
+Wave 2 signing seeds were not on this machine, so that run deployed a new KGHS SAC, Settlement, FareEngine, and TaxiTariff and linked them again. The fare rules, the split, and the role names were the same. The public config no longer points here.
 
 | Contract | Id |
 |---|---|

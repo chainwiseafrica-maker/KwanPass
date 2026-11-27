@@ -67,6 +67,15 @@ export class PaymentStore {
         tx_hash TEXT NOT NULL,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS idempotency (
+        key TEXT PRIMARY KEY,
+        scope TEXT NOT NULL,
+        request_hash TEXT NOT NULL,
+        status TEXT NOT NULL,
+        http_status INTEGER,
+        body TEXT,
+        created_at INTEGER NOT NULL
+      );
     `);
   }
 
@@ -166,6 +175,49 @@ export class PaymentStore {
          WHERE payment_ref = ? AND status = 'processing'`,
       )
       .run(now, ref);
+  }
+
+  beginIdempotency(
+    key: string,
+    scope: string,
+    requestHash: string,
+    now: number,
+  ):
+    | { kind: "new" }
+    | { kind: "busy" }
+    | { kind: "conflict" }
+    | { kind: "done"; status: number; body: string } {
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO idempotency (key, scope, request_hash, status, created_at)
+           VALUES (?, ?, ?, 'processing', ?)`,
+        )
+        .run(key, scope, requestHash, now);
+      return { kind: "new" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (!/UNIQUE/i.test(message)) throw error;
+    }
+    const row = this.db
+      .prepare(`SELECT request_hash, status, http_status, body FROM idempotency WHERE key = ?`)
+      .get(key) as { request_hash?: string; status?: string; http_status?: number | null; body?: string | null } | undefined;
+    if (!row) return { kind: "busy" };
+    if (row.request_hash !== requestHash) return { kind: "conflict" };
+    if (row.status === "done" && typeof row.http_status === "number" && typeof row.body === "string") {
+      return { kind: "done", status: row.http_status, body: row.body };
+    }
+    return { kind: "busy" };
+  }
+
+  finishIdempotency(key: string, status: number, body: string): void {
+    this.db
+      .prepare(`UPDATE idempotency SET status = 'done', http_status = ?, body = ? WHERE key = ? AND status = 'processing'`)
+      .run(status, body, key);
+  }
+
+  dropIdempotency(key: string): void {
+    this.db.prepare(`DELETE FROM idempotency WHERE key = ? AND status = 'processing'`).run(key);
   }
 
   insertPayout(row: PayoutRow): void {

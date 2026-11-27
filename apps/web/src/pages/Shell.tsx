@@ -1,25 +1,30 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { explorerTx } from "@kwanpass/clients";
+import { explorerTx } from "@kwanpass/clients/network";
 
-export function Shell({ role, children }: { role: string; children: ReactNode }) {
+export function Shell({ role, title, lede, children }: { role: string; title: string; lede: string; children: ReactNode }) {
   return (
-    <>
-      <header className="topbar">
-        <Link className="brand" to="/">
-          <strong>KwanPass</strong>
-          <span>Testnet · {role}</span>
-        </Link>
+    <main id="content">
+      <header className="page-head">
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <ol>
+            <li><Link to="/">Home</Link></li>
+            <li aria-current="page">{role}</li>
+          </ol>
+        </nav>
+        <h1>{title}</h1>
+        <p className="lede">{lede}</p>
       </header>
       {children}
-    </>
+    </main>
   );
 }
 
-export function Banner({ kind, children }: { kind: "ok" | "bad"; children: ReactNode }) {
+export function Banner({ kind, children }: { kind: "ok" | "bad" | "warn"; children: ReactNode }) {
   return (
-    <p className={`banner ${kind}`} role={kind === "bad" ? "alert" : "status"}>
-      {children}
+    <p className={`banner toast ${kind}`} role={kind === "bad" ? "alert" : "status"}>
+      <span className="toast-mark" aria-hidden="true">{kind === "ok" ? "✓" : kind === "warn" ? "i" : "!"}</span>
+      <span>{children}</span>
     </p>
   );
 }
@@ -30,5 +35,32 @@ export function TxLink({ hash }: { hash: string }) {
     <a data-testid="tx-hash" href={explorerTx(hash)} target="_blank" rel="noreferrer">
       {short} on Stellar Expert
     </a>
+  );
+}
+
+export function TxDetail({
+  title,
+  id,
+  rows,
+  hash,
+}: {
+  title: string;
+  id: string;
+  rows: Array<[string, string]>;
+  hash?: string;
+}) {
+  return (
+    <article className="receipt ok">
+      <h2 id={id}>{title}</h2>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {hash ? <TxLink hash={hash} /> : null}
+    </article>
   );
 }

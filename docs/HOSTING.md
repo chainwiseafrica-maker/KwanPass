@@ -39,6 +39,8 @@ The web URL looks like `https://kwanpass-web.onrender.com`. Render prints the re
 
 The three buttons on the commuter page are 20, 50, and 100, so a judge can still run the 50 KGHS pitch. A larger amount is rejected and `FareEngine::top_up` is not called.
 
+The bus and train cap is 20 KGHS per card per UTC day. Taxis are charged in full and do not use it. The demo keeps cards 1001–1040. If the stored card cannot take a bus fare plus a discounted train fare, the app switches to the next card that can and shows a short banner. When all forty are spent, the app says the cap resets at 00:00 UTC. It does not show a raw contract error on the first tap. The cap itself resets on the ledger day boundary. Nothing in the demo rewrites it.
+
 The day counters live in the API's SQLite file. A free Render service deletes local files when it sleeps, so those counters reset on the next wake. The pool reserve does not. Before each top-up the API reads the pool account's KGHS balance on Horizon and refuses the payment when the balance would fall below the reserve.
 
 On 26 Nov 2026 the pool `GD4DBWJRSYOEYMJGYLQC6HED52Y3SPZ3A3XYXAICKG5P3RVNETXZGGQJ` held 9997640 KGHS. The blueprint sets `DEMO_POOL_RESERVE_GHS` to 9996640, which leaves 1000 KGHS for the public demo.
@@ -70,6 +72,7 @@ The blueprint marks every secret `sync: false`. Render asks for the value in the
 
 - `WEBHOOK_SECRET` (the same value as the API)
 - `ADMIN_SECRET`
+- `ADMIN_TOKEN` (required before admin routes answer; leave it unset and those routes stay disabled)
 - `POOL_SECRET`
 - `VALIDATOR_SECRET`
 - `DRIVER_SECRET`

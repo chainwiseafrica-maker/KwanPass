@@ -14,6 +14,31 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json
+      - path: /sitemap.xml
+        name: Content-Type
+        value: application/xml; charset=utf-8
+      - path: /robots.txt
+        name: Content-Type
+        value: text/plain; charset=utf-8
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(self), microphone=(), camera=(self)
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -99,6 +124,8 @@ services:
       - key: WEBHOOK_SECRET
         sync: false
       - key: ADMIN_SECRET
+        sync: false
+      - key: ADMIN_TOKEN
         sync: false
       - key: POOL_SECRET
         sync: false

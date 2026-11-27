@@ -1,8 +1,0 @@
----
-description: Project working rules
-alwaysApply: true
----
-
-Follow AGENTS.md before changing this repository. Read `docs/DECISIONS.md` before touching fare amounts, splits, or storage. Read `docs/ACCEPTANCE.md` before calling a task done.
-
-Ask instead of guessing. Plan storage, auth, and tests before editing a contract. Keep changes small. Run `cargo test --workspace` before claiming contract work is done. After two failed fixes, re-plan before trying again.

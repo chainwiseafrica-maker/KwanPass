@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeToday, type LedgerActivity } from "./history.js";
+import { summarizeToday, utcMidnightMs, type LedgerActivity } from "./history.js";
 
 describe("ops day summary", () => {
   it("counts today's bus, discounted train, and taxi, and sums the split", () => {
@@ -30,5 +30,10 @@ describe("ops day summary", () => {
     expect(summary.discountValue).toBe(40_000_000n);
     expect(summary.operator).toBe(87_750_000n);
     expect(summary.union + summary.platform).toBe(2_250_000n);
+  });
+
+  it("uses UTC midnight as the start of the day", () => {
+    expect(utcMidnightMs(Date.parse("2026-11-27T12:10:00Z"))).toBe(Date.parse("2026-11-27T00:00:00Z"));
+    expect(utcMidnightMs(Date.parse("2026-11-27T00:00:00Z"))).toBe(Date.parse("2026-11-27T00:00:00Z"));
   });
 });

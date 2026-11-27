@@ -1,5 +1,7 @@
 # KwanPass
 
+[![CI](https://github.com/dr-winner/KwanPass/actions/workflows/ci.yml/badge.svg)](https://github.com/dr-winner/KwanPass/actions/workflows/ci.yml)
+
 One KGHS balance for Accra. Tap the bus, take the train at half fare, and pay a metered taxi, with the driver settled on Stellar in the same transaction.
 
 ## Problem
@@ -61,7 +63,15 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 | FareEngine | [CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW](https://stellar.expert/explorer/testnet/contract/CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW) |
 | TaxiTariff | [CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2](https://stellar.expert/explorer/testnet/contract/CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2) |
 
-Transaction hashes from setup and earlier demos are in `docs/TESTNET.md`.
+Transaction hashes from setup and the canonical rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw) for these ids. It needs the local Testnet identities.
+
+Live Testnet rides, each linked on Stellar Expert:
+
+- [Bus tap](https://stellar.expert/explorer/testnet/tx/96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1) `96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1`
+- [Train tap with the transfer discount](https://stellar.expert/explorer/testnet/tx/1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0) `1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0`
+- [40-tap batch](https://stellar.expert/explorer/testnet/tx/adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4) `adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4`
+- [Replay, all duplicates](https://stellar.expert/explorer/testnet/tx/4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3) `4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3`
+- [Taxi 21.60 KGHS, driver paid 21.06](https://stellar.expert/explorer/testnet/tx/1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5) `1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5`
 
 ## Run locally
 
@@ -81,7 +91,9 @@ The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md
 
 One Render Blueprint hosts the web app, the payment API, and the demo signer. The site stays on the private repository. Routes are `/`, `/commuter`, `/validator`, `/driver`, and `/ops` on the `kwanpass-web` URL. The owner steps are in `docs/HOSTING.md`.
 
-The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. Signing keys stay in the API and signer environment. They are not in the static build.
+The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. The signer accepts taps and taxi trips only for cards 1001–1040. Admin routes stay closed until `ADMIN_TOKEN` is set on `kwanpass-signer`. Signing keys stay in the API and signer environment. They are not in the static build.
+
+The live site is https://kwanpass-web-rpq9.onrender.com .
 
 ## Tests
 

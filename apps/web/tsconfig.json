@@ -12,7 +12,8 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "paths": {
-      "@kwanpass/clients": ["../../packages/kwanpass-clients/src/index.ts"]
+      "@kwanpass/clients": ["../../packages/kwanpass-clients/src/index.ts"],
+      "@kwanpass/clients/network": ["../../packages/kwanpass-clients/src/network.ts"]
     }
   },
   "include": ["src"]

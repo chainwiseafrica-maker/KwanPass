@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import { capLeft, capShare } from "./cap-progress";
+import { formatMoney } from "./display";
+
+export type { GlyphKind } from "./glyph";
+export { Glyph } from "./glyph";
+
+export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) {
+  const share = spent === null ? 0 : capShare(spent, cap);
+  const tone = share >= 90 ? "hot" : share >= 70 ? "warm" : "ok";
+  const [drawn, setDrawn] = useState(0);
+  useEffect(() => {
+    if (spent === null) {
+      setDrawn(0);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDrawn(share);
+      return;
+    }
+    setDrawn(0);
+    const frame = requestAnimationFrame(() => setDrawn(share));
+    return () => cancelAnimationFrame(frame);
+  }, [share, spent]);
+
+  if (spent === null) {
+    return (
+      <section className="panel cap" data-testid="cap-progress" aria-busy="true" aria-label="Daily cap">
+        <p className="eyebrow">Bus and train today</p>
+        <div className="skeleton bar" />
+        <div className="skeleton-line" />
+      </section>
+    );
+  }
+  const left = capLeft(spent, cap);
+  return (
+    <section className="panel cap" data-testid="cap-progress">
+      <div className="cap-head">
+        <p className="eyebrow">Daily cap</p>
+        <strong>{formatMoney(left)} left</strong>
+      </div>
+      <div
+        className={`cap-track ${tone}`}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share)}
+        aria-label="Daily cap used"
+      >
+        <span style={{ width: `${drawn}%` }} />
+      </div>
+      <div className="cap-scale" aria-hidden="true">
+        <span>0</span>
+        <span>{formatMoney(cap / 2n)}</span>
+        <span>{formatMoney(cap)}</span>
+      </div>
+      <p className="hint">
+        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train. A taxi is charged in full and does not use this cap.
+      </p>
+    </section>
+  );
+}

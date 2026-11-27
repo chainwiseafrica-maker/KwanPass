@@ -1,4 +1,4 @@
-const CACHE = "kwanpass-shell-v3";
+const CACHE = "kwanpass-shell-v5";
 
 function scopePath() {
   const path = new URL(self.registration.scope).pathname;
@@ -7,7 +7,7 @@ function scopePath() {
 
 function shellUrls() {
   const base = scopePath();
-  return ["", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"].map((item) => base + item);
+  return ["", "manifest.webmanifest", "icon.svg", "icon-maskable.svg", "icon-maskable.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png"].map((item) => base + item);
 }
 
 self.addEventListener("install", (event) => {

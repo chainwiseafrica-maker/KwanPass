@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { createApp, type Sep24Port } from "./app.js";
+import { clientAddress, createApp, type Sep24Port } from "./app.js";
 import type { ChainPort } from "./chain.js";
 import type { DemoPolicy } from "./demo.js";
 import { signBody } from "./hmac.js";
@@ -18,6 +18,7 @@ function harness(options?: {
   poolBalance?: bigint;
   poolBalanceError?: boolean;
   allowedOrigins?: string[];
+  rateLimitPerMinute?: number;
 }) {
   const store = new PaymentStore(new DatabaseSync(":memory:"));
   const calls = { topUp: 0, withdraw: 0 };
@@ -27,9 +28,12 @@ function harness(options?: {
       if (options?.topUpDelayMs) await new Promise((resolve) => setTimeout(resolve, options.topUpDelayMs));
       return { hash: HASH };
     },
-    async withdraw(role) {
+    async pending() {
+      return 21_060_0000n;
+    },
+    async withdraw(role, amount) {
       calls.withdraw += 1;
-      return { hash: HASH, amount: 21_060_0000n, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
+      return { hash: HASH, amount, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
     },
   };
   if (options?.poolBalance !== undefined || options?.poolBalanceError) {
@@ -45,7 +49,7 @@ function harness(options?: {
     publicBaseUrl: "http://127.0.0.1:8788",
     now: () => NOW,
     sep24: options?.sep24,
-    rateLimitPerMinute: 0,
+    rateLimitPerMinute: options?.rateLimitPerMinute ?? 0,
     log: () => undefined,
     demo: options?.demo,
     allowedOrigins: options?.allowedOrigins,
@@ -53,14 +57,24 @@ function harness(options?: {
   return { server, store, calls };
 }
 
-async function postSigned(server: ReturnType<typeof createApp>, path: string, body: unknown, timestamp = Math.floor(NOW / 1000)) {
+let idemSeq = 0;
+
+async function postSigned(
+  server: ReturnType<typeof createApp>,
+  path: string,
+  body: unknown,
+  timestamp = Math.floor(NOW / 1000),
+  key?: string,
+) {
   const raw = JSON.stringify(body);
   const stamped = signed(raw, timestamp);
+  const idem = key ?? `testkey${String(++idemSeq).padStart(8, "0")}`;
   return request(server)
     .post(path)
     .set("content-type", "application/json")
     .set("x-kwanpass-timestamp", stamped.timestamp)
     .set("x-kwanpass-signature", stamped.signature)
+    .set("idempotency-key", idem)
     .send(raw);
 }
 
@@ -231,13 +245,22 @@ describe("payments", () => {
       expect(badPhone.status).toBe(400);
       expect(calls.withdraw).toBe(0);
 
-      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" });
+      const over = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "30.00" });
+      const partial = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "1.00" });
+      expect(over.status).toBe(400);
+      expect(over.body.error).toMatch(/above the pending balance/);
+      expect(partial.status).toBe(200);
+      expect(partial.body.amount).toBe("10000000");
+      expect(calls.withdraw).toBe(1);
+
+      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" });
       expect(ok.status).toBe(200);
       expect(ok.body.sandbox).toBe(true);
       expect(ok.body.tx_hash).toBe(HASH);
       expect(ok.body.payout_ref).toMatch(/^po_[a-f0-9]{24}$/);
       expect(ok.body.receipt.network).toBe("MTN MoMo TEST");
-      expect(calls.withdraw).toBe(1);
+      expect(ok.body.amount).toBe("210600000");
+      expect(calls.withdraw).toBe(2);
     } finally {
       server.close();
       store.close();
@@ -335,7 +358,11 @@ describe("payments", () => {
     const store = new PaymentStore(new DatabaseSync(":memory:"));
     const server = createApp({
       store,
-      chain: { async topUp() { return { hash: HASH }; }, async withdraw() { return { hash: HASH, amount: 1n, recipient: "G" }; } },
+      chain: {
+        async topUp() { return { hash: HASH }; },
+        async pending() { return 1n; },
+        async withdraw(_role, amount) { return { hash: HASH, amount, recipient: "G" }; },
+      },
       webhookSecret: SECRET,
       publicBaseUrl: "http://127.0.0.1:8788",
       now: () => NOW,
@@ -447,6 +474,102 @@ describe("payments", () => {
     } finally {
       unread.server.close();
       unread.store.close();
+    }
+  });
+
+  it("rejects a demo top-up outside cards 1001 to 1040", async () => {
+    const { server, calls, store } = harness({
+      demo: { maxTopUp: 1_000_000_000n, cardDaily: 2_000_000_000n, globalDaily: 4_000_000_000n, poolReserve: 0n },
+    });
+    try {
+      const foreign = await postSigned(server, "/api/topup/initiate", { card: "9999", amount: "1", method: "momo" });
+      expect(foreign.status).toBe(403);
+      expect(foreign.body.error).toMatch(/public demo range/);
+      expect(calls.topUp).toBe(0);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("replays a top-up with the payment's current status", async () => {
+    const { server, store } = harness();
+    try {
+      const first = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "statuskey01");
+      expect(first.body.status).toBe("pending");
+      store.markCredited(first.body.payment_ref, HASH, NOW);
+      const again = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "statuskey01");
+      expect(again.body.replay).toBe(true);
+      expect(again.body.status).toBe("credited");
+      expect(again.body.tx_hash).toBe(HASH);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("replays top-up and cash-out from the idempotency key", async () => {
+    const { server, calls, store } = harness();
+    try {
+      const first = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "topupkey01");
+      const again = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "topupkey01");
+      const clash = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "30", method: "momo" }, undefined, "topupkey01");
+      expect(first.status).toBe(201);
+      expect(again.status).toBe(201);
+      expect(again.body.replay).toBe(true);
+      expect(again.body.payment_ref).toBe(first.body.payment_ref);
+      expect(clash.status).toBe(409);
+      const missing = await request(server)
+        .post("/api/cashout")
+        .set("content-type", "application/json")
+        .set("x-kwanpass-timestamp", String(Math.floor(NOW / 1000)))
+        .set("x-kwanpass-signature", signBody(SECRET, String(Math.floor(NOW / 1000)), JSON.stringify({ role: "driver", phone: "0244123456" })))
+        .send({ role: "driver", phone: "0244123456" });
+      expect(missing.status).toBe(400);
+      const paid = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" }, undefined, "cashkey001");
+      const paidAgain = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" }, undefined, "cashkey001");
+      expect(paid.status).toBe(200);
+      expect(paidAgain.status).toBe(200);
+      expect(paidAgain.body.replay).toBe(true);
+      expect(paidAgain.body.payout_ref).toBe(paid.body.payout_ref);
+      expect(calls.withdraw).toBe(1);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("keys the rate limit on the right-most forwarded hop", async () => {
+    expect(clientAddress("1.1.1.1, 10.0.0.8", "127.0.0.1")).toBe("10.0.0.8");
+    expect(clientAddress("spoofed, 10.0.0.9", "127.0.0.1")).toBe("10.0.0.9");
+    const { server, store } = harness({ rateLimitPerMinute: 1 });
+    try {
+      const first = await request(server).post("/api/nope").set("x-forwarded-for", "1.1.1.1, 10.0.0.8").send({});
+      const spoofed = await request(server).post("/api/nope").set("x-forwarded-for", "8.8.8.8, 10.0.0.8").send({});
+      const other = await request(server).post("/api/nope").set("x-forwarded-for", "1.1.1.1, 10.0.0.9").send({});
+      expect(first.status).not.toBe(429);
+      expect(spoofed.status).toBe(429);
+      expect(other.status).not.toBe(429);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("sends security headers and lets the web app frame the sandbox page", async () => {
+    const { server, store } = harness({ allowedOrigins: ["http://127.0.0.1:5173"] });
+    try {
+      const health = await request(server).get("/api/health");
+      expect(health.headers["x-frame-options"]).toBe("DENY");
+      expect(health.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(String(health.headers["content-security-policy"])).toMatch(/frame-ancestors 'none'/);
+      const created = await initiate(server);
+      const page = await request(server).get(new URL(created.confirmation_url).pathname);
+      expect(page.headers["x-frame-options"]).toBeUndefined();
+      expect(String(page.headers["content-security-policy"])).toMatch(/frame-ancestors http:\/\/127\.0\.0\.1:5173/);
+    } finally {
+      server.close();
+      store.close();
     }
   });
 });

@@ -1,4 +1,3 @@
-import { Html5Qrcode } from "html5-qrcode";
 import { useEffect, useRef, useState } from "react";
 
 export function Scanner({ onResult }: { onResult: (value: string) => void }) {
@@ -9,28 +8,40 @@ export function Scanner({ onResult }: { onResult: (value: string) => void }) {
 
   useEffect(() => {
     if (!open) return;
-    const scanner = new Html5Qrcode("qr-region", false);
-    let stopped = false;
-    scanner
-      .start(
-        { facingMode: "environment" },
-        { fps: 8, qrbox: { width: 220, height: 220 } },
-        (text) => {
-          if (stopped) return;
-          stopped = true;
-          onResultRef.current(text);
-          scanner.stop().catch(() => undefined);
-          setOpen(false);
-        },
-        () => undefined,
-      )
+    const handle: { stopped: boolean; scanner: { stop: () => Promise<void> } | null } = { stopped: false, scanner: null };
+    import("html5-qrcode")
+      .then(({ Html5Qrcode }) => {
+        if (handle.stopped) return;
+        const scanner = new Html5Qrcode("qr-region", false);
+        handle.scanner = scanner;
+        scanner
+          .start(
+            { facingMode: "environment" },
+            { fps: 8, qrbox: { width: 220, height: 220 } },
+            (text) => {
+              if (handle.stopped) return;
+              handle.stopped = true;
+              onResultRef.current(text);
+              scanner.stop().catch(() => undefined);
+              setOpen(false);
+            },
+            () => undefined,
+          )
+          .then(() => {
+            if (handle.stopped) scanner.stop().catch(() => undefined);
+          })
+          .catch(() => {
+            setError("The camera is unavailable. Type the card number instead.");
+            setOpen(false);
+          });
+      })
       .catch(() => {
         setError("The camera is unavailable. Type the card number instead.");
         setOpen(false);
       });
     return () => {
-      stopped = true;
-      scanner.stop().catch(() => undefined);
+      handle.stopped = true;
+      handle.scanner?.stop().catch(() => undefined);
     };
   }, [open]);
 
