@@ -340,11 +340,14 @@ export function createApp(deps: AppDeps): Server {
           const rejected = cashoutAmountError(requested, pending);
           if (rejected) throw new ApiError(400, rejected);
           try {
-            sent = await deps.chain.withdraw(parsed.data.role);
+            sent = await deps.chain.withdraw(parsed.data.role, requested);
           } catch (error) {
             const message = error instanceof Error ? error.message : "Withdraw failed.";
             log("warn", "cashout.rejected", { role: parsed.data.role });
             throw new ApiError(/nothing|reject|auth|balance|configured/i.test(message) ? 400 : 502, publicChainError(message));
+          }
+          if (sent.amount !== requested) {
+            throw new ApiError(502, "The network moved a different amount than the one requested.");
           }
           const payoutRef = `po_${randomBytes(12).toString("hex")}`;
           deps.store.insertPayout({

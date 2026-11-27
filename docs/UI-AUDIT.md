@@ -26,7 +26,7 @@ Reviewed in the browser at 1440, 1280, 1024, 768, 390, and 360. Screenshots from
    - Fix: one Admin settings panel lists the fares, the cap, the transfer window, the taxi tariff, the split in basis points, and the validator, each marked read only.
 
 7. **Signing controls sat in the main flow.** Hosted signer and Connect wallet were on Validate and Drive. Snapshot said “Cards to cache” and showed a raw list as the label.
-   - Fix: those controls are inside a closed Signing disclosure. Offline copy is “Save balances for cards you expect to see, while you have signal.”
+   - Fix: those controls are inside a closed Advanced disclosure. Offline copy is “Save balances for cards you expect to see, while you have signal.”
 
 8. **Validate’s right column was much longer than the left.**
    - Reference: the earlier full-page Validate shot.

@@ -8,6 +8,6 @@ describe("cash-out amount", () => {
     expect(cashoutAmountError(pending, pending)).toBeNull();
     expect(cashoutAmountError(0n, pending)).toMatch(/greater than zero/);
     expect(cashoutAmountError(pending + 1n, pending)).toMatch(/above the pending balance/);
-    expect(cashoutAmountError(1n, pending)).toMatch(/full pending balance/);
+    expect(cashoutAmountError(1n, pending)).toBeNull();
   });
 });

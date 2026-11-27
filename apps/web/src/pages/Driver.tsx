@@ -346,7 +346,7 @@ export function DriverPage() {
             ) : null}
           </section>
           <details className="fold">
-            <summary>Signing</summary>
+            <summary>Advanced</summary>
             <label className="check">
               <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
               Sign trips on this device

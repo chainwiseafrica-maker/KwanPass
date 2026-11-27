@@ -290,7 +290,7 @@ export function OpsPage() {
             )}
           </section>
           <details className="fold">
-            <summary>Signing</summary>
+            <summary>Advanced</summary>
             <p className="ops-lock" data-testid="ops-locked">
               These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
             </p>

@@ -6,6 +6,7 @@ import {
   signerFromSecret,
   submitTopUp,
   submitWithdraw,
+  submitWithdrawAmount,
   type PublicConfig,
 } from "@kwanpass/clients";
 import { Horizon } from "@stellar/stellar-sdk";
@@ -14,7 +15,7 @@ import type { CashoutRole } from "./store.js";
 export interface ChainPort {
   topUp(card: bigint, amount: bigint): Promise<{ hash: string }>;
   pending(role: CashoutRole): Promise<bigint>;
-  withdraw(role: CashoutRole): Promise<{ hash: string; amount: bigint; recipient: string }>;
+  withdraw(role: CashoutRole, amount: bigint): Promise<{ hash: string; amount: bigint; recipient: string }>;
   poolBalance?(): Promise<bigint>;
 }
 
@@ -76,13 +77,22 @@ export function createChain(env: Record<string, string | undefined>): ChainPort 
       if (!who) throw new Error("The cash-out account is not configured.");
       return readPending(clients, who);
     },
-    async withdraw(role) {
+    async withdraw(role, amount) {
       const signer = role === "driver" ? driver : operator;
-      const sent = await submitWithdraw(clients, signer);
+      const who = signer.publicKey ?? "";
+      const pending = await readPending(clients, who);
+      if (amount <= 0n) throw new Error("Enter an amount greater than zero.");
+      if (amount > pending) throw new Error("That amount is above the pending balance.");
+      const sent = amount === pending
+        ? await submitWithdraw(clients, signer)
+        : await submitWithdrawAmount(clients, signer, amount);
+      if (sent.result !== amount) {
+        throw new Error("The network moved a different amount than the one requested.");
+      }
       return {
         hash: sent.hash,
         amount: sent.result,
-        recipient: signer.publicKey ?? "",
+        recipient: who,
       };
     },
     async poolBalance() {

@@ -255,6 +255,28 @@ fn withdraw_zeroes_pending_and_transfers_kghs() {
 }
 
 #[test]
+fn withdraw_amount_leaves_the_rest_of_the_pending_balance() {
+    let env = Env::default();
+    let world = world(&env);
+    world.client.set_split(&world.admin, &world.operator, &9000, &0, &100, &150);
+    world.client.record_operator_accrual(&world.fare, &world.operator, &50_000_000);
+    let due = world.client.pending(&world.operator);
+    let part = due / 2;
+    assert!(part > 0 && part < due);
+    assert_eq!(world.client.withdraw_amount(&world.operator, &part), part);
+    assert_eq!(world.client.pending(&world.operator), due - part);
+    assert_eq!(world.token.balance(&world.operator), part);
+    assert_contract_err(
+        world.client.try_withdraw_amount(&world.operator, &(due - part + 1)),
+        Error::NothingToWithdraw,
+    );
+    assert_contract_err(
+        world.client.try_withdraw_amount(&world.operator, &0),
+        Error::InvalidAmount,
+    );
+}
+
+#[test]
 fn pending_balance_ttl_is_extended() {
     let env = Env::default();
     let world = world(&env);

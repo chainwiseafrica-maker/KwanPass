@@ -31,9 +31,9 @@ function harness(options?: {
     async pending() {
       return 21_060_0000n;
     },
-    async withdraw(role) {
+    async withdraw(role, amount) {
       calls.withdraw += 1;
-      return { hash: HASH, amount: 21_060_0000n, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
+      return { hash: HASH, amount, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
     },
   };
   if (options?.poolBalance !== undefined || options?.poolBalanceError) {
@@ -249,9 +249,9 @@ describe("payments", () => {
       const partial = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "1.00" });
       expect(over.status).toBe(400);
       expect(over.body.error).toMatch(/above the pending balance/);
-      expect(partial.status).toBe(400);
-      expect(partial.body.error).toMatch(/full pending balance/);
-      expect(calls.withdraw).toBe(0);
+      expect(partial.status).toBe(200);
+      expect(partial.body.amount).toBe("10000000");
+      expect(calls.withdraw).toBe(1);
 
       const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" });
       expect(ok.status).toBe(200);
@@ -259,7 +259,8 @@ describe("payments", () => {
       expect(ok.body.tx_hash).toBe(HASH);
       expect(ok.body.payout_ref).toMatch(/^po_[a-f0-9]{24}$/);
       expect(ok.body.receipt.network).toBe("MTN MoMo TEST");
-      expect(calls.withdraw).toBe(1);
+      expect(ok.body.amount).toBe("210600000");
+      expect(calls.withdraw).toBe(2);
     } finally {
       server.close();
       store.close();
@@ -360,7 +361,7 @@ describe("payments", () => {
       chain: {
         async topUp() { return { hash: HASH }; },
         async pending() { return 1n; },
-        async withdraw() { return { hash: HASH, amount: 1n, recipient: "G" }; },
+        async withdraw(_role, amount) { return { hash: HASH, amount, recipient: "G" }; },
       },
       webhookSecret: SECRET,
       publicBaseUrl: "http://127.0.0.1:8788",

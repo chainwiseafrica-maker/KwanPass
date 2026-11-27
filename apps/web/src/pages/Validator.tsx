@@ -591,7 +591,7 @@ export function ValidatorPage() {
         </div>
       </div>
       <details className="fold">
-        <summary>Signing</summary>
+        <summary>Advanced</summary>
         <label className="check">
           <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
           Sign taps on this device
