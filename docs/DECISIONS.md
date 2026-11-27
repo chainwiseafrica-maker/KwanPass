@@ -58,7 +58,9 @@ positive, or the card balance is below the fare. A taxi quote is not partial.
 The 20 GHS cap limits bus and train taps. A taxi fare is charged in full from
 the card balance and does not reduce the cap remaining for later taps. A
 metered ride can therefore exceed 20 GHS after the bus and train allowance
-is already spent.
+is already spent. This is a product decision from the team, not an oversight:
+a metered trip is priced by distance and waiting time, so capping it would
+block long rides outright.
 
 The 50% train discount applies when a train tap on a card happens at ledger
 time `t` and that card has a bus tap at `t0` with `t >= t0` and

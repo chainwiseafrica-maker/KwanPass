@@ -91,10 +91,18 @@ export function createLimiter(limit: number, now: () => number = Date.now): (key
   };
 }
 
+/**
+ * The right-most entry is the address the edge proxy appended. Everything to
+ * its left came from the client and can be spoofed, so it must not key a limit.
+ */
 export function clientAddress(forwarded: string | undefined, socket: string | undefined): string {
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const hops = forwarded
+      .split(",")
+      .map((hop) => hop.trim())
+      .filter((hop) => hop.length > 0);
+    const last = hops[hops.length - 1];
+    if (last) return last;
   }
   return socket || "local";
 }

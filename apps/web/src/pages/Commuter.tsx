@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   ECONOMICS,
@@ -16,6 +16,7 @@ import {
 import { initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { hasPitchRoom, nextDemoCard } from "../fresh-card";
 import { useClients } from "../useClients";
 import { SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
@@ -103,8 +104,39 @@ export function CommuterPage() {
     };
   }, [clients, card]);
 
-  function applyCard(value: string) {
-    const parsed = parseCardId(value);
+  // A public demo card can run out of daily cap. Land on one that still has
+  // room for the pitch path instead of showing a dead card on first tap.
+  const cardChecked = useRef(false);
+  useEffect(() => {
+    if (!clients || cardChecked.current) return;
+    cardChecked.current = true;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const cfg = await readCfg(clients);
+        const current = Number(card);
+        const candidates = [current, ...nextDemoCard(current)];
+        let chosen = current;
+        for (const id of candidates.slice(0, 6)) {
+          const spent = await readSpentToday(clients, BigInt(id));
+          if (hasPitchRoom(spent, cfg.daily_cap, cfg.bus_fare, cfg.train_fare, cfg.discount_bps)) {
+            chosen = id;
+            break;
+          }
+        }
+        if (cancelled || chosen === current) return;
+        applyCard(String(chosen));
+        setMessage(`Card ${current} is out of today's cap here. Showing card ${chosen} — switch back any time under Use another card.`);
+      } catch {
+        // Leave the stored card in place when the chain is unreachable.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clients, card]);
+
+  function applyCard(value: string) {    const parsed = parseCardId(value);
     setCardText(parsed.toString());
     setCard(parsed);
     setBad(null);
