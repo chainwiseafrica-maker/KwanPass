@@ -2,6 +2,7 @@ import {
   createClients,
   defaultNetwork,
   parseGhs,
+  readPending,
   signerFromSecret,
   submitTopUp,
   submitWithdraw,
@@ -12,6 +13,7 @@ import type { CashoutRole } from "./store.js";
 
 export interface ChainPort {
   topUp(card: bigint, amount: bigint): Promise<{ hash: string }>;
+  pending(role: CashoutRole): Promise<bigint>;
   withdraw(role: CashoutRole): Promise<{ hash: string; amount: bigint; recipient: string }>;
   poolBalance?(): Promise<bigint>;
 }
@@ -68,6 +70,11 @@ export function createChain(env: Record<string, string | undefined>): ChainPort 
     async topUp(card, amount) {
       const sent = await submitTopUp(clients, pool, card, amount);
       return { hash: sent.hash };
+    },
+    async pending(role) {
+      const who = role === "driver" ? driver.publicKey : operator.publicKey;
+      if (!who) throw new Error("The cash-out account is not configured.");
+      return readPending(clients, who);
     },
     async withdraw(role) {
       const signer = role === "driver" ? driver : operator;

@@ -35,7 +35,7 @@ services:
         value: strict-origin-when-cross-origin
       - path: /*
         name: Permissions-Policy
-        value: geolocation=(), microphone=(), camera=()
+        value: geolocation=(self), microphone=(), camera=(self)
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"

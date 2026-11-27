@@ -35,10 +35,12 @@ export function App() {
       <div className="shell">
         {marketing ? null : (
           <aside className="sidenav">
-            <Mark />
-            <p className="sidenav-label">Menu</p>
-            <TabBar />
-            <p className="testnet-flag">Running on Stellar Testnet</p>
+            <div className="sidenav-stick">
+              <Mark />
+              <p className="sidenav-label">Menu</p>
+              <TabBar />
+              <p className="testnet-flag">Running on Stellar Testnet</p>
+            </div>
           </aside>
         )}
         <div className="shell-body">

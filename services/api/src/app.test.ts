@@ -28,6 +28,9 @@ function harness(options?: {
       if (options?.topUpDelayMs) await new Promise((resolve) => setTimeout(resolve, options.topUpDelayMs));
       return { hash: HASH };
     },
+    async pending() {
+      return 21_060_0000n;
+    },
     async withdraw(role) {
       calls.withdraw += 1;
       return { hash: HASH, amount: 21_060_0000n, recipient: role === "driver" ? "GDRIVER" : "GOPERATOR" };
@@ -242,7 +245,15 @@ describe("payments", () => {
       expect(badPhone.status).toBe(400);
       expect(calls.withdraw).toBe(0);
 
-      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" });
+      const over = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "30.00" });
+      const partial = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "1.00" });
+      expect(over.status).toBe(400);
+      expect(over.body.error).toMatch(/above the pending balance/);
+      expect(partial.status).toBe(400);
+      expect(partial.body.error).toMatch(/full pending balance/);
+      expect(calls.withdraw).toBe(0);
+
+      const ok = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" });
       expect(ok.status).toBe(200);
       expect(ok.body.sandbox).toBe(true);
       expect(ok.body.tx_hash).toBe(HASH);
@@ -346,7 +357,11 @@ describe("payments", () => {
     const store = new PaymentStore(new DatabaseSync(":memory:"));
     const server = createApp({
       store,
-      chain: { async topUp() { return { hash: HASH }; }, async withdraw() { return { hash: HASH, amount: 1n, recipient: "G" }; } },
+      chain: {
+        async topUp() { return { hash: HASH }; },
+        async pending() { return 1n; },
+        async withdraw() { return { hash: HASH, amount: 1n, recipient: "G" }; },
+      },
       webhookSecret: SECRET,
       publicBaseUrl: "http://127.0.0.1:8788",
       now: () => NOW,
@@ -461,6 +476,37 @@ describe("payments", () => {
     }
   });
 
+  it("rejects a demo top-up outside cards 1001 to 1040", async () => {
+    const { server, calls, store } = harness({
+      demo: { maxTopUp: 1_000_000_000n, cardDaily: 2_000_000_000n, globalDaily: 4_000_000_000n, poolReserve: 0n },
+    });
+    try {
+      const foreign = await postSigned(server, "/api/topup/initiate", { card: "9999", amount: "1", method: "momo" });
+      expect(foreign.status).toBe(403);
+      expect(foreign.body.error).toMatch(/public demo range/);
+      expect(calls.topUp).toBe(0);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
+  it("replays a top-up with the payment's current status", async () => {
+    const { server, store } = harness();
+    try {
+      const first = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "statuskey01");
+      expect(first.body.status).toBe("pending");
+      store.markCredited(first.body.payment_ref, HASH, NOW);
+      const again = await postSigned(server, "/api/topup/initiate", { card: "1001", amount: "20", method: "momo" }, undefined, "statuskey01");
+      expect(again.body.replay).toBe(true);
+      expect(again.body.status).toBe("credited");
+      expect(again.body.tx_hash).toBe(HASH);
+    } finally {
+      server.close();
+      store.close();
+    }
+  });
+
   it("replays top-up and cash-out from the idempotency key", async () => {
     const { server, calls, store } = harness();
     try {
@@ -479,8 +525,8 @@ describe("payments", () => {
         .set("x-kwanpass-signature", signBody(SECRET, String(Math.floor(NOW / 1000)), JSON.stringify({ role: "driver", phone: "0244123456" })))
         .send({ role: "driver", phone: "0244123456" });
       expect(missing.status).toBe(400);
-      const paid = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" }, undefined, "cashkey001");
-      const paidAgain = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456" }, undefined, "cashkey001");
+      const paid = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" }, undefined, "cashkey001");
+      const paidAgain = await postSigned(server, "/api/cashout", { role: "driver", phone: "0244123456", amount: "21.06" }, undefined, "cashkey001");
       expect(paid.status).toBe(200);
       expect(paidAgain.status).toBe(200);
       expect(paidAgain.body.replay).toBe(true);

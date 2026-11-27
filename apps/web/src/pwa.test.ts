@@ -24,4 +24,11 @@ describe("installable shell", () => {
     expect(html).toContain("viewport-fit=cover");
     expect(html).toContain('rel="manifest"');
   });
+
+  it("lets this site use the camera and location", () => {
+    const yaml = readFileSync(new URL("../../../render.yaml", import.meta.url), "utf8");
+    expect(yaml).toContain("camera=(self)");
+    expect(yaml).toContain("geolocation=(self)");
+    expect(yaml).not.toContain("camera=()");
+  });
 });

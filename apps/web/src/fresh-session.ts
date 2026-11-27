@@ -1,10 +1,11 @@
-import { parseCardId, readCfg, readSpentToday, type KwanpassClients } from "@kwanpass/clients";
+import { parseCardId, readBalance, readCfg, readSpentToday, type KwanpassClients } from "@kwanpass/clients";
 import { readDemoCard, writeDemoCard } from "./demo-card";
 import {
   ALL_CARDS_EXHAUSTED,
   FRESH_CARD_NOTICE,
   chooseFreshCard,
   hasPitchRoom,
+  hasRideBalance,
   switchedCardNotice,
   type FreshChoice,
 } from "./fresh-card";
@@ -39,8 +40,10 @@ async function run(clients: KwanpassClients): Promise<FreshChoice> {
     current = DEMO_FALLBACK;
   }
   const result = await chooseFreshCard(current, async (id) => {
-    const spent = await readSpentToday(clients, BigInt(id));
-    return hasPitchRoom(spent, cfg.daily_cap, cfg.bus_fare, cfg.train_fare, cfg.discount_bps);
+    const card = BigInt(id);
+    const [spent, balance] = await Promise.all([readSpentToday(clients, card), readBalance(clients, card)]);
+    return hasPitchRoom(spent, cfg.daily_cap, cfg.bus_fare, cfg.train_fare, cfg.discount_bps)
+      && hasRideBalance(balance, cfg.bus_fare, cfg.train_fare, cfg.discount_bps);
   });
   if (result.switched) {
     writeDemoCard(String(result.card));

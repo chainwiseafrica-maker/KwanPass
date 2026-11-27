@@ -89,6 +89,14 @@ export function statusCode(status: unknown): number {
   return -1;
 }
 
+/** A failed row keeps its sequence, so the phone must queue a new one. */
+export function terminalTapNote(code: number): string | null {
+  if (code === TAP_STATUS.InsufficientBalance || code === TAP_STATUS.CapReached) {
+    return "This sequence will not charge again. Queue the tap again.";
+  }
+  return null;
+}
+
 export function statusLabel(code: number): string {
   switch (code) {
     case TAP_STATUS.Ok:

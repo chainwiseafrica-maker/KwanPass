@@ -75,6 +75,7 @@ export {
   nextClientSeq,
   statusCode,
   statusLabel,
+  terminalTapNote,
 } from "./offline.js";
 export type {
   BatchItemResult,

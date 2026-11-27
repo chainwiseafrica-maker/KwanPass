@@ -97,9 +97,9 @@ export function SplitCard({
 }
 
 export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
-  const live = feed.flatMap((event) => {
+  const live = feed.flatMap((event, index) => {
     if (event.name === "taxi") {
-      return [{ key: `${event.txHash}-taxi`, label: "Taxi fare", amount: event.amount, taxi: true, hash: event.txHash }];
+      return [{ key: `${event.txHash}-taxi-${index}`, label: "Taxi fare", amount: event.amount, taxi: true, hash: event.txHash }];
     }
     if (event.name === "tap") {
       const train = event.mode === 2;
@@ -108,7 +108,7 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
           ? "Train fare · transfer discount"
           : "Train fare"
         : "Bus fare";
-      return [{ key: `${event.txHash}-tap`, label, amount: event.amount, taxi: false, hash: event.txHash }];
+      return [{ key: `${event.txHash}-tap-${event.card ?? "x"}-${event.mode ?? 0}-${index}`, label, amount: event.amount, taxi: false, hash: event.txHash }];
     }
     return [];
   }).slice(0, 4);
@@ -134,7 +134,7 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
       <div className="split-intro">
         <h2>Settlement split</h2>
         <p className="hint">
-          A 5.00 bus fare pays the operator, the union, and the platform. A taxi pays the driver 97.5% in the same transaction. Taxis are charged in full and do not use the daily cap.
+          A 5.00 bus fare pays the operator, the union, and the platform. A taxi pays the driver in the same transaction. Taxis are charged in full and do not use the daily cap.
         </p>
       </div>
       <div className="split-totals">

@@ -40,25 +40,60 @@ export function spentToday(entries: HistoryEntry[], nowMs = Date.now()): bigint 
   return spent;
 }
 
-export async function loadHistory(clients: KwanpassClients, card?: bigint): Promise<HistoryEntry[]> {
+/** UTC midnight for the day that contains `nowMs`. */
+export function utcMidnightMs(nowMs: number): number {
+  return nowMs - (nowMs % 86_400_000);
+}
+
+type LedgerEvent = Awaited<ReturnType<KwanpassClients["server"]["getEvents"]>>["events"][number];
+
+/**
+ * Page backward in short ledger windows. A single start far behind the tip
+ * comes back empty, so each window stays within a few thousand ledgers.
+ */
+async function collectSince(clients: KwanpassClients, contractIds: string[], sinceMs: number): Promise<LedgerEvent[]> {
   const latest = await clients.server.getLatestLedger();
+  const filters = [{ type: "contract" as const, contractIds }];
+  const window = 4_000;
+  let end = latest.sequence;
+  const rows: LedgerEvent[] = [];
+  const seen = new Set<string>();
+  for (let hop = 0; hop < 12 && end > 1; hop += 1) {
+    const start = Math.max(1, end - window);
+    let cursor: string | undefined;
+    let oldest = Number.POSITIVE_INFINITY;
+    for (let page = 0; page < 8; page += 1) {
+      const response = await clients.server.getEvents(
+        cursor
+          ? { cursor, filters, limit: 100 }
+          : { startLedger: start, endLedger: end, filters, limit: 100 },
+      );
+      for (const event of response.events) {
+        const at = Date.parse(event.ledgerClosedAt);
+        if (Number.isFinite(at)) oldest = Math.min(oldest, at);
+        const key = `${event.txHash}:${event.ledgerClosedAt}:${String(event.contractId)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!Number.isFinite(at) || at >= sinceMs) rows.push(event);
+      }
+      if (response.events.length < 100) break;
+      cursor = response.cursor;
+    }
+    if (oldest < sinceMs || start === 1) break;
+    end = start - 1;
+  }
+  return rows;
+}
+
+export async function loadHistory(clients: KwanpassClients, card?: bigint, nowMs = Date.now()): Promise<HistoryEntry[]> {
   const contractIds = [
     clients.config.contracts.fareEngine,
     clients.config.contracts.taxiTariff,
     clients.config.contracts.settlement,
   ];
-  const filters = [{ type: "contract" as const, contractIds }];
-  // A start ledger too far behind the tip makes getEvents return no rows.
-  const startLedger = Math.max(1, latest.sequence - 6_000);
+  const events = await collectSince(clients, contractIds, utcMidnightMs(nowMs));
   const entries: HistoryEntry[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < 6; page += 1) {
-    const response = await clients.server.getEvents(
-      cursor
-        ? { cursor, filters, limit: 100 }
-        : { startLedger, filters, limit: 100 },
-    );
-    for (const event of response.events) {
+  for (const event of events) {
       const id = contractAddress(event.contractId);
       const at = event.ledgerClosedAt;
       if (id === clients.config.contracts.fareEngine) {
@@ -119,9 +154,6 @@ export async function loadHistory(clients: KwanpassClients, card?: bigint): Prom
         });
       }
     }
-    if (response.events.length < 100) break;
-    cursor = response.cursor;
-  }
   entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return entries;
 }
@@ -212,22 +244,15 @@ export function summarizeToday(events: LedgerActivity[], dayIndex: number, train
   return summary;
 }
 
-export async function loadActivity(clients: KwanpassClients): Promise<LedgerActivity[]> {
-  const latest = await clients.server.getLatestLedger();
+export async function loadActivity(clients: KwanpassClients, nowMs = Date.now()): Promise<LedgerActivity[]> {
   const contractIds = [
     clients.config.contracts.fareEngine,
     clients.config.contracts.taxiTariff,
     clients.config.contracts.settlement,
   ];
-  const filters = [{ type: "contract" as const, contractIds }];
-  const startLedger = Math.max(1, latest.sequence - 6_000);
+  const events = await collectSince(clients, contractIds, utcMidnightMs(nowMs));
   const entries: LedgerActivity[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < 8; page += 1) {
-    const response = await clients.server.getEvents(
-      cursor ? { cursor, filters, limit: 100 } : { startLedger, filters, limit: 100 },
-    );
-    for (const event of response.events) {
+  for (const event of events) {
       const id = contractAddress(event.contractId);
       const at = event.ledgerClosedAt;
       if (id === clients.config.contracts.fareEngine) {
@@ -296,9 +321,6 @@ export async function loadActivity(clients: KwanpassClients): Promise<LedgerActi
         }
       }
     }
-    if (response.events.length < 100) break;
-    cursor = response.cursor;
-  }
   entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return entries;
 }

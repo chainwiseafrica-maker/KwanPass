@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { z } from "zod";
+import { cashoutAmountError } from "./cashout.js";
 import { ApiError } from "./errors.js";
 import { verifySignature, signBody } from "./hmac.js";
 import { stdoutLog, type Logger } from "./log.js";
@@ -39,6 +40,7 @@ const webhookSchema = z.object({
 const cashoutSchema = z.object({
   role: z.enum(["driver", "operator"], { message: "Choose driver or operator." }),
   phone: z.string().regex(phonePattern, "Enter a 10-digit Ghana phone number."),
+  amount: z.string().regex(/^\d+(?:\.\d{1,7})?$/, "Enter an amount like 5.00"),
 });
 
 export interface Sep24Port {
@@ -129,6 +131,15 @@ export function createApp(deps: AppDeps): Server {
     if (begun.kind === "busy") throw new ApiError(409, "That request is already running.");
     if (begun.kind === "done") {
       const stored = JSON.parse(begun.body) as Record<string, unknown>;
+      if (scope === "topup" && typeof stored.payment_ref === "string") {
+        const row = deps.store.getPayment(stored.payment_ref);
+        if (row) {
+          return {
+            status: begun.status,
+            body: { ...publicPayment(row, deps.publicBaseUrl), confirmation_url: stored.confirmation_url, sandbox: stored.sandbox, replay: true },
+          };
+        }
+      }
       return { status: begun.status, body: { ...stored, replay: true } };
     }
     try {
@@ -263,6 +274,9 @@ export function createApp(deps: AppDeps): Server {
         const parsed = initiateSchema.safeParse(readJson(raw));
         if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Check the top-up request.");
         const card = parseCardId(String(parsed.data.card));
+        if (deps.demo && (card < 1001n || card > 1040n)) {
+          throw new ApiError(403, "That card is outside the public demo range.");
+        }
         const amount = parseGhs(String(parsed.data.amount));
         if (amount <= 0n || amount > MAX_TOPUP) throw new ApiError(400, "Enter an amount between 0.0000001 and 10000 KGHS.");
         const outcome = await withIdempotency(req, "topup", raw, async () => {
@@ -315,6 +329,16 @@ export function createApp(deps: AppDeps): Server {
         if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Check the cash-out request.");
         const outcome = await withIdempotency(req, "cashout", raw, async () => {
           let sent: { hash: string; amount: bigint; recipient: string };
+          let pending = 0n;
+          try {
+            pending = await deps.chain.pending(parsed.data.role);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "The pending balance is unavailable.";
+            throw new ApiError(502, publicChainError(message));
+          }
+          const requested = parseGhs(parsed.data.amount);
+          const rejected = cashoutAmountError(requested, pending);
+          if (rejected) throw new ApiError(400, rejected);
           try {
             sent = await deps.chain.withdraw(parsed.data.role);
           } catch (error) {

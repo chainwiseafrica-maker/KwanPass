@@ -5,13 +5,13 @@ const fares = [
   ["bus", "Aayalolo bus", "5.00", "Flat fare"],
   ["train", "Train", "8.00", "4.00 after a bus"],
   ["settle", "Daily cap", "20.00", "Bus and train only"],
-  ["taxi", "Taxi", "97.5%", "To the driver, now"],
+  ["taxi", "Taxi", "GHS 10.00", "then 3.00/km + 0.50/min"],
 ] as const;
 
 const steps = [
   ["01", "Add money", "MoMo or card credits this card. The phone does not hold a wallet."],
   ["02", "Tap within the cap", "Bus and train share GHS 20 a day. The same card, within the hour, rides the train at half fare."],
-  ["03", "Pay the driver", "A taxi leaves the cap untouched. The driver receives 97.5% in that same transaction."],
+  ["03", "Pay the driver", "A taxi leaves the cap untouched. The driver is paid in that same transaction."],
 ];
 
 const security = [
@@ -25,8 +25,8 @@ const questions = [
   ["What is KwanPass?", "One card for Aayalolo buses, trains, and metered taxis in Accra. You add money, then tap. The same balance pays every ride."],
   ["How does the daily cap work?", "Bus and train share GHS 20 a day. When the cap is spent, those taps wait until 00:00 UTC. The meter on the card shows what is left."],
   ["When is the train half fare?", "Tap a bus, then a train within the hour, on the same card. The train fare drops from GHS 8.00 to GHS 4.00. The contract applies it."],
-  ["Does a taxi use the cap?", "No. A taxi is charged in full and does not spend the bus and train cap. The driver is paid 97.5% in that same transaction."],
-  ["Who receives a fare?", "A bus or train fare is split to the operator, the union, and the platform. A taxi pays the driver immediately, with the rest to the union and the platform."],
+  ["Does a taxi use the cap?", "No. A taxi is charged in full and does not spend the bus and train cap. The fare starts at GHS 10.00, then GHS 3.00 per kilometre and GHS 0.50 per minute of waiting."],
+  ["Who receives a fare?", "A bus or train fare is shared by the operator, the union, and the platform. A taxi pays the driver in that same transaction."],
   ["Where do I check a charge?", "Open the trip in your history. The receipt shows the amount, the time, any transfer discount, and a link to the transaction on Stellar Expert."],
   ["What if the bus has no signal?", "The validator stores the tap and syncs a batch when the connection returns. A repeated tap is not charged twice."],
   ["Is this a bank balance?", "KwanPass is running on Stellar Testnet. The balance moves when you add money or tap. It is not a deposit in a bank account."],
