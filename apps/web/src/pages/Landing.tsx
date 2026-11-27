@@ -99,13 +99,6 @@ export function LandingPage() {
           <span>Live fares, revenue, and network controls</span>
         </Link>
       </nav>
-      <footer className="photo-credit">
-        Photos: Aayalolo bus and the Accra station train by NanaYawBotar,{" "}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-        Yellow-corner taxi by Charlie,{" "}
-        <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.
-        Resized to WebP. Full credits are in CREDITS.md.
-      </footer>
     </main>
   );
 }
