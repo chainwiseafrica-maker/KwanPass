@@ -202,9 +202,6 @@ export function OpsPage() {
                 </li>
               ))}
             </ul>
-            <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
-              <SettlementBoard feed={feed} />
-            </Suspense>
         </section>
         <div className="stack">
           <section className="panel stack">
@@ -241,6 +238,9 @@ export function OpsPage() {
           </section>
         </div>
         </div>
+        <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
+          <SettlementBoard feed={feed} />
+        </Suspense>
         {demo ? <LockedAdmin /> : !clients && !configError ? (
           <div className="ops-admin-grid" aria-busy="true" aria-label="Loading network controls">
             <div className="panel skeleton-block" />

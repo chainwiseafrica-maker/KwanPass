@@ -6,6 +6,12 @@ const BUS_TAP = "96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c
 
 type Leg = readonly [string, bigint];
 
+/** Width of a settlement bar as a percent of the fare. Zero when the leg is empty. */
+export function barPercent(value: bigint, total: bigint): number {
+  if (value <= 0n || total <= 0n) return 0;
+  return Number((value * 10_000n) / total) / 100;
+}
+
 function legs(amount: bigint, taxi: boolean): Leg[] {
   const split: SplitAmounts = splitFare(amount, taxi ? TAXI_SPLIT : BUS_SPLIT);
   if (taxi) {
@@ -51,13 +57,13 @@ export function SplitCard({
       </header>
       <ul>
         {parts.map(([name, value]) => {
-          const raw = total <= 0n ? 0 : Number((value * 1000n) / total) / 10;
-          const share = value > 0n ? Math.max(raw, 18) : 0;
+          const share = barPercent(value, total);
           return (
             <li key={name}>
               <span>{name}</span>
               <span className="split-track" aria-hidden="true">
                 <motion.i
+                  className={share > 0 ? "has-share" : undefined}
                   initial={reduce ? { width: `${share}%` } : { width: "0%" }}
                   animate={{ width: `${share}%` }}
                   transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut", delay: reduce ? 0 : 0.12 }}
@@ -94,22 +100,46 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
     return [];
   }).slice(0, 4);
 
+  const cards = live.length === 0
+    ? [{ key: "example", label: "Bus fare · worked example", amount: 50_000_000n, taxi: false, hash: BUS_TAP }]
+    : live;
+  const totals = cards.reduce(
+    (sum, item) => {
+      const parts = legs(item.amount, item.taxi);
+      if (item.taxi) sum.driver += parts[0][1];
+      else sum.operator += parts[0][1];
+      sum.union += parts[1][1];
+      sum.platform += parts[2][1];
+      return sum;
+    },
+    { operator: 0n, driver: 0n, union: 0n, platform: 0n },
+  );
+  const latest = cards[0];
+
   return (
-    <section className="panel stack" aria-label="Settlement split">
-      <h2>Settlement split</h2>
-      <p className="hint">
-        A 5.00 bus fare pays the operator, the union, and the platform. A taxi pays the driver 97.5% in the same transaction. Taxis are charged in full and do not use the daily cap.
-      </p>
-      {live.length === 0 ? (
-        <SplitCard
-          amount={50_000_000n}
-          label="Bus fare · worked example"
-          parts={legs(50_000_000n, false)}
-          hash={BUS_TAP}
-          index={0}
-        />
-      ) : (
-        live.map((item, index) => (
+    <section className="stack split-section" aria-label="Settlement split">
+      <div className="split-intro">
+        <h2>Settlement split</h2>
+        <p className="hint">
+          A 5.00 bus fare pays the operator, the union, and the platform. A taxi pays the driver 97.5% in the same transaction. Taxis are charged in full and do not use the daily cap.
+        </p>
+      </div>
+      <div className="split-totals">
+        <article className="stat"><span>Operator</span><strong>{formatGhs(totals.operator)}</strong></article>
+        <article className="stat"><span>Driver</span><strong>{formatGhs(totals.driver)}</strong></article>
+        <article className="stat"><span>Union</span><strong>{formatGhs(totals.union)}</strong></article>
+        <article className="stat"><span>Platform</span><strong>{formatGhs(totals.platform)}</strong></article>
+      </div>
+      {latest?.hash ? (
+        <p className="hint split-latest">
+          Latest fare{" "}
+          <a href={explorerTx(latest.hash)} target="_blank" rel="noreferrer">
+            {latest.hash.slice(0, 8)}…{latest.hash.slice(-4)} on Stellar Expert
+          </a>
+        </p>
+      ) : null}
+      <div className={`split-grid${cards.length === 1 ? " is-single" : ""}`}>
+        {cards.map((item, index) => (
           <SplitCard
             key={item.key}
             amount={item.amount}
@@ -118,8 +148,8 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
             hash={item.hash}
             index={index}
           />
-        ))
-      )}
+        ))}
+      </div>
     </section>
   );
 }
