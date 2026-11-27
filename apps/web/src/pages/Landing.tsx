@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Glyph } from "../glyph";
-import { TransitCollage } from "../photos";
 
 const INTRO_KEY = "kwanpass-intro";
 
@@ -45,7 +44,6 @@ export function LandingPage() {
         </aside>
       ) : null}
       <section className="hero-stage">
-        <TransitCollage />
         <div className="hero-copy">
           <p className="eyebrow">One card for the ride</p>
           <h1>Bus, train, and taxi on a single balance.</h1>

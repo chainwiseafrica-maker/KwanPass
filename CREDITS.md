@@ -1,3 +1,3 @@
 # Credits
 
-The landing hero is original artwork drawn for KwanPass: a card and three side-view vehicles. It does not use third-party photographs.
+The landing page has no photograph and no illustration, so there are no image credits.
