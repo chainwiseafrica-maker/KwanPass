@@ -179,7 +179,7 @@ export function OpsPage() {
           <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatGhs(summary.union + summary.platform))}</strong></article>
         </div>
         <div className="ops-split">
-        <section className="panel stack">
+        <section className="panel stack ops-feed">
             <h2>Event feed</h2>
             {!updated && !bad ? <div className="skeleton-line" aria-hidden="true" /> : null}
             {updated && feed.length === 0 ? (
@@ -225,13 +225,21 @@ export function OpsPage() {
             </button>
             {receipt ? <CashoutReceipt result={receipt} /> : null}
           </section>
-          <section className="panel stack">
-            <h2>Network controls</h2>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Demo mode
-            </label>
-            {demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
+          <section className="panel stack ops-controls">
+            <div className="stack ops-controls-copy">
+              <h2>Network controls</h2>
+              <p className="hint">Fares, the validator, and the split are read from the ledger. Changing them is an admin action.</p>
+              {demo ? (
+                <p className="ops-lock" data-testid="ops-locked">
+                  Admin controls are locked on the public demo. Fares and taps still run on Stellar Testnet.
+                </p>
+              ) : null}
+              <label className="check">
+                <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+                Demo mode
+              </label>
+              {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
+            </div>
             <button className="button secondary" type="button" onClick={() => void connect()}>
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
             </button>

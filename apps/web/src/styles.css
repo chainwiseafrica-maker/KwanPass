@@ -918,6 +918,16 @@ body:has(.sheet-scrim) { overflow: hidden; }
   font-weight: 700;
   line-height: 1.4;
 }
+.ops-lock {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(243, 212, 138, 0.08);
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.45;
+}
 .hero-copy .button { width: 100%; }
 .facts, .steps { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); }
 .facts { grid-template-columns: 1fr 1fr; }
@@ -1086,9 +1096,17 @@ details.fold[open] > summary::after { content: "Hide"; }
     align-items: start;
   }
   .ops-split { align-items: stretch; }
-  .ops-split > .stack {
-    height: 100%;
-    grid-template-rows: auto auto minmax(0, 1fr);
+  .ops-feed {
+    height: 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ops-feed .history {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
   }
   .ops-admin-grid { grid-template-columns: 1fr 1fr; }
   .metrics, .split-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
