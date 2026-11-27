@@ -6,7 +6,7 @@ export function CashoutReceipt({ result }: { result: CashoutResult }) {
   return (
     <article className="receipt ok stack" data-testid="cashout-receipt">
       <p className="eyebrow">Sandbox receipt</p>
-      <h2>Cash out to MoMo</h2>
+      <h2 id="cashout-title">Cash out to MoMo</h2>
       <p><span className="badge">SANDBOX / TEST</span></p>
       <p>Pending KGHS was withdrawn on Testnet. No real mobile-money transfer was sent.</p>
       <dl>

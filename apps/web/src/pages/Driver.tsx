@@ -20,9 +20,9 @@ import {
 } from "@kwanpass/clients";
 import { demoPayTrip, demoReady, demoWithdraw, requestCashout, type CashoutResult } from "../api";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
-import { ModeRibbon } from "../scene";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
@@ -45,6 +45,10 @@ export function DriverPage() {
   const [payout, setPayout] = useState<string | null>(null);
   const [phone, setPhone] = useState("0244123456");
   const [receipt, setReceipt] = useState<CashoutResult | null>(null);
+  const [payNote, setPayNote] = useState<{ ok: boolean; text: string; charged?: string; payout?: string; hash?: string } | null>(null);
+  const [paySheet, setPaySheet] = useState(false);
+  const [cashSheet, setCashSheet] = useState(false);
+  const chargingSlow = useWake(busy, 1500);
   const totals = useRef({ distanceMetres: 0, waitSeconds: 0 });
 
   const mirror = quoteTaxiFare(ECONOMICS.taxi, metres, waitSecs);
@@ -128,6 +132,7 @@ export function DriverPage() {
     setBusy(true);
     setBad(null);
     setMessage(null);
+    setPayNote(null);
     try {
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
@@ -138,21 +143,37 @@ export function DriverPage() {
         setPayout(result.payout);
         setPending(BigInt(result.pending));
         setTxHash(result.txHash);
-        setMessage(`Charged ${formatGhs(BigInt(result.charged))} KGHS. Driver credited ${formatGhs(BigInt(result.payout))} KGHS.`);
+        setPayNote({
+          ok: true,
+          text: `Charged ${formatGhs(BigInt(result.charged))} KGHS. Driver credited ${formatGhs(BigInt(result.payout))} KGHS.`,
+          charged: result.charged,
+          payout: result.payout,
+          hash: result.txHash,
+        });
+        setPaySheet(true);
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const before = pending ?? 0n;
         const sent = await submitPayTrip(clients, signer, card, metres, waitSecs);
         const next = await readPending(clients, address);
+        const credited = (next - before).toString();
         setPending(next);
-        setPayout((next - before).toString());
+        setPayout(credited);
         setTxHash(sent.hash);
-        setMessage(`Charged ${formatGhs(sent.result)} KGHS. Driver credited ${formatGhs(next - before)} KGHS.`);
+        setPayNote({
+          ok: true,
+          text: `Charged ${formatGhs(sent.result)} KGHS. Driver credited ${formatGhs(next - before)} KGHS.`,
+          charged: sent.result.toString(),
+          payout: credited,
+          hash: sent.hash,
+        });
+        setPaySheet(true);
       } else {
         throw new Error("Connect a wallet or turn demo mode on.");
       }
     } catch (error) {
-      setBad(explainError(error, "payment"));
+      setPayNote({ ok: false, text: explainError(error, "payment") });
+      setPaySheet(true);
     } finally {
       setBusy(false);
     }
@@ -190,6 +211,7 @@ export function DriverPage() {
     try {
       const result = await requestCashout({ role: "driver", phone });
       setReceipt(result);
+      setCashSheet(true);
       setTxHash(result.tx_hash);
       setPending(0n);
       setMessage(`Cashed out ${formatGhs(BigInt(result.amount))} KGHS.`);
@@ -201,17 +223,18 @@ export function DriverPage() {
   }
 
   return (
-    <Shell role="Driver">
-      <h1>Taxi meter</h1>
-      <ModeRibbon kind="taxi" />
-      <p className="lede">Distance from the phone, waiting under 5 km/h, then one card payment.</p>
+    <Shell
+      role="Driver"
+      title="Taxi meter"
+      lede="The meter prices the trip. Ending it charges the card and pays the driver 97.5% immediately."
+    >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className="split-2 mode-taxi">
         <div className="stack">
           <section className={`lcd${running ? " is-running" : ""}`} aria-label="Taxi meter">
             <div className="lcd-top">
-              <span className="hint">TaxiTariff</span>
-              <span className="meter-tick" aria-hidden="true" />
+              <span className="hint">{running ? "Running" : "Idle"}</span>
+              <span className={running ? "pulse-dot" : "meter-tick"} aria-hidden="true" />
             </div>
             <div className="lcd-grid">
               <div>
@@ -224,42 +247,75 @@ export function DriverPage() {
               </div>
             </div>
             <div>
-              <p className="eyebrow">Quote</p>
+              <p className="eyebrow">Fare</p>
               <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
               <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
             </div>
           </section>
-          {metres === 0 && waitSecs === 0 ? <p className="hint">Meter is idle. Simulate 3.2 km for the indoor pitch.</p> : null}
-          <p className="hint">Taxi fares come off the card balance in full. The daily cap applies to bus and train only.</p>
-          <button className="button xl secondary wide" type="button" data-testid="simulate" onClick={simulate}>
-            Simulate 3.2 km / 4 min wait
-          </button>
+          {metres === 0 && waitSecs === 0 ? <p className="hint">The meter is idle. Start a trip, or load the sample 3.2 km ride.</p> : null}
+          <p className="hint">The fare comes off the card in full. The 20 KGHS cap is for bus and train only.</p>
           <label>
             Card number
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
-          <button className="button xl wide" type="button" data-testid="pay" disabled={busy} onClick={pay}>
-            {busy ? "Submitting…" : "End trip and charge card"}
-          </button>
+          <div className="action-bar">
+            <button className="button xl wide" type="button" data-testid="pay" disabled={busy} onClick={pay}>
+              {busy ? (chargingSlow ? "Waking the network…" : "Charging…") : `Charge ${formatGhs(quoted)} KGHS`}
+            </button>
+            <button className="button secondary wide" type="button" data-testid="simulate" onClick={simulate}>
+              Sample trip · 3.2 km
+            </button>
+          </div>
+          {payNote ? (
+            <SheetFrame open={paySheet} onClose={() => setPaySheet(false)} labelledBy="pay-result-title">
+              <article className={`receipt ${payNote.ok ? "ok" : "bad"}`}>
+                <div className={`stamp ${payNote.ok ? "ok" : "bad"}`} aria-hidden="true">
+                  {payNote.ok ? (
+                    <svg className="check-svg" viewBox="0 0 72 72">
+                      <circle cx="36" cy="36" r="28" />
+                      <path d="M22 37 l10 10 18-22" />
+                    </svg>
+                  ) : "!"}
+                </div>
+                <h2 id="pay-result-title">{payNote.ok ? "Trip charged" : "Trip not charged"}</h2>
+                {payNote.ok && payNote.charged && payNote.payout ? (
+                  <dl>
+                    <dt>Fare</dt>
+                    <dd>{formatGhs(BigInt(payNote.charged))} KGHS</dd>
+                    <dt>Driver receives</dt>
+                    <dd data-testid="payout">{formatGhs(BigInt(payNote.payout))} KGHS</dd>
+                    <dt>Daily cap</dt>
+                    <dd>Unchanged</dd>
+                  </dl>
+                ) : (
+                  <p>{payNote.text}</p>
+                )}
+                {payNote.ok ? <p className="hint">The driver keeps 97.5%. A taxi does not spend the bus and train cap.</p> : null}
+                {payNote.hash ? <TxLink hash={payNote.hash} /> : null}
+              </article>
+            </SheetFrame>
+          ) : null}
           {message ? <Banner kind="ok">{message}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
-          {txHash ? <TxLink hash={txHash} /> : null}
-          {payout ? <p className="payout-banner" data-testid="payout">Instant payout {formatGhs(BigInt(payout))} KGHS</p> : null}
-          <div className="row">
-            <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
-            <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
-          </div>
-          <div className="meter">
-            <label>
-              Metres
-              <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
-            </label>
-            <label>
-              Wait seconds
-              <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
-            </label>
-          </div>
-          <Scanner onResult={applyScan} />
+          {!payNote && txHash ? <TxLink hash={txHash} /> : null}
+          <details className="fold">
+            <summary>Meter controls</summary>
+            <div className="row">
+              <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
+              <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
+            </div>
+            <div className="meter">
+              <label>
+                Metres
+                <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
+              </label>
+              <label>
+                Wait seconds
+                <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
+              </label>
+            </div>
+            <Scanner onResult={applyScan} />
+          </details>
         </div>
         <div className="stack">
           <section className="panel stack">
@@ -297,8 +353,12 @@ export function DriverPage() {
             <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
               {busy ? "Submitting…" : "Cash out to MoMo"}
             </button>
-            <p className="hint">Cash out runs Settlement withdraw, then writes a sandbox MoMo receipt. No real mobile-money transfer is sent.</p>
-            {receipt ? <CashoutReceipt result={receipt} /> : null}
+            <p className="hint">Cash out withdraws on Testnet, then writes a sandbox MoMo receipt. No real mobile-money transfer is sent.</p>
+            {receipt ? (
+              <SheetFrame open={cashSheet} onClose={() => setCashSheet(false)} labelledBy="cashout-title">
+                <CashoutReceipt result={receipt} />
+              </SheetFrame>
+            ) : null}
           </section>
         </div>
       </div>

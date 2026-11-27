@@ -91,6 +91,12 @@ export function DemoControl() {
     };
   }, [open, clients]);
 
+  useEffect(() => {
+    const shown = open && allowed;
+    document.documentElement.classList.toggle("demo-open", shown);
+    return () => document.documentElement.classList.remove("demo-open");
+  }, [open, allowed]);
+
   if (!allowed) return null;
 
   async function topUp() {
@@ -222,11 +228,12 @@ export function DemoControl() {
         className="button demo-toggle"
         type="button"
         data-testid="demo-toggle"
+        aria-label="Demo Control"
         aria-expanded={open}
         aria-controls="demo-control"
         onClick={() => setOpen((value) => !value)}
       >
-        Demo Control
+        Sandbox
       </button>
     </div>
   );
