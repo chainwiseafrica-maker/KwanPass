@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Glyph } from "../glyph";
-import { TransitCollage } from "../photos";
 
 const INTRO_KEY = "kwanpass-intro";
 
@@ -45,7 +44,6 @@ export function LandingPage() {
         </aside>
       ) : null}
       <section className="hero-stage">
-        <TransitCollage />
         <div className="hero-copy">
           <p className="eyebrow">One card for the ride</p>
           <h1>Bus, train, and taxi on a single balance.</h1>
@@ -99,13 +97,6 @@ export function LandingPage() {
           <span>Live fares, revenue, and network controls</span>
         </Link>
       </nav>
-      <footer className="photo-credit">
-        Photos: Aayalolo bus and the Accra station train by NanaYawBotar,{" "}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-        Yellow-corner taxi by Charlie,{" "}
-        <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.
-        Resized to WebP. Full credits are in CREDITS.md.
-      </footer>
     </main>
   );
 }
