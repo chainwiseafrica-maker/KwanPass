@@ -24,19 +24,23 @@ describe("demo signer", () => {
     expect(JSON.stringify(result.body)).toMatch(/100\.00 KGHS/);
   });
 
-  it("refuses admin routes when no token is configured", async () => {
+  it("refuses every admin route when no token is configured", async () => {
     const previous = process.env.ADMIN_TOKEN;
     delete process.env.ADMIN_TOKEN;
-    const result = await handleDemoApi(
-      "POST",
+    const routes = [
       "/api/demo/set-cfg",
-      JSON.stringify({ busFare: "1", trainFare: "1", dailyCap: "1", discountBps: 5000, windowSecs: "60" }),
-      "anything",
-    );
+      "/api/demo/set-split",
+      "/api/demo/set-tariff",
+      "/api/demo/block",
+      "/api/demo/register-validator",
+      "/api/demo/withdraw",
+      "/api/demo/withdraw-operator",
+    ];
+    const results = await Promise.all(routes.map((route) => handleDemoApi("POST", route, "{}", "anything")));
     if (previous === undefined) delete process.env.ADMIN_TOKEN;
     else process.env.ADMIN_TOKEN = previous;
-    expect(result.status).toBe(403);
-    expect(JSON.stringify(result.body)).toMatch(/disabled/);
+    expect(results.map((result) => result.status)).toEqual(routes.map(() => 403));
+    expect(results.every((result) => JSON.stringify(result.body).includes("disabled"))).toBe(true);
   });
 
   it("rejects a bad admin token and a card outside the demo range", async () => {

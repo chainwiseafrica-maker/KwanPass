@@ -30,6 +30,8 @@ import {
 } from "@kwanpass/clients";
 import { demoReady, demoTap, demoTapBatch } from "../api";
 import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { ALL_CARDS_EXHAUSTED, presentCapError } from "../fresh-card";
+import { ensureFreshCard } from "../fresh-session";
 import {
   loadLastBatch,
   loadLastSeq,
@@ -66,6 +68,7 @@ export function ValidatorPage() {
   const [mode, setMode] = useState<1 | 2>(1);
   const [km, setKm] = useState("3");
   const [cardText, setCardText] = useState(readDemoCard);
+  const [capGate, setCapGate] = useState<"checking" | "ready" | "exhausted">("checking");
   const [cacheText, setCacheText] = useState("1001,1002");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -105,6 +108,25 @@ export function ValidatorPage() {
       window.removeEventListener(OUTBOX_RESET_EVENT, onReset);
     };
   }, []);
+
+  useEffect(() => {
+    if (!clients || !demo) {
+      setCapGate("ready");
+      return;
+    }
+    let stop = false;
+    setCapGate("checking");
+    ensureFreshCard(clients)
+      .then((result) => {
+        if (!stop) setCapGate(result.exhausted ? "exhausted" : "ready");
+      })
+      .catch(() => {
+        if (!stop) setCapGate("ready");
+      });
+    return () => {
+      stop = true;
+    };
+  }, [clients, demo]);
 
   useEffect(() => {
     const on = () => setBrowserOnline(true);
@@ -208,7 +230,7 @@ export function ValidatorPage() {
       setSnapshot(next);
       await saveSnapshot(next);
     } catch (error) {
-      setReceipt({ ok: false, error: explainError(error, "fare") });
+      setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
     } finally {
       setBusy(false);
     }
@@ -253,7 +275,22 @@ export function ValidatorPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      const card = parseCardId(cardText);
+      let card = parseCardId(cardText);
+      if (demo && clients) {
+        try {
+          const fresh = await ensureFreshCard(clients);
+          if (fresh.exhausted) {
+            setReceipt({ ok: false, error: ALL_CARDS_EXHAUSTED });
+            return;
+          }
+          if (fresh.switched && cardText.trim() === String(fresh.from)) {
+            card = BigInt(fresh.card);
+            setCardText(String(fresh.card));
+          }
+        } catch {
+          // The chain probe failed. Charge the card the rider already has.
+        }
+      }
       writeDemoCard(card.toString());
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
@@ -288,7 +325,7 @@ export function ValidatorPage() {
         throw new Error("Connect a wallet or turn demo mode on.");
       }
     } catch (error) {
-      setReceipt({ ok: false, error: explainError(error, "fare") });
+      setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
     } finally {
       setBusy(false);
     }
@@ -358,7 +395,7 @@ export function ValidatorPage() {
       setSyncHash(lastHash);
       setSyncNote(`Synced ${submitted.length} taps, ${chargedCount} charged.`);
     } catch (error) {
-      setSyncBad(explainError(error, "fare"));
+      setSyncBad(presentCapError(explainError(error, "fare")));
     } finally {
       syncing.current = false;
       setBusy(false);
@@ -387,7 +424,7 @@ export function ValidatorPage() {
       setReplayLines(lines);
       setSyncNote("Re-sync finished. Duplicate tap means the tap was already settled.");
     } catch (error) {
-      setSyncBad(explainError(error, "fare"));
+      setSyncBad(presentCapError(explainError(error, "fare")));
     } finally {
       setBusy(false);
     }
@@ -430,8 +467,16 @@ export function ValidatorPage() {
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <div className="action-bar">
-            <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy} onClick={() => void tap()}>
-              {busy ? (chargingSlow ? "Waking the network…" : "Charging…") : effectiveOffline ? "Queue tap" : "Charge tap"}
+            <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => void tap()}>
+              {capGate === "checking" && demo
+                ? "Checking today's cap…"
+                : capGate === "exhausted" && demo
+                  ? "Daily cap used on every demo card"
+                  : busy
+                    ? (chargingSlow ? "Waking the network…" : "Charging…")
+                    : effectiveOffline
+                      ? "Queue tap"
+                      : "Charge tap"}
             </button>
           </div>
           <label className="check">

@@ -9,7 +9,7 @@ import {
   readSpentToday,
 } from "@kwanpass/clients";
 import { demoReady, initiateTopUp, paymentStatus } from "../api";
-import { apiPath } from "../endpoints";
+import { apiPath, signerPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard, OUTBOX_RESET_EVENT } from "../demo-card";
 import { hasPitchRoom, nextDemoCard } from "../fresh-card";
 import { clearOutbox } from "../offline-db";
@@ -32,6 +32,7 @@ export function DemoControl() {
   const [note, setNote] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [directTopUp, setDirectTopUp] = useState<boolean | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -69,6 +70,10 @@ export function DemoControl() {
         ]);
         if (stop) return;
         setHealth({ api, signer: signer ? "keys missing" : "ready" });
+        const signerHealth = await fetch(signerPath("/api/health")).then(async (response) => (
+          response.ok ? response.json() as Promise<{ directTopUp?: boolean }> : null
+        )).catch(() => null);
+        if (!stop) setDirectTopUp(signerHealth?.directTopUp === true);
       } catch {
         if (!stop) setHealth({ api: "unreachable", signer: "unknown" });
       }
@@ -211,8 +216,13 @@ export function DemoControl() {
             />
           </label>
           <button className="button" type="button" data-testid="demo-topup" disabled={busy !== null} onClick={() => void topUp()}>
-            {busy === "topup" ? "Topping up…" : "Top up 50 KGHS"}
+            {busy === "topup" ? "Topping up…" : "Sandbox top up 50 KGHS"}
           </button>
+          {directTopUp === false ? (
+            <p className="hint" data-testid="demo-topup-note">
+              Direct pool top-up is off on this host. This button uses the sandbox MoMo path. It does not call the locked route.
+            </p>
+          ) : null}
           <button className="button secondary" type="button" data-testid="demo-fresh" disabled={busy !== null} onClick={() => void pickFresh()}>
             {busy === "fresh" ? "Checking caps…" : "Pick fresh card"}
           </button>

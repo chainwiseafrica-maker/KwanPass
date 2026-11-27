@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { explorerTx } from "@kwanpass/clients";
+import { explorerTx } from "@kwanpass/clients/network";
 
 export function Shell({ role, title, lede, children }: { role: string; title: string; lede: string; children: ReactNode }) {
   return (

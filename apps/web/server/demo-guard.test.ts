@@ -31,7 +31,8 @@ describe("demo guard", () => {
   });
 
   it("reads the client address and the allowed origin", () => {
-    expect(clientAddress("203.0.113.5, 10.0.0.1", "127.0.0.1")).toBe("203.0.113.5");
+    expect(clientAddress("203.0.113.5, 10.0.0.1", "127.0.0.1")).toBe("10.0.0.1");
+    expect(clientAddress("spoofed.example, 203.0.113.5", "127.0.0.1")).toBe("203.0.113.5");
     expect(clientAddress(undefined, "127.0.0.1")).toBe("127.0.0.1");
     expect(originAllowed("https://kwanpass-web.onrender.com/", ["kwanpass-web.onrender.com"])).toBe(
       "https://kwanpass-web.onrender.com",
@@ -41,8 +42,15 @@ describe("demo guard", () => {
 
   it("disables admin routes until a token matches", () => {
     expect(isAdminRoute("/api/demo/set-cfg")).toBe(true);
+    expect(isAdminRoute("/api/demo/set-split")).toBe(true);
+    expect(isAdminRoute("/api/demo/set-tariff")).toBe(true);
+    expect(isAdminRoute("/api/demo/block")).toBe(true);
+    expect(isAdminRoute("/api/demo/register-validator")).toBe(true);
     expect(isAdminRoute("/api/demo/withdraw")).toBe(true);
+    expect(isAdminRoute("/api/demo/withdraw-operator")).toBe(true);
     expect(isAdminRoute("/api/demo/tap")).toBe(false);
+    expect(isAdminRoute("/api/demo/tap-batch")).toBe(false);
+    expect(isAdminRoute("/api/demo/pay-trip")).toBe(false);
     expect(adminAccess(undefined, {})).toBe("disabled");
     expect(adminAccess("nope", { ADMIN_TOKEN: "pitch-token" })).toBe("denied");
     expect(adminAccess("pitch-token", { ADMIN_TOKEN: "pitch-token" })).toBe("ok");

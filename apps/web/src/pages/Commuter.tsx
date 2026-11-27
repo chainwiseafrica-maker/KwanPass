@@ -16,6 +16,7 @@ import {
 import { initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { ensureFreshCard } from "../fresh-session";
 import { useClients } from "../useClients";
 import { SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
@@ -44,6 +45,7 @@ export function CommuterPage() {
   const [pressed, setPressed] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
+  const [creditedGhs, setCreditedGhs] = useState<string | null>(null);
   const [qr, setQr] = useState("");
   const [ghs, setGhs] = useState("50");
   const [demoCap, setDemoCap] = useState<string | null>(null);
@@ -103,8 +105,12 @@ export function CommuterPage() {
     };
   }, [clients, card]);
 
-  function applyCard(value: string) {
-    const parsed = parseCardId(value);
+  useEffect(() => {
+    if (!clients) return;
+    void ensureFreshCard(clients).catch(() => undefined);
+  }, [clients]);
+
+  function applyCard(value: string) {    const parsed = parseCardId(value);
     setCardText(parsed.toString());
     setCard(parsed);
     setBad(null);
@@ -157,6 +163,7 @@ export function CommuterPage() {
         if (status.status === "credited" && status.tx_hash) {
           setPhase("confirmed");
           setTopUpSheet(true);
+          setCreditedGhs(ghs);
           setCelebrate(true);
           window.setTimeout(() => setCelebrate(false), 1700);
           setTxHash(status.tx_hash);
@@ -241,7 +248,9 @@ export function CommuterPage() {
               </svg>
             </span>
             <span className="ready-chip" aria-hidden="true">Ready to tap</span>
-            <span className="success-veil" aria-hidden="true">+{ghs} KGHS credited</span>
+            {phase === "confirmed" && celebrate && creditedGhs && txHash ? (
+              <span className="success-veil">+{creditedGhs} KGHS credited</span>
+            ) : null}
             <span className="kente-mini" aria-hidden="true" />
           </button>
           </div>
@@ -265,13 +274,14 @@ export function CommuterPage() {
             )
           ) : null}
           <CapMeter spent={spent} cap={dailyCap} />
+          <TransferCallout saved={trips.find((entry) => entry.discounted)?.amount ?? null} />
           <details className="fold switch-card">
             <summary>Use another card</summary>
             <label>
               Card number
               <input data-testid="card-input" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
             </label>
-            <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Switch card</button>
+            <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Use card</button>
           </details>
         </div>
         <div className="stack">
@@ -313,7 +323,7 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added {ghs} KGHS</h2>
+                <h2 id="topup-title">Added {creditedGhs ?? ghs} KGHS</h2>
                 <p><span className="badge">Sandbox</span></p>
                 <dl>
                   <dt>Amount</dt>
@@ -360,6 +370,21 @@ export function CommuterPage() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+export function TransferCallout({ saved }: { saved: bigint | null }) {
+  return (
+    <aside className="transfer-callout" data-testid="transfer-callout">
+      <p className="eyebrow">Bus to train</p>
+      <h2>Transfer discount applied by the contract</h2>
+      <p>
+        {saved !== null
+          ? `The latest discounted train fare on this card was ${formatGhs(saved)} KGHS. FareEngine applied the discount because a bus tap was still inside the hour.`
+          : "Tap a bus, then a train within the hour. FareEngine charges half the train fare. This phone does not calculate it."}
+      </p>
+      <p className="hint">Bus and train share a 20 KGHS cap. A taxi is charged in full and does not use that cap.</p>
+    </aside>
   );
 }
 
