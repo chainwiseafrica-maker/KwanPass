@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   explorerTx,
   formatGhs,
@@ -18,6 +18,8 @@ import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
+
+const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
 
 const empty: TodaySummary = {
   busTaps: 0,
@@ -61,7 +63,7 @@ const lockedAdmin = [
   ["Validator", "Which account may charge a bus or train tap."],
   ["Split", "How each fare is divided, in basis points."],
   ["Card block", "Stop a lost card from paying."],
-  ["Operator withdraw", "Pull the operator's pending KGHS."],
+  ["Operator withdraw", "On-chain withdraw stays off the public demo. It needs the admin token."],
 ] as const;
 
 function LockedAdmin() {
@@ -200,6 +202,9 @@ export function OpsPage() {
                 </li>
               ))}
             </ul>
+            <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
+              <SettlementBoard feed={feed} />
+            </Suspense>
         </section>
         <div className="stack">
           <section className="panel stack">

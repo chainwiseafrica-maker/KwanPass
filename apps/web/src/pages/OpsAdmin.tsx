@@ -18,14 +18,6 @@ import {
   TESTNET_PASSPHRASE,
   type KwanpassClients,
 } from "@kwanpass/clients";
-import {
-  demoBlock,
-  demoOperatorWithdraw,
-  demoRegisterValidator,
-  demoSetCfg,
-  demoSetSplit,
-  demoSetTariff,
-} from "../api";
 import { walletSigner } from "../wallet";
 import { Banner, TxLink } from "./Shell";
 
@@ -37,6 +29,10 @@ interface Props {
 }
 
 type Notice = { ok: boolean; text: string; hash?: string } | null;
+
+function publicDemoBlocked(): never {
+  throw new Error("On-chain admin actions stay off the public demo. The signer route needs an admin token.");
+}
 
 function whole(value: string, label: string): number {
   const parsed = Number(value);
@@ -137,16 +133,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
         window_secs: BigInt(whole(windowMin, "Window")) * 60n,
       };
       await run(async () => {
-        if (demo) {
-          const sent = await demoSetCfg({
-            busFare: cfg.bus_fare.toString(),
-            trainFare: cfg.train_fare.toString(),
-            dailyCap: cfg.daily_cap.toString(),
-            discountBps: cfg.discount_bps,
-            windowSecs: cfg.window_secs.toString(),
-          });
-          return sent.txHash;
-        }
+        if (demo) publicDemoBlocked();
         const sent = await submitSetCfg(clients, adminSigner(), cfg);
         return sent.hash;
       });
@@ -157,16 +144,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
       const mode = clients.config.tariff.mode;
       const amounts = { base: parseGhs(base), perKm: parseGhs(perKm), perMin: parseGhs(perMin) };
       await run(async () => {
-        if (demo) {
-          const sent = await demoSetTariff({
-            version,
-            mode,
-            base: amounts.base.toString(),
-            perKm: amounts.perKm.toString(),
-            perMinWait: amounts.perMin.toString(),
-          });
-          return sent.txHash;
-        }
+        if (demo) publicDemoBlocked();
         const sent = await submitSetTariff(clients, adminSigner(), version, mode, amounts.base, amounts.perKm, amounts.perMin);
         return sent.hash;
       }, "taxi");
@@ -174,10 +152,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
     }
     if (review === "validator") {
       await run(async () => {
-        if (demo) {
-          const sent = await demoRegisterValidator({ validator, operator, active });
-          return sent.txHash;
-        }
+        if (demo) publicDemoBlocked();
         const sent = await submitRegisterValidator(clients, adminSigner(), validator, operator, active);
         return sent.hash;
       });
@@ -191,10 +166,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
         platformBps: whole(platformBps, "Platform share"),
       };
       await run(async () => {
-        if (demo) {
-          const sent = await demoSetSplit({ operator: splitOperator, ...split });
-          return sent.txHash;
-        }
+        if (demo) publicDemoBlocked();
         const sent = await submitSetSplit(clients, adminSigner(), splitOperator, split);
         return sent.hash;
       }, "settlement");
@@ -203,10 +175,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
     if (review === "block" || review === "unblock") {
       const blocked = review === "block";
       await run(async () => {
-        if (demo) {
-          const sent = await demoBlock(card, blocked);
-          return sent.txHash;
-        }
+        if (demo) publicDemoBlocked();
         const sent = await submitBlock(clients, adminSigner(), BigInt(card), blocked);
         return sent.hash;
       });
@@ -215,8 +184,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
     if (review === "withdraw") {
       await run(async () => {
         if (demo) {
-          const sent = await demoOperatorWithdraw();
-          return sent.txHash;
+          throw new Error("On-chain withdraw stays off the public demo. The signer route needs an admin token.");
         }
         if (!address) throw new Error("Connect the wallet that should withdraw.");
         const sent = await submitWithdraw(clients, walletSigner(address, TESTNET_PASSPHRASE));
@@ -303,7 +271,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
 
       <details className="fold">
         <summary>Operator withdraw</summary>
-        <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} KGHS. Demo mode signs as the operator account.</p>
+        <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} KGHS. On-chain withdraw stays off the public demo. It needs the admin token.</p>
         <button className="button" type="button" data-testid="ops-withdraw" disabled={busy} onClick={() => setReview("withdraw")}>Review withdraw</button>
       </details>
       </div>

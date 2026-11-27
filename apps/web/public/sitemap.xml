@@ -5,4 +5,8 @@
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url><loc>https://kwanpass-web-rpq9.onrender.com/commuter</loc></url>
+  <url><loc>https://kwanpass-web-rpq9.onrender.com/validator</loc></url>
+  <url><loc>https://kwanpass-web-rpq9.onrender.com/driver</loc></url>
+  <url><loc>https://kwanpass-web-rpq9.onrender.com/ops</loc></url>
 </urlset>

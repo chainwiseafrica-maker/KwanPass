@@ -62,6 +62,11 @@ is already spent. This is a product decision from the team, not an oversight:
 a metered trip is priced by distance and waiting time, so capping it would
 block long rides outright.
 
+The public demo keeps cards 1001 through 1040. On load the app moves to the
+next card that still has room for a bus fare plus a discounted train fare.
+When all forty are spent, the screen says the cap resets at 00:00 UTC. The
+contract rule is unchanged: the day key is `timestamp / 86400`.
+
 The 50% train discount applies when a train tap on a card happens at ledger
 time `t` and that card has a bus tap at `t0` with `t >= t0` and
 `t - t0 <= window_secs` (default 3600). The window is measured from the latest

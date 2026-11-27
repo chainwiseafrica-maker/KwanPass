@@ -744,7 +744,72 @@ body:has(.sheet-scrim) { overflow: hidden; }
   background: #fff;
 }
 
-.cap-head strong { font-variant-numeric: tabular-nums; font-family: var(--display); font-size: var(--text-xl); }
+.cap-head strong { font-variant-numeric: tabular-nums; font-family: var(--display); font-size: clamp(1.6rem, 4vw, 2rem); color: var(--gold); }
+.fresh-banner { grid-column: 1 / -1; margin: 0; }
+.transfer-callout {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  border: 1px solid rgba(243, 212, 138, 0.55);
+  background:
+    linear-gradient(165deg, rgba(243, 212, 138, 0.16), transparent 48%),
+    var(--card);
+}
+.transfer-callout h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 3vw, 1.7rem);
+  line-height: 1.15;
+}
+.transfer-callout p { margin: 0; }
+.split-glass {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(243, 212, 138, 0.38);
+  background:
+    linear-gradient(160deg, rgba(52, 199, 132, 0.16), transparent 42%),
+    linear-gradient(320deg, rgba(243, 212, 138, 0.12), transparent 46%),
+    rgba(4, 18, 12, 0.72);
+  box-shadow: inset 0 1px 0 rgba(246, 241, 228, 0.08);
+}
+.split-glass header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.split-glass header span { color: var(--gold); font-weight: 800; font-size: var(--text-sm); }
+.split-glass header strong { font-family: var(--display); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.split-glass ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.split-glass li {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.split-glass li strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.split-track {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.split-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--green-mid), var(--gold));
+}
+.split-glass a { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.not-found { display: grid; gap: var(--space-3); align-content: start; justify-items: start; padding-top: var(--space-6); }
+.not-found h1 { margin: 0; }
+.not-found .button { min-width: min(100%, 16rem); }
 .cap-track {
   height: 14px;
   border-radius: 999px;

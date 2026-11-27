@@ -1,9 +1,15 @@
 import { apiPath, signerPath } from "./endpoints";
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+function idempotencyKey(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return `kp${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+async function post<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
   const payload = (await response.json()) as { error?: string };
@@ -127,7 +133,7 @@ export interface TopUpStart {
 }
 
 export function initiateTopUp(body: { card: string; amount: string; method: "momo" | "card" }): Promise<TopUpStart> {
-  return post(signerPath("/api/topup/initiate"), body);
+  return post(signerPath("/api/topup/initiate"), body, { "idempotency-key": idempotencyKey() });
 }
 
 export function paymentStatus(ref: string): Promise<TopUpStart> {
@@ -153,7 +159,7 @@ export interface CashoutResult {
 }
 
 export function requestCashout(body: { role: "driver" | "operator"; phone: string }): Promise<CashoutResult> {
-  return post(signerPath("/api/cashout"), body);
+  return post(signerPath("/api/cashout"), body, { "idempotency-key": idempotencyKey() });
 }
 
 export async function demoReady(): Promise<string | null> {

@@ -18,7 +18,7 @@ import {
   withdrawnTotal,
   type MeterSample,
 } from "@kwanpass/clients";
-import { demoPayTrip, demoReady, demoWithdraw, requestCashout, type CashoutResult } from "../api";
+import { demoPayTrip, demoReady, requestCashout, type CashoutResult } from "../api";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
@@ -184,10 +184,8 @@ export function DriverPage() {
     setBad(null);
     try {
       if (demo) {
-        const result = await demoWithdraw();
-        setPending(BigInt(result.pending));
-        setTxHash(result.txHash);
-        setMessage(`Withdrew ${formatGhs(BigInt(result.amount))} KGHS.`);
+        setBad("On-chain withdraw stays off the public demo. The signer route needs an admin token.");
+        return;
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const sent = await submitWithdraw(clients, signer);
@@ -342,7 +340,7 @@ export function DriverPage() {
               </div>
             </div>
             {demo ? (
-              <p className="hint">On-chain withdraw stays off the public demo. Cash out still writes the sandbox receipt.</p>
+              <p className="hint" data-testid="withdraw-locked">On-chain withdraw stays off the public demo. The signer route needs an admin token. Cash out still writes the sandbox receipt.</p>
             ) : (
               <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
             )}

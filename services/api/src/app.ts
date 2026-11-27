@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { z } from "zod";
@@ -105,9 +105,40 @@ export function createApp(deps: AppDeps): Server {
       "access-control-allow-origin": normalized,
       vary: "Origin",
       "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type, x-kwanpass-timestamp, x-kwanpass-signature",
+      "access-control-allow-headers": "content-type, x-kwanpass-timestamp, x-kwanpass-signature, idempotency-key",
       "access-control-max-age": "600",
     };
+  }
+
+  const idempotencyPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/;
+
+  async function withIdempotency(
+    req: IncomingMessage,
+    scope: string,
+    raw: string,
+    run: () => Promise<{ status: number; body: Record<string, unknown> }>,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    const provided = (header(req, "idempotency-key") || header(req, "x-idempotency-key") || "").trim();
+    if (!provided) throw new ApiError(400, "Send an Idempotency-Key header so a retry cannot run twice.");
+    if (!idempotencyPattern.test(provided)) throw new ApiError(400, "The Idempotency-Key header is not valid.");
+    const hash = createHash("sha256").update(`${scope}\n${raw}`).digest("hex");
+    const begun = deps.store.beginIdempotency(provided, scope, hash, now());
+    if (begun.kind === "conflict") {
+      throw new ApiError(409, "That Idempotency-Key was already used for a different request.");
+    }
+    if (begun.kind === "busy") throw new ApiError(409, "That request is already running.");
+    if (begun.kind === "done") {
+      const stored = JSON.parse(begun.body) as Record<string, unknown>;
+      return { status: begun.status, body: { ...stored, replay: true } };
+    }
+    try {
+      const result = await run();
+      deps.store.finishIdempotency(provided, result.status, JSON.stringify(result.body));
+      return result;
+    } catch (error) {
+      deps.store.dropIdempotency(provided);
+      throw error;
+    }
   }
 
   async function credit(row: PaymentRow): Promise<WebhookResult> {
@@ -234,35 +265,41 @@ export function createApp(deps: AppDeps): Server {
         const card = parseCardId(String(parsed.data.card));
         const amount = parseGhs(String(parsed.data.amount));
         if (amount <= 0n || amount > MAX_TOPUP) throw new ApiError(400, "Enter an amount between 0.0000001 and 10000 KGHS.");
-        if (deps.demo) await enforceDemoTopUp(deps, card.toString(), amount, now);
-        const created = now();
-        const paymentRef = `kp_${randomBytes(12).toString("hex")}`;
-        const row: PaymentRow = {
-          payment_ref: paymentRef,
-          card: card.toString(),
-          amount: amount.toString(),
-          method: parsed.data.method,
-          status: "pending",
-          tx_hash: null,
-          created_at: created,
-          updated_at: created,
-          detail: null,
-        };
-        deps.store.insertPayment(row);
-        let confirmation = `${deps.publicBaseUrl}/sandbox/pay/${paymentRef}`;
-        let sandbox = true;
-        if (deps.sep24) {
-          const started = await deps.sep24.start({ paymentRef, amount: formatGhs(amount) });
-          if ("url" in started) {
-            confirmation = started.url;
-            sandbox = false;
-            log("info", "topup.sep24", { payment_ref: paymentRef });
-          } else {
-            log("warn", "topup.sep24_fallback", { payment_ref: paymentRef, reason: started.error });
+        const outcome = await withIdempotency(req, "topup", raw, async () => {
+          if (deps.demo) await enforceDemoTopUp(deps, card.toString(), amount, now);
+          const created = now();
+          const paymentRef = `kp_${randomBytes(12).toString("hex")}`;
+          const row: PaymentRow = {
+            payment_ref: paymentRef,
+            card: card.toString(),
+            amount: amount.toString(),
+            method: parsed.data.method,
+            status: "pending",
+            tx_hash: null,
+            created_at: created,
+            updated_at: created,
+            detail: null,
+          };
+          deps.store.insertPayment(row);
+          let confirmation = `${deps.publicBaseUrl}/sandbox/pay/${paymentRef}`;
+          let sandbox = true;
+          if (deps.sep24) {
+            const started = await deps.sep24.start({ paymentRef, amount: formatGhs(amount) });
+            if ("url" in started) {
+              confirmation = started.url;
+              sandbox = false;
+              log("info", "topup.sep24", { payment_ref: paymentRef });
+            } else {
+              log("warn", "topup.sep24_fallback", { payment_ref: paymentRef, reason: started.error });
+            }
           }
-        }
-        log("info", "topup.initiated", { payment_ref: paymentRef, card: row.card, method: row.method, sandbox });
-        return send(res, 201, { ...publicPayment(row, deps.publicBaseUrl), confirmation_url: confirmation, sandbox }, "application/json; charset=utf-8", extra);
+          log("info", "topup.initiated", { payment_ref: paymentRef, card: row.card, method: row.method, sandbox });
+          return {
+            status: 201,
+            body: { ...publicPayment(row, deps.publicBaseUrl), confirmation_url: confirmation, sandbox },
+          };
+        });
+        return send(res, outcome.status, outcome.body, "application/json; charset=utf-8", extra);
       }
 
       if (method === "POST" && path === "/api/webhooks/payment") {
@@ -276,55 +313,61 @@ export function createApp(deps: AppDeps): Server {
         verifySignature(deps.webhookSecret, header(req, "x-kwanpass-timestamp"), header(req, "x-kwanpass-signature"), raw, Math.floor(now() / 1000));
         const parsed = cashoutSchema.safeParse(readJson(raw));
         if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Check the cash-out request.");
-        let sent: { hash: string; amount: bigint; recipient: string };
-        try {
-          sent = await deps.chain.withdraw(parsed.data.role);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Withdraw failed.";
-          log("warn", "cashout.rejected", { role: parsed.data.role });
-          throw new ApiError(/nothing|reject|auth|balance|configured/i.test(message) ? 400 : 502, publicChainError(message));
-        }
-        const payoutRef = `po_${randomBytes(12).toString("hex")}`;
-        deps.store.insertPayout({
-          payout_ref: payoutRef,
-          role: parsed.data.role,
-          recipient: sent.recipient,
-          phone: parsed.data.phone,
-          amount: sent.amount.toString(),
-          tx_hash: sent.hash,
-          created_at: now(),
-        });
-        log("info", "cashout.recorded", {
-          payout_ref: payoutRef,
-          role: parsed.data.role,
-          tx_hash: sent.hash,
-          phone_last4: parsed.data.phone.slice(-4),
-        });
-        return send(res, 200, {
-          ok: true,
-          sandbox: true,
-          role: parsed.data.role,
-          payout_ref: payoutRef,
-          phone: parsed.data.phone,
-          amount: sent.amount.toString(),
-          tx_hash: sent.hash,
-          recipient: sent.recipient,
-          receipt: {
-            title: "Sandbox MoMo payout",
-            network: "MTN MoMo TEST",
-            reference: payoutRef,
-            amount_stroops: sent.amount.toString(),
+        const outcome = await withIdempotency(req, "cashout", raw, async () => {
+          let sent: { hash: string; amount: bigint; recipient: string };
+          try {
+            sent = await deps.chain.withdraw(parsed.data.role);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Withdraw failed.";
+            log("warn", "cashout.rejected", { role: parsed.data.role });
+            throw new ApiError(/nothing|reject|auth|balance|configured/i.test(message) ? 400 : 502, publicChainError(message));
+          }
+          const payoutRef = `po_${randomBytes(12).toString("hex")}`;
+          deps.store.insertPayout({
+            payout_ref: payoutRef,
+            role: parsed.data.role,
+            recipient: sent.recipient,
+            phone: parsed.data.phone,
+            amount: sent.amount.toString(),
             tx_hash: sent.hash,
-          },
-        }, "application/json; charset=utf-8", extra);
+            created_at: now(),
+          });
+          log("info", "cashout.recorded", {
+            payout_ref: payoutRef,
+            role: parsed.data.role,
+            tx_hash: sent.hash,
+            phone_last4: parsed.data.phone.slice(-4),
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              sandbox: true,
+              role: parsed.data.role,
+              payout_ref: payoutRef,
+              phone: parsed.data.phone,
+              amount: sent.amount.toString(),
+              tx_hash: sent.hash,
+              recipient: sent.recipient,
+              receipt: {
+                title: "Sandbox MoMo payout",
+                network: "MTN MoMo TEST",
+                reference: payoutRef,
+                amount_stroops: sent.amount.toString(),
+                tx_hash: sent.hash,
+              },
+            },
+          };
+        });
+        return send(res, outcome.status, outcome.body, "application/json; charset=utf-8", extra);
       }
 
       const sandboxMatch = /^\/sandbox\/pay\/(kp_[a-f0-9]{24})$/.exec(path);
       if (sandboxMatch && (method === "GET" || method === "POST")) {
         const ref = sandboxMatch[1] ?? "";
         const row = deps.store.getPayment(ref);
-        if (!row) return send(res, 404, sandboxMissing(), "text/html; charset=utf-8", extra);
-        if (method === "GET") return send(res, 200, sandboxPage(row, null, null), "text/html; charset=utf-8", extra);
+        if (!row) return send(res, 404, sandboxMissing(), "text/html; charset=utf-8", extra, [...origins]);
+        if (method === "GET") return send(res, 200, sandboxPage(row, null, null), "text/html; charset=utf-8", extra, [...origins]);
         const form = new URLSearchParams(await readBody(req));
         const action = form.get("action") ?? "approve";
         if (row.method === "card" && action === "tokenize") {
@@ -332,15 +375,15 @@ export function createApp(deps: AppDeps): Server {
           const expiry = form.get("expiry") ?? "";
           const cvv = form.get("cvv") ?? "";
           if (!validTestPan(pan) || !validExpiry(expiry) || !validCvv(cvv)) {
-            return send(res, 400, sandboxPage(row, "Use test card 4242424242424242, an expiry like 12/30, and a 3-digit code.", null), "text/html; charset=utf-8", extra);
+            return send(res, 400, sandboxPage(row, "Use test card 4242424242424242, an expiry like 12/30, and a 3-digit code.", null), "text/html; charset=utf-8", extra, [...origins]);
           }
-          return send(res, 200, sandboxPage(row, null, testCardToken(row.payment_ref, pan)), "text/html; charset=utf-8", extra);
+          return send(res, 200, sandboxPage(row, null, testCardToken(row.payment_ref, pan)), "text/html; charset=utf-8", extra, [...origins]);
         }
         if (row.method === "momo" && !validMomoPhone(form.get("phone") ?? "")) {
-          return send(res, 400, sandboxPage(row, "Enter an MTN MoMo test number, for example 0244123456.", null), "text/html; charset=utf-8", extra);
+          return send(res, 400, sandboxPage(row, "Enter an MTN MoMo test number, for example 0244123456.", null), "text/html; charset=utf-8", extra, [...origins]);
         }
         if (row.method === "card" && !(form.get("token") ?? "").startsWith("tok_test_")) {
-          return send(res, 400, sandboxPage(row, "Create a test token before approving the charge.", null), "text/html; charset=utf-8", extra);
+          return send(res, 400, sandboxPage(row, "Create a test token before approving the charge.", null), "text/html; charset=utf-8", extra, [...origins]);
         }
         const payload = JSON.stringify({
           payment_ref: row.payment_ref,
@@ -358,7 +401,7 @@ export function createApp(deps: AppDeps): Server {
           null,
           null,
         );
-        return send(res, 200, page, "text/html; charset=utf-8", extra);
+        return send(res, 200, page, "text/html; charset=utf-8", extra, [...origins]);
       }
 
       return send(res, 404, { error: "Not found." }, "application/json; charset=utf-8", extra);
@@ -409,13 +452,24 @@ function normalizeOrigin(value: string): string {
   return `https://${trimmed}`;
 }
 
-function clientIp(req: IncomingMessage): string {
-  const forwarded = header(req, "x-forwarded-for");
+/**
+ * The right-most hop is the address the edge proxy appended. Everything to
+ * its left was supplied by the client and must not key a limit.
+ */
+export function clientAddress(forwarded: string | undefined, socket: string | undefined): string {
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const hops = forwarded
+      .split(",")
+      .map((hop) => hop.trim())
+      .filter((hop) => hop.length > 0);
+    const last = hops[hops.length - 1];
+    if (last) return last;
   }
-  return req.socket.remoteAddress ?? "local";
+  return socket || "local";
+}
+
+function clientIp(req: IncomingMessage): string {
+  return clientAddress(header(req, "x-forwarded-for"), req.socket.remoteAddress);
 }
 
 function redact(message: string): string {
@@ -467,12 +521,25 @@ function send(
   body: unknown,
   type = "application/json; charset=utf-8",
   extra: Record<string, string> = {},
+  embedOrigins?: readonly string[],
 ): void {
   const payload = type.startsWith("application/json") ? JSON.stringify(body) : String(body);
+  const ancestors = embedOrigins && embedOrigins.length > 0 ? embedOrigins.join(" ") : "'none'";
+  const framed = embedOrigins
+    ? {
+        "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors ${ancestors}; base-uri 'none'; form-action 'self'`,
+      }
+    : {
+        "x-frame-options": "DENY",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+      };
   res.writeHead(status, {
     "content-type": type,
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": "geolocation=(), microphone=(), camera=()",
+    ...framed,
     ...extra,
   });
   res.end(payload);

@@ -65,6 +65,14 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 
 Transaction hashes from setup and the canonical rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw) for these ids. It needs the local Testnet identities.
 
+Live Testnet rides, each linked on Stellar Expert:
+
+- [Bus tap](https://stellar.expert/explorer/testnet/tx/96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1) `96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1`
+- [Train tap with the transfer discount](https://stellar.expert/explorer/testnet/tx/1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0) `1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0`
+- [40-tap batch](https://stellar.expert/explorer/testnet/tx/adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4) `adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4`
+- [Replay, all duplicates](https://stellar.expert/explorer/testnet/tx/4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3) `4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3`
+- [Taxi 21.60 KGHS, driver paid 21.06](https://stellar.expert/explorer/testnet/tx/1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5) `1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5`
+
 ## Run locally
 
 Requirements: Node.js 22, pnpm 10, and the canonical `demo.env` kept outside this repo.

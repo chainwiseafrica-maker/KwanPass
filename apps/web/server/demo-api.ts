@@ -44,7 +44,11 @@ function json(status: number, body: unknown): { status: number; body: unknown } 
   return { status, body };
 }
 
-async function forwardSigned(pathname: string, rawBody: string): Promise<{ status: number; body: unknown }> {
+async function forwardSigned(
+  pathname: string,
+  rawBody: string,
+  idempotencyKey?: string,
+): Promise<{ status: number; body: unknown }> {
   let secret = "";
   try {
     secret = loadWebhookSecret();
@@ -59,6 +63,7 @@ async function forwardSigned(pathname: string, rawBody: string): Promise<{ statu
       "content-type": "application/json",
       "x-kwanpass-timestamp": timestamp,
       "x-kwanpass-signature": signBody(secret, timestamp, rawBody),
+      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
     },
     body: rawBody,
   });
@@ -97,21 +102,25 @@ function rejectForeignCard(card: bigint): { status: number; body: unknown } | nu
   return json(403, { error: "That card is outside the public demo range." });
 }
 
+function refuseAdmin(pathname: string, adminHeader: string | undefined): { status: number; body: unknown } | null {
+  if (!isAdminRoute(pathname)) return null;
+  const access = adminAccess(adminHeader);
+  if (access === "disabled") return json(403, { error: "Admin routes are disabled." });
+  if (access === "denied") return json(403, { error: "Admin token was rejected." });
+  return null;
+}
+
 export async function handleDemoApi(
   method: string,
   pathname: string,
   rawBody: string,
   adminHeader?: string,
+  idempotencyKey?: string,
 ): Promise<{ status: number; body: unknown }> {
   try {
-    if (method === "POST" && isAdminRoute(pathname)) {
-      const access = adminAccess(adminHeader);
-      if (access === "disabled") {
-        return json(403, { error: "Admin routes are disabled." });
-      }
-      if (access === "denied") {
-        return json(403, { error: "Admin token was rejected." });
-      }
+    if (method === "POST") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
     }
     if (method === "GET" && pathname === "/api/health") {
       const cap = demoMaxTopUp();
@@ -120,6 +129,7 @@ export async function handleDemoApi(
         network: "testnet",
         demo: cap !== null,
         ...(cap !== null ? { maxTopUp: formatGhs(cap) } : {}),
+        directTopUp: process.env.ALLOW_DEMO_TOPUP === "1",
       });
     }
     if (method === "GET" && pathname === "/api/demo/ready") {
@@ -130,10 +140,10 @@ export async function handleDemoApi(
     if (method === "POST" && pathname === "/api/topup/initiate") {
       const limited = topUpOverCap(rawBody, "amount");
       if (limited) return json(400, { error: limited });
-      return forwardSigned(pathname, rawBody);
+      return forwardSigned(pathname, rawBody, idempotencyKey);
     }
     if (method === "POST" && pathname === "/api/cashout") {
-      return forwardSigned(pathname, rawBody);
+      return forwardSigned(pathname, rawBody, idempotencyKey);
     }
     if (method !== "POST") return json(404, { error: "Not found." });
 
@@ -159,6 +169,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/block") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const card = parseCardId(asString(body, "card"));
       const blocked = body.blocked === true;
@@ -217,6 +229,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/withdraw") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.driver, defaultNetwork.networkPassphrase);
       const sent = await submitWithdraw(clients, signer);
@@ -229,6 +243,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/withdraw-operator") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.operator, defaultNetwork.networkPassphrase);
       const sent = await submitWithdraw(clients, signer);
@@ -276,6 +292,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-cfg") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetCfg(clients, signer, {
@@ -289,6 +307,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-tariff") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetTariff(
@@ -304,6 +324,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/register-validator") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitRegisterValidator(
@@ -317,6 +339,8 @@ export async function handleDemoApi(
     }
 
     if (pathname === "/api/demo/set-split") {
+      const refused = refuseAdmin(pathname, adminHeader);
+      if (refused) return refused;
       const keys = requireSecrets();
       const signer = signerFromSecret(keys.admin, defaultNetwork.networkPassphrase);
       const sent = await submitSetSplit(clients, signer, asString(body, "operator"), {

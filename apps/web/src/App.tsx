@@ -1,7 +1,9 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
+import { FreshCardBanner } from "./fresh-card-banner";
 import { TabBar } from "./nav";
 import { LandingPage } from "./pages/Landing";
+import { NotFoundPage } from "./pages/NotFound";
 
 const DemoControl = lazy(() => import("./pages/DemoControl").then((mod) => ({ default: mod.DemoControl })));
 
@@ -22,6 +24,7 @@ export function App() {
       <div className="kente" />
       <div className="mast">
         <p className="testnet-flag" role="status">Stellar Testnet · sandbox KGHS is not real money</p>
+        <FreshCardBanner />
         <Suspense fallback={null}>
           <DemoControl />
         </Suspense>
@@ -35,6 +38,7 @@ export function App() {
             <Route path="/validator" element={<ValidatorPage />} />
             <Route path="/driver" element={<DriverPage />} />
             <Route path="/ops" element={<OpsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </div>
