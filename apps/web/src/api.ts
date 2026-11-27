@@ -165,5 +165,5 @@ export function requestCashout(body: { role: "driver" | "operator"; phone: strin
 export async function demoReady(): Promise<string | null> {
   const response = await fetch(signerPath("/api/demo/ready"));
   const payload = (await response.json()) as { ok?: boolean; error?: string };
-  return payload.ok ? null : payload.error || "Demo mode is not configured.";
+  return payload.ok ? null : payload.error || "The signer is not available.";
 }

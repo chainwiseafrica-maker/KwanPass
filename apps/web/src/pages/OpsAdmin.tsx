@@ -31,7 +31,7 @@ interface Props {
 type Notice = { ok: boolean; text: string; hash?: string } | null;
 
 function publicDemoBlocked(): never {
-  throw new Error("On-chain admin actions stay off the public demo. The signer route needs an admin token.");
+  throw new Error("These changes need the operator wallet.");
 }
 
 function whole(value: string, label: string): number {
@@ -119,7 +119,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
   }
 
   function adminSigner() {
-    if (!address) throw new Error("Connect the admin wallet, or turn demo mode on.");
+    if (!address) throw new Error("Connect the operator wallet, or keep the hosted signer on.");
     return walletSigner(address, TESTNET_PASSPHRASE);
   }
 
@@ -184,7 +184,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
     if (review === "withdraw") {
       await run(async () => {
         if (demo) {
-          throw new Error("On-chain withdraw stays off the public demo. The signer route needs an admin token.");
+          throw new Error("On-chain withdraw needs the operator wallet.");
         }
         if (!address) throw new Error("Connect the wallet that should withdraw.");
         const sent = await submitWithdraw(clients, walletSigner(address, TESTNET_PASSPHRASE));
@@ -212,7 +212,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
           </div>
         </section>
       ) : null}
-      <p className="lock-note">Each change still needs the admin token on the signer.</p>
+      <p className="lock-note">Each change is signed by the operator wallet.</p>
       <div className="ops-admin-grid">
 
       <details className="fold">
@@ -271,7 +271,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
 
       <details className="fold">
         <summary>Operator withdraw</summary>
-        <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} KGHS. On-chain withdraw stays off the public demo. It needs the admin token.</p>
+        <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} GHS. On-chain withdraw needs the operator wallet.</p>
         <button className="button" type="button" data-testid="ops-withdraw" disabled={busy} onClick={() => setReview("withdraw")}>Review withdraw</button>
       </details>
       </div>

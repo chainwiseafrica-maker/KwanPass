@@ -6,7 +6,7 @@ export const wakeMessage = {
   ledger:
     "Waking the network. Today’s figures come from Testnet, and a cold start can take about a minute.",
   payment:
-    "Waiting on the network. The sandbox payment is in. The credit lands when Testnet answers, which can take about a minute.",
+    "Waiting on the network. The payment is in. The credit lands when the network answers, which can take about a minute.",
 } as const;
 
 export type WakeKind = keyof typeof wakeMessage;
@@ -69,6 +69,33 @@ export function SheetFrame({
 }) {
   const ref = useDialog(open, onClose);
   if (!open) return <>{children}</>;
+  return (
+    <>
+      <button type="button" className="sheet-scrim" aria-label="Dismiss" onClick={onClose} />
+      <div className="sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+        {children}
+        <button className="button wide" type="button" data-sheet-focus onClick={onClose}>
+        Done
+      </button>
+    </div>
+    </>
+  );
+}
+
+/** A dialog that closes completely. Receipts that should stay on the page use SheetFrame. */
+export function Modal({
+  open,
+  onClose,
+  labelledBy,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  labelledBy: string;
+  children: ReactNode;
+}) {
+  const ref = useDialog(open, onClose);
+  if (!open) return null;
   return (
     <>
       <button type="button" className="sheet-scrim" aria-label="Dismiss" onClick={onClose} />

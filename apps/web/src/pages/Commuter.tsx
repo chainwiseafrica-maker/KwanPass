@@ -3,8 +3,6 @@ import QRCode from "qrcode";
 import {
   ECONOMICS,
   encodeCardPayload,
-  explorerTx,
-  formatGhs,
   loadHistory,
   parseCardId,
   readBalance,
@@ -18,10 +16,11 @@ import { apiPath } from "../endpoints";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { ensureFreshCard } from "../fresh-session";
 import { useClients } from "../useClients";
-import { SheetFrame, WakeNotice, useWake } from "../feedback";
+import { formatMoney, formatWhen } from "../display";
+import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
 import { CapMeter, Glyph } from "../ui";
-import { Banner, Shell, TxLink } from "./Shell";
+import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 
 const amounts = ["20", "50", "100"];
 
@@ -60,6 +59,7 @@ export function CommuterPage() {
   const [sandbox, setSandbox] = useState(true);
   const [showQr, setShowQr] = useState(false);
   const [topUpSheet, setTopUpSheet] = useState(false);
+  const [selected, setSelected] = useState<HistoryEntry | null>(null);
   const balanceSlow = useWake(balance === null && !balanceError);
   const paymentSlow = useWake(phase === "pending", 2000);
 
@@ -167,7 +167,7 @@ export function CommuterPage() {
           setCelebrate(true);
           window.setTimeout(() => setCelebrate(false), 1700);
           setTxHash(status.tx_hash);
-          setMessage(`Added ${ghs} KGHS.`);
+          setMessage(`Added GHS ${ghs}.`);
           if (clients) {
             setBalance(await readBalance(clients, card));
             setHistory(await loadHistory(clients, card));
@@ -199,7 +199,7 @@ export function CommuterPage() {
       setSandbox(result.sandbox);
       setCheckout(result.confirmation_url);
       setPhase("pending");
-      setMessage(result.sandbox ? "Approve the sandbox payment to credit the card." : "Finish the anchor deposit. The balance updates after the webhook.");
+      setMessage(result.sandbox ? "Approve the payment to credit the card." : "Finish the deposit. The balance updates when it clears.");
     } catch (error) {
       setBad(error instanceof Error ? error.message : "Top up failed.");
     } finally {
@@ -211,9 +211,9 @@ export function CommuterPage() {
 
   return (
     <Shell
-      role="Commuter"
+      role="Card"
       title="Your card"
-      lede="This card is the account. Top up in the sandbox, then show the code to a validator or a driver."
+      lede="Your balance, today's cap, and every trip on this card."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className="split-2 wallet">
@@ -235,10 +235,10 @@ export function CommuterPage() {
             <p className="balance" data-testid="balance" aria-busy={balance === null && !balanceError}>
               {balance === null && !balanceError ? <span className="skeleton balance-skel" /> : null}
               {balanceError ? <span className="balance-error">Unavailable</span> : null}
-              {balance !== null ? <><CountUp value={balance} /> <small>KGHS</small></> : null}
+              {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
             </p>
             <p className="number">{card.toString()}</p>
-            <p className="hint">Tap the card to present it. Bus and train share a {formatGhs(dailyCap)} KGHS cap.</p>
+            <p className="hint">Tap to present. Bus and train share {formatMoney(dailyCap)} today.</p>
             <span key={pulse} className="ripple" aria-hidden="true" />
             <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span className="pay-flash" aria-hidden="true">
@@ -249,19 +249,19 @@ export function CommuterPage() {
             </span>
             <span className="ready-chip" aria-hidden="true">Ready to tap</span>
             {phase === "confirmed" && celebrate && creditedGhs && txHash ? (
-              <span className="success-veil">+{creditedGhs} KGHS credited</span>
+              <span className="success-veil">+GHS {creditedGhs}</span>
             ) : null}
             <span className="kente-mini" aria-hidden="true" />
           </button>
           </div>
           </div>
           <p className="visually-hidden" aria-live="polite">
-            {celebrate ? `Added ${ghs} KGHS` : pressed ? "Card presented" : ""}
+            {celebrate ? `Added GHS ${ghs}` : pressed ? "Card presented" : ""}
           </p>
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
           {balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
-          <button className="button secondary wide" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
+          <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
           </button>
           {showQr ? (
@@ -285,11 +285,11 @@ export function CommuterPage() {
           </details>
         </div>
         <div className="stack">
-          <section className="panel stack" id="top-up">
+          <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
             <p className="hint">
-              Sandbox MoMo or card. Nothing real is charged. KGHS lands after you approve the test payment.
-              {demoCap ? ` Public demo top-ups stop at ${demoCap} KGHS.` : ""}
+              Add money with MoMo or card. The balance updates when the payment is confirmed.
+              {demoCap ? ` Top-ups on this service stop at GHS ${demoCap}.` : ""}
             </p>
             <div className="segment" role="group" aria-label="Payment method">
               <button type="button" data-testid="method-momo" aria-pressed={method === "momo"} onClick={() => setMethod("momo")}>MoMo</button>
@@ -299,16 +299,16 @@ export function CommuterPage() {
               {amounts.map((amount) => (
                 <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
                   <span>{amount}</span>
-                  <small>KGHS</small>
+                  <small>GHS</small>
                 </button>
               ))}
             </div>
             <button className="button xl wide" type="button" data-testid="topup" disabled={busy || phase === "pending"} onClick={() => void topUp()}>
-              {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Top up ${ghs} KGHS`}
+              {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Add GHS ${ghs}`}
             </button>
             {phase === "pending" ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
             {phase === "pending" && checkout && sandbox ? (
-              <iframe className="sandbox-frame" title="Sandbox checkout" data-testid="sandbox-frame" src={checkout} />
+              <iframe className="sandbox-frame" title="Payment checkout" data-testid="sandbox-frame" src={checkout} />
             ) : null}
             {phase === "pending" && checkout && !sandbox ? (
               <a href={checkout} target="_blank" rel="noreferrer">Continue at the anchor</a>
@@ -323,11 +323,11 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added {creditedGhs ?? ghs} KGHS</h2>
-                <p><span className="badge">Sandbox</span></p>
+                <h2 id="topup-title">Added GHS {creditedGhs ?? ghs}</h2>
+                <p><span className="badge">Confirmed</span></p>
                 <dl>
                   <dt>Amount</dt>
-                  <dd>{ghs} KGHS</dd>
+                  <dd>GHS {ghs}</dd>
                   <dt>Method</dt>
                   <dd>{method === "momo" ? "MoMo" : "Card"}</dd>
                   <dt>Card</dt>
@@ -339,7 +339,7 @@ export function CommuterPage() {
           ) : null}
           {phase !== "confirmed" && message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
-          <section className="panel stack">
+          <section className="panel stack trips-panel">
             <h2>Trips</h2>
             {!historyReady ? (
               <div aria-busy="true" aria-label="Loading trips">
@@ -349,23 +349,36 @@ export function CommuterPage() {
             ) : null}
             {historyReady && trips.length === 0 ? (
               <div className="empty">
-                <p>No trips on this card yet.</p>
-                <p className="hint">Top up, then hand the code to a validator or a driver. Each fare lands here with a Stellar Expert link.</p>
+                <p className="empty-title">No trips yet</p>
+                <p className="hint">Add money, then show the card code on the bus, the train, or in a taxi. Each fare opens as a receipt.</p>
               </div>
             ) : null}
             <ul className="history trips" data-testid="history">
               {trips.map((entry) => (
                 <li key={`${entry.txHash}-${entry.kind}`}>
                   <Glyph kind={glyphFor(entry.kind)} />
-                  <span>
-                    {label(entry)}{" "}
-                    {entry.discounted ? <span className="badge">Transfer discount</span> : null}
-                  </span>
-                  <strong>{entry.kind === "topup" ? "+" : "−"}{formatGhs(entry.amount)}</strong>
-                  <a href={explorerTx(entry.txHash)} target="_blank" rel="noreferrer">{entry.txHash.slice(0, 8)}… on Stellar Expert</a>
+                  <button className="tx-open" type="button" onClick={() => setSelected(entry)}>
+                    <span className="tx-title">
+                      {label(entry)}{" "}
+                      {entry.discounted ? <span className="badge">Transfer discount</span> : null}
+                    </span>
+                    <span className="tx-meta">{formatWhen(entry.at)}</span>
+                  </button>
+                  <strong>{entry.kind === "topup" ? "+" : "−"}{formatMoney(entry.amount)}</strong>
+                  <TxLink hash={entry.txHash} />
                 </li>
               ))}
             </ul>
+            {selected ? (
+              <Modal open onClose={() => setSelected(null)} labelledBy="trip-title">
+                <TxDetail
+                  id="trip-title"
+                  title={label(selected)}
+                  hash={selected.txHash}
+                  rows={tripRows(selected)}
+                />
+              </Modal>
+            ) : null}
           </section>
         </div>
       </div>
@@ -380,10 +393,10 @@ export function TransferCallout({ saved }: { saved: bigint | null }) {
       <h2>Transfer discount applied by the contract</h2>
       <p>
         {saved !== null
-          ? `The latest discounted train fare on this card was ${formatGhs(saved)} KGHS. FareEngine applied the discount because a bus tap was still inside the hour.`
-          : "Tap a bus, then a train within the hour. FareEngine charges half the train fare. This phone does not calculate it."}
+          ? `The latest discounted train fare on this card was ${formatMoney(saved)}. The fare contract applied the discount because a bus tap was still inside the hour.`
+          : "Tap a bus, then a train within the hour. The fare contract charges half the train fare. This phone does not calculate it."}
       </p>
-      <p className="hint">Bus and train share a 20 KGHS cap. A taxi is charged in full and does not use that cap.</p>
+      <p className="hint">Bus and train share a GHS 20 cap. A taxi is charged in full and does not use that cap.</p>
     </aside>
   );
 }
@@ -399,4 +412,17 @@ function label(entry: HistoryEntry): string {
   if (entry.kind === "train") return "Train";
   if (entry.kind === "taxi") return "Taxi";
   return "Withdraw";
+}
+
+function tripRows(entry: HistoryEntry): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ["Amount", `${entry.kind === "topup" ? "+" : "−"}${formatMoney(entry.amount)}`],
+    ["When", formatWhen(entry.at) || "Pending time"],
+    ["Transfer discount", entry.discounted ? "Applied" : "None"],
+  ];
+  if (entry.card !== undefined) rows.push(["Card", entry.card.toString()]);
+  if (entry.km !== undefined) rows.push(["Distance", `${entry.km} km`]);
+  if (entry.metres !== undefined) rows.push(["Distance", `${(entry.metres / 1000).toFixed(2)} km`]);
+  if (entry.waitSecs !== undefined) rows.push(["Waiting", `${entry.waitSecs}s`]);
+  return rows;
 }

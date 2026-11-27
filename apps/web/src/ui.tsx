@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { formatGhs } from "@kwanpass/clients";
 import { capLeft, capShare } from "./cap-progress";
+import { formatMoney } from "./display";
 
 export type { GlyphKind } from "./glyph";
 export { Glyph } from "./glyph";
@@ -37,7 +37,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
     <section className="panel cap" data-testid="cap-progress">
       <div className="cap-head">
         <p className="eyebrow">Daily cap</p>
-        <strong>{formatGhs(left)} left</strong>
+        <strong>{formatMoney(left)} left</strong>
       </div>
       <div
         className={`cap-track ${tone}`}
@@ -51,11 +51,11 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
       </div>
       <div className="cap-scale" aria-hidden="true">
         <span>0</span>
-        <span>{formatGhs(cap / 2n)}</span>
-        <span>{formatGhs(cap)}</span>
+        <span>{formatMoney(cap / 2n)}</span>
+        <span>{formatMoney(cap)}</span>
       </div>
       <p className="hint">
-        {formatGhs(spent)} of {formatGhs(cap)} KGHS used on bus and train. A taxi is charged in full and does not use this cap.
+        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train. A taxi is charged in full and does not use this cap.
       </p>
     </section>
   );

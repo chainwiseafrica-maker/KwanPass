@@ -118,7 +118,7 @@ export function DemoControl() {
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ action: "approve", phone: "0244123456" }),
       });
-      if (!approved.ok) throw new Error("The sandbox did not approve the top-up.");
+      if (!approved.ok) throw new Error("The payment was not approved.");
       let hash: string | null = null;
       for (let attempt = 0; attempt < 40; attempt += 1) {
         const status = await paymentStatus(started.payment_ref);
@@ -131,7 +131,7 @@ export function DemoControl() {
       }
       if (!hash) throw new Error("The top-up is still confirming. Check the card balance in a moment.");
       setTxHash(hash);
-      setNote(`Added 50 KGHS to card ${card.toString()}.`);
+      setNote(`Added GHS 50 to card ${card.toString()}.`);
     } catch (error) {
       setBad(explainError(error));
     } finally {
@@ -156,11 +156,11 @@ export function DemoControl() {
           const chosen = String(id);
           setCardText(chosen);
           writeDemoCard(chosen);
-          setNote(`Card ${chosen} has ${formatGhs(cfg.daily_cap - spent)} KGHS of cap left.`);
+          setNote(`Card ${chosen} has ${formatGhs(cfg.daily_cap - spent)} GHS of cap left.`);
           return;
         }
       }
-      setBad("Every demo card from 1001 to 1040 is at the daily cap.");
+      setBad("Every card from 1001 to 1040 is at the daily cap.");
     } catch (error) {
       setBad(explainError(error, "fare"));
     } finally {
@@ -187,14 +187,14 @@ export function DemoControl() {
   return (
     <div className="demo-dock">
       {open ? (
-        <aside id="demo-control" className="demo-drawer panel stack" aria-label="Demo Control">
-          <h2>Demo Control</h2>
-          <p className="hint">Testnet only. Signing keys stay on the demo service.</p>
+        <aside id="demo-control" className="demo-drawer panel stack" aria-label="Network tools">
+          <h2>Network tools</h2>
+          <p className="hint">Stellar Testnet. Signing keys stay on the service.</p>
           <p className="eyebrow">Network</p>
           <p>Test SDF Network ; September 2015</p>
           <p data-testid="demo-ledger">Ledger {ledger}</p>
           <p className="eyebrow">Health</p>
-          <p data-testid="demo-health">API {health.api}. Demo signer {health.signer}.</p>
+          <p data-testid="demo-health">API {health.api}. Signer {health.signer}.</p>
           <p className="eyebrow">Contracts</p>
           {contracts ? (
             <ul className="contract-list">
@@ -216,11 +216,11 @@ export function DemoControl() {
             />
           </label>
           <button className="button" type="button" data-testid="demo-topup" disabled={busy !== null} onClick={() => void topUp()}>
-            {busy === "topup" ? "Topping up…" : "Sandbox top up 50 KGHS"}
+            {busy === "topup" ? "Adding…" : "Add GHS 50"}
           </button>
           {directTopUp === false ? (
             <p className="hint" data-testid="demo-topup-note">
-              Direct pool top-up is off on this host. This button uses the sandbox MoMo path. It does not call the locked route.
+              Direct pool top-up is off on this host. This button uses the MoMo path.
             </p>
           ) : null}
           <button className="button secondary" type="button" data-testid="demo-fresh" disabled={busy !== null} onClick={() => void pickFresh()}>
@@ -238,12 +238,12 @@ export function DemoControl() {
         className="button demo-toggle"
         type="button"
         data-testid="demo-toggle"
-        aria-label="Demo Control"
+        aria-label="Network tools"
         aria-expanded={open}
         aria-controls="demo-control"
         onClick={() => setOpen((value) => !value)}
       >
-        Sandbox
+        Tools
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { FreshCardBanner } from "./fresh-card-banner";
 import { TabBar } from "./nav";
 import { LandingPage } from "./pages/Landing";
@@ -12,35 +12,61 @@ const DriverPage = lazy(() => import("./pages/Driver").then((mod) => ({ default:
 const OpsPage = lazy(() => import("./pages/Ops").then((mod) => ({ default: mod.OpsPage })));
 const ValidatorPage = lazy(() => import("./pages/Validator").then((mod) => ({ default: mod.ValidatorPage })));
 
+function Mark() {
+  return (
+    <Link className="brand" to="/">
+      <span className="mark" aria-hidden="true">K</span>
+      <span className="brand-name">
+        <strong>KwanPass</strong>
+        <span>Accra</span>
+      </span>
+    </Link>
+  );
+}
+
 export function App() {
   const { pathname } = useLocation();
-  const wide = pathname.startsWith("/ops");
-  const desk = pathname === "/" || wide;
-  const handheld = pathname === "/commuter" || pathname === "/validator" || pathname === "/driver";
-  const frame = ["app", desk ? "desk" : "", wide ? "wide" : "", handheld ? "handheld" : ""].filter(Boolean).join(" ");
+  const marketing = pathname === "/";
+  const frame = ["app", marketing ? "marketing" : "product"].join(" ");
   return (
     <div className={frame}>
       <a className="skip" href="#content">Skip to content</a>
-      <div className="kente" />
-      <div className="mast">
-        <p className="testnet-flag" role="status">Stellar Testnet · sandbox KGHS is not real money</p>
-        <FreshCardBanner />
-        <Suspense fallback={null}>
-          <DemoControl />
-        </Suspense>
-      </div>
-      <TabBar />
-      <div key={pathname} className="page">
-        <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/commuter" element={<CommuterPage />} />
-            <Route path="/validator" element={<ValidatorPage />} />
-            <Route path="/driver" element={<DriverPage />} />
-            <Route path="/ops" element={<OpsPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
+      <div className="kente" aria-hidden="true" />
+      <div className="shell">
+        {marketing ? null : (
+          <aside className="sidenav">
+            <Mark />
+            <p className="sidenav-label">Menu</p>
+            <TabBar />
+            <p className="testnet-flag">Running on Stellar Testnet</p>
+          </aside>
+        )}
+        <div className="shell-body">
+          {marketing ? null : (
+            <header className="mobile-bar">
+              <Mark />
+              <p className="testnet-flag">Running on Stellar Testnet</p>
+            </header>
+          )}
+          <div className="mast">
+            <FreshCardBanner />
+            <Suspense fallback={null}>
+              <DemoControl />
+            </Suspense>
+          </div>
+          <div key={pathname} className="page">
+            <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/commuter" element={<CommuterPage />} />
+                <Route path="/validator" element={<ValidatorPage />} />
+                <Route path="/driver" element={<DriverPage />} />
+                <Route path="/ops" element={<OpsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </div>
+        </div>
       </div>
     </div>
   );

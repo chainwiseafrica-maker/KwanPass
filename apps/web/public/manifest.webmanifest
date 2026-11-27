@@ -1,7 +1,7 @@
 {
   "name": "KwanPass",
   "short_name": "KwanPass",
-  "description": "One KGHS card for bus, train, and taxi on Stellar Testnet.",
+  "description": "One card for bus, train, and taxi in Accra. Running on Stellar Testnet.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
