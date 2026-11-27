@@ -1,7 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
-  explorerTx,
-  formatGhs,
   loadActivity,
   parseLedgerTime,
   readCfg,
@@ -11,12 +9,13 @@ import {
   type TodaySummary,
 } from "@kwanpass/clients";
 import { demoReady, requestCashout, type CashoutResult } from "../api";
-import { WakeNotice, useWake } from "../feedback";
+import { formatMoney, formatWhen } from "../display";
+import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
 import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
-import { Banner, Shell } from "./Shell";
+import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 
 const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
@@ -63,7 +62,7 @@ const lockedAdmin = [
   ["Validator", "Which account may charge a bus or train tap."],
   ["Split", "How each fare is divided, in basis points."],
   ["Card block", "Stop a lost card from paying."],
-  ["Operator withdraw", "On-chain withdraw stays off the public demo. It needs the admin token."],
+  ["Operator withdraw", "Move the operator balance out. This needs the operator wallet."],
 ] as const;
 
 function LockedAdmin() {
@@ -73,7 +72,7 @@ function LockedAdmin() {
         <section className="panel lock-card" key={title}>
           <h2>{title}</h2>
           <p className="hint">{text}</p>
-          <p className="lock-note">Locked. These changes need the admin token and stay off the public demo.</p>
+          <p className="lock-note">Available with the operator wallet.</p>
         </section>
       ))}
     </div>
@@ -93,6 +92,7 @@ export function OpsPage() {
   const [phone, setPhone] = useState("0244123456");
   const [cashBusy, setCashBusy] = useState(false);
   const [receipt, setReceipt] = useState<CashoutResult | null>(null);
+  const [selected, setSelected] = useState<LedgerActivity | null>(null);
 
   const refresh = useCallback(async () => {
     if (!clients) return;
@@ -124,7 +124,7 @@ export function OpsPage() {
   }, [refresh]);
 
   useEffect(() => {
-    demoReady().then(setReady).catch(() => setReady("Demo mode is not configured."));
+    demoReady().then(setReady).catch(() => setReady("The signer is not available."));
   }, []);
 
   async function cashOut() {
@@ -156,9 +156,9 @@ export function OpsPage() {
 
   return (
     <Shell
-      role="Ops"
-      title="Live network"
-      lede="Today’s taps, fares, and what Testnet has settled."
+      role="Operations"
+      title="Today"
+      lede="Taps, fares, and what has settled on the network."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {bad ? <Banner kind="bad">{bad}</Banner> : null}
@@ -169,14 +169,14 @@ export function OpsPage() {
         </div>
         {waiting ? <WakeNotice show={slow} kind="ledger" /> : null}
         <div className="metrics" aria-busy={waiting}>
-          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatGhs(summary.revenue))}</strong></article>
+          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoney(summary.revenue))}</strong></article>
           <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
           <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
           <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
-          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatGhs(summary.discountValue)}`)}</strong></article>
-          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatGhs(summary.operator))}</strong></article>
-          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatGhs(summary.driver))}</strong></article>
-          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatGhs(summary.union + summary.platform))}</strong></article>
+          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoney(summary.discountValue)}`)}</strong></article>
+          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoney(summary.operator))}</strong></article>
+          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoney(summary.driver))}</strong></article>
+          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoney(summary.union + summary.platform))}</strong></article>
         </div>
         <div className="ops-split">
         <section className="panel stack ops-feed">
@@ -184,38 +184,59 @@ export function OpsPage() {
             {!updated && !bad ? <div className="skeleton-line" aria-hidden="true" /> : null}
             {updated && feed.length === 0 ? (
               <div className="empty">
-                <p>No contract events in the recent ledgers yet.</p>
-                <p className="hint">Bus taps, the discounted train, and the taxi will show up here.</p>
+                <p className="empty-title">No trips yet today</p>
+                <p className="hint">Bus taps, a discounted train, and taxi fares show up here.</p>
               </div>
             ) : null}
             <ul className="history trips" data-testid="ops-feed">
               {feed.map((event, index) => (
                 <li key={`${event.txHash}-${event.name}-${index}`}>
                   <Glyph kind={feedKind(event)} />
-                  <span>
-                    {label(event)}
-                    {event.card !== undefined ? ` · card ${event.card.toString()}` : ""}
-                    {event.discounted ? <span className="badge">Discount</span> : null}
-                  </span>
-                  <strong>{formatGhs(event.amount)}</strong>
-                  <a href={explorerTx(event.txHash)} target="_blank" rel="noreferrer">{event.txHash.slice(0, 8)}… on Stellar Expert</a>
+                  <button className="tx-open" type="button" onClick={() => setSelected(event)}>
+                    <span className="tx-title">
+                      {label(event)}
+                      {event.card !== undefined ? ` · card ${event.card.toString()}` : ""}
+                      {event.discounted ? <span className="badge">Discount</span> : null}
+                    </span>
+                    <span className="tx-meta">{formatWhen(event.at)}</span>
+                  </button>
+                  <strong>{formatMoney(event.amount)}</strong>
+                  <TxLink hash={event.txHash} />
                 </li>
               ))}
             </ul>
+            {selected ? (
+              <Modal open onClose={() => setSelected(null)} labelledBy="feed-title">
+                <TxDetail
+                  id="feed-title"
+                  title={label(selected)}
+                  hash={selected.txHash}
+                  rows={[
+                    ["Amount", formatMoney(selected.amount)],
+                    ["When", formatWhen(selected.at) || "Pending time"],
+                    ["Transfer discount", selected.discounted ? "Applied" : "None"],
+                    ...(selected.card !== undefined ? [["Card", selected.card.toString()] as [string, string]] : []),
+                  ]}
+                />
+              </Modal>
+            ) : null}
         </section>
         <div className="stack">
           <section className="panel stack">
             <h2>Pending settlement</h2>
-            <dl className="receipt-dl">
-              <dt>Operator</dt><dd data-testid="pending-operator">{formatGhs(pending.operator)} KGHS</dd>
-              <dt>Driver</dt><dd data-testid="pending-driver">{formatGhs(pending.driver)} KGHS</dd>
-              <dt>Union</dt><dd>{formatGhs(pending.union)} KGHS</dd>
-              <dt>Platform</dt><dd>{formatGhs(pending.platform)} KGHS</dd>
-            </dl>
+            <table className="data-table">
+              <caption className="visually-hidden">Pending settlement</caption>
+              <tbody>
+                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{formatMoney(pending.operator)}</td></tr>
+                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{formatMoney(pending.driver)}</td></tr>
+                <tr><th scope="row">Union</th><td className="num">{formatMoney(pending.union)}</td></tr>
+                <tr><th scope="row">Platform</th><td className="num">{formatMoney(pending.platform)}</td></tr>
+              </tbody>
+            </table>
           </section>
           <section className="panel stack">
             <h2>Operator cash out</h2>
-            <p className="hint">Withdraws the operator pending balance on Testnet, then writes a sandbox MoMo receipt.</p>
+            <p className="hint">Withdraws the operator balance on Stellar Testnet, then writes a MoMo receipt. No mobile-money transfer is sent.</p>
             <label>
               MoMo number
               <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
@@ -231,17 +252,18 @@ export function OpsPage() {
               <p className="hint">Fares, the validator, and the split are read from the ledger. Changing them is an admin action.</p>
               {demo ? (
                 <p className="ops-lock" data-testid="ops-locked">
-                  Admin controls are locked on the public demo. Fares and taps still run on Stellar Testnet.
+                  These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
                 </p>
               ) : null}
               <label className="check">
                 <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-                Demo mode
+                Hosted signer
               </label>
+              <p className="hint">Turn this off to connect the operator wallet and edit fares.</p>
               {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
             </div>
             <button className="button secondary" type="button" onClick={() => void connect()}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect admin wallet"}
+              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect operator wallet"}
             </button>
           </section>
         </div>

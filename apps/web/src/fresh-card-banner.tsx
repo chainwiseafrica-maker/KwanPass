@@ -16,7 +16,7 @@ export function FreshCardBanner() {
   if (!text) return null;
   return (
     <p className="banner toast warn fresh-banner" role="status" data-testid="fresh-card-banner">
-      <span className="toast-mark" aria-hidden="true">!</span>
+      <span className="toast-mark" aria-hidden="true">i</span>
       <span>{text}</span>
     </p>
   );

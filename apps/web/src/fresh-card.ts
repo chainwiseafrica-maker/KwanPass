@@ -29,7 +29,7 @@ export const CAP_RESET_NOTE =
   "The bus and train cap resets at 00:00 UTC. A taxi is charged in full and does not use this cap.";
 
 export const ALL_CARDS_EXHAUSTED =
-  `Every demo card from ${DEMO_CARD_START} to ${DEMO_CARD_END} has used today's bus and train cap. It resets at 00:00 UTC. A taxi is still charged in full and does not use this cap.`;
+  `Every card from ${DEMO_CARD_START} to ${DEMO_CARD_END} has used today's bus and train cap. It resets at 00:00 UTC. A taxi is still charged in full and does not use this cap.`;
 
 export function switchedCardNotice(from: number, to: number): string {
   return `Card ${from} has no room for a bus and a discounted train today. Showing card ${to}.`;
@@ -38,7 +38,7 @@ export function switchedCardNotice(from: number, to: number): string {
 /** The contract text is for logs. The rider sees when the cap returns. */
 export function presentCapError(message: string): string {
   if (message === "Daily cap reached") {
-    return `This card has used today's bus and train cap. ${CAP_RESET_NOTE} Pick another demo card, or wait for the reset.`;
+    return `This card has used today's bus and train cap. ${CAP_RESET_NOTE} Choose another card, or wait for the reset.`;
   }
   return message;
 }

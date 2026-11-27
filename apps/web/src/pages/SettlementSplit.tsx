@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { BUS_SPLIT, TAXI_SPLIT, explorerTx, formatGhs, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
+import { BUS_SPLIT, TAXI_SPLIT, explorerTx, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
+import { formatMoney } from "../display";
 
 /** Canonical Testnet bus tap. The worked example links here when the feed is empty. */
 const BUS_TAP = "96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1";
@@ -72,7 +73,7 @@ export function SplitCard({
     >
       <header>
         <span>{label}</span>
-        <strong>{formatGhs(amount)} KGHS</strong>
+        <strong>{formatMoney(amount)}</strong>
       </header>
       <ul>
         {parts.map(([name, value]) => {
@@ -81,7 +82,7 @@ export function SplitCard({
             <li key={name}>
               <span>{name}</span>
               <ShareBar share={share} />
-              <strong>{formatGhs(value)}</strong>
+              <strong>{formatMoney(value)}</strong>
             </li>
           );
         })}
@@ -137,10 +138,10 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
         </p>
       </div>
       <div className="split-totals">
-        <article className="stat"><span>Operator</span><strong>{formatGhs(totals.operator)}</strong></article>
-        <article className="stat"><span>Driver</span><strong>{formatGhs(totals.driver)}</strong></article>
-        <article className="stat"><span>Union</span><strong>{formatGhs(totals.union)}</strong></article>
-        <article className="stat"><span>Platform</span><strong>{formatGhs(totals.platform)}</strong></article>
+        <article className="stat"><span>Operator</span><strong>{formatMoney(totals.operator)}</strong></article>
+        <article className="stat"><span>Driver</span><strong>{formatMoney(totals.driver)}</strong></article>
+        <article className="stat"><span>Union</span><strong>{formatMoney(totals.union)}</strong></article>
+        <article className="stat"><span>Platform</span><strong>{formatMoney(totals.platform)}</strong></article>
       </div>
       {latest?.hash ? (
         <p className="hint split-latest">

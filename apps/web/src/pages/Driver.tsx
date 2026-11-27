@@ -5,7 +5,6 @@ import {
   accumulateSample,
   decodeCardPayload,
   explainError,
-  formatGhs,
   loadHistory,
   parseCardId,
   quoteTaxiFare,
@@ -20,6 +19,7 @@ import {
 } from "@kwanpass/clients";
 import { demoPayTrip, demoReady, requestCashout, type CashoutResult } from "../api";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
@@ -71,7 +71,7 @@ export function DriverPage() {
         }
         last = sample;
       },
-      () => setBad("Location is unavailable. Use the indoor simulate button."),
+      () => setBad("Location is unavailable. Set the distance below, or use a 3.2 km trip."),
       { enableHighAccuracy: true, maximumAge: 1000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
@@ -145,7 +145,7 @@ export function DriverPage() {
         setTxHash(result.txHash);
         setPayNote({
           ok: true,
-          text: `Charged ${formatGhs(BigInt(result.charged))} KGHS. Driver credited ${formatGhs(BigInt(result.payout))} KGHS.`,
+          text: `Charged ${formatMoney(BigInt(result.charged))}. Driver credited ${formatMoney(BigInt(result.payout))}.`,
           charged: result.charged,
           payout: result.payout,
           hash: result.txHash,
@@ -162,14 +162,14 @@ export function DriverPage() {
         setTxHash(sent.hash);
         setPayNote({
           ok: true,
-          text: `Charged ${formatGhs(sent.result)} KGHS. Driver credited ${formatGhs(next - before)} KGHS.`,
+          text: `Charged ${formatMoney(sent.result)}. Driver credited ${formatMoney(next - before)}.`,
           charged: sent.result.toString(),
           payout: credited,
           hash: sent.hash,
         });
         setPaySheet(true);
       } else {
-        throw new Error("Connect a wallet or turn demo mode on.");
+        throw new Error("Connect a wallet, or keep the hosted signer on.");
       }
     } catch (error) {
       setPayNote({ ok: false, text: explainError(error, "payment") });
@@ -184,16 +184,16 @@ export function DriverPage() {
     setBad(null);
     try {
       if (demo) {
-        setBad("On-chain withdraw stays off the public demo. The signer route needs an admin token.");
+        setBad("On-chain withdraw needs the operator wallet.");
         return;
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const sent = await submitWithdraw(clients, signer);
         setPending(0n);
         setTxHash(sent.hash);
-        setMessage(`Withdrew ${formatGhs(sent.result)} KGHS.`);
+        setMessage(`Withdrew ${formatMoney(sent.result)}.`);
       } else {
-        throw new Error("Connect a wallet or turn demo mode on.");
+        throw new Error("Connect a wallet, or keep the hosted signer on.");
       }
     } catch (error) {
       setBad(explainError(error, "settlement"));
@@ -212,7 +212,7 @@ export function DriverPage() {
       setCashSheet(true);
       setTxHash(result.tx_hash);
       setPending(0n);
-      setMessage(`Cashed out ${formatGhs(BigInt(result.amount))} KGHS.`);
+      setMessage(`Cashed out ${formatMoney(BigInt(result.amount))}.`);
     } catch (error) {
       setBad(explainError(error, "settlement"));
     } finally {
@@ -224,7 +224,7 @@ export function DriverPage() {
     <Shell
       role="Driver"
       title="Taxi meter"
-      lede="The meter prices the trip. Ending it charges the card and pays the driver 97.5% immediately."
+      lede="The meter prices the trip. Ending it charges the card and pays the driver 97.5% in the same transaction."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className="split-2 mode-taxi">
@@ -246,24 +246,25 @@ export function DriverPage() {
             </div>
             <div>
               <p className="eyebrow">Fare</p>
-              <p className="balance" data-testid="quote">{formatGhs(quoted)} <small>KGHS</small></p>
-              <p className="hint">{quote === null ? "Showing the local fare mirror while Testnet answers." : "Live contract quote."}</p>
+              <p className="balance" data-testid="quote">{formatMoney(quoted)}</p>
+              <p className="hint">{quote === null ? "Showing the on-device fare while the network answers." : "Live fare from the network."}</p>
             </div>
           </section>
-          {metres === 0 && waitSecs === 0 ? <p className="hint">The meter is idle. Start a trip, or load the sample 3.2 km ride.</p> : null}
-          <p className="hint">The fare comes off the card in full. The 20 KGHS cap is for bus and train only.</p>
+          {metres === 0 && waitSecs === 0 ? <p className="hint">The meter is idle. Start a trip, or set a 3.2 km ride.</p> : null}
+          <p className="hint">The fare comes off the card in full. The GHS 20 cap is for bus and train only.</p>
           <label>
             Card number
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <div className="action-bar">
-            <button className="button xl wide" type="button" data-testid="pay" disabled={busy} onClick={pay}>
-              {busy ? (chargingSlow ? "Waking the network…" : "Charging…") : `Charge ${formatGhs(quoted)} KGHS`}
+            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy} onClick={pay}>
+              {busy ? (chargingSlow ? "Waking the network…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
             </button>
             <button className="button secondary wide" type="button" data-testid="simulate" onClick={simulate}>
-              Sample trip · 3.2 km
+              3.2 km · 4 min wait
             </button>
           </div>
+          {busy && !payNote ? <p className="banner ok" role="status">Charge sent. Waiting for confirmation.</p> : null}
           {payNote ? (
             <SheetFrame open={paySheet} onClose={() => setPaySheet(false)} labelledBy="pay-result-title">
               <article className={`receipt ${payNote.ok ? "ok" : "bad"}`}>
@@ -279,9 +280,9 @@ export function DriverPage() {
                 {payNote.ok && payNote.charged && payNote.payout ? (
                   <dl>
                     <dt>Fare</dt>
-                    <dd>{formatGhs(BigInt(payNote.charged))} KGHS</dd>
+                    <dd>{formatMoney(BigInt(payNote.charged))}</dd>
                     <dt>Driver receives</dt>
-                    <dd data-testid="payout">{formatGhs(BigInt(payNote.payout))} KGHS</dd>
+                    <dd data-testid="payout">{formatMoney(BigInt(payNote.payout))}</dd>
                     <dt>Daily cap</dt>
                     <dd>Unchanged</dd>
                   </dl>
@@ -320,8 +321,9 @@ export function DriverPage() {
             <h2>This shift</h2>
             <label className="check">
               <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Demo mode
+              Hosted signer
             </label>
+            <p className="hint">The trip is signed for this driver. Turn this off to use a connected wallet.</p>
             <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
             </button>
@@ -332,15 +334,15 @@ export function DriverPage() {
             <div className="meter">
               <div className="stat">
                 <span className="hint">Pending</span>
-                <strong data-testid="pending">{pending === null ? "…" : formatGhs(pending)}</strong>
+                <strong data-testid="pending">{pending === null ? "…" : formatMoney(pending)}</strong>
               </div>
               <div className="stat">
                 <span className="hint">Withdrawn</span>
-                <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatGhs(withdrawn)}</strong>
+                <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
               </div>
             </div>
             {demo ? (
-              <p className="hint" data-testid="withdraw-locked">On-chain withdraw stays off the public demo. The signer route needs an admin token. Cash out still writes the sandbox receipt.</p>
+              <p className="hint" data-testid="withdraw-locked">On-chain withdraw needs the operator wallet. Cash out still writes a MoMo receipt.</p>
             ) : (
               <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
             )}
@@ -351,7 +353,7 @@ export function DriverPage() {
             <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
               {busy ? "Submitting…" : "Cash out to MoMo"}
             </button>
-            <p className="hint">Cash out withdraws on Testnet, then writes a sandbox MoMo receipt. No real mobile-money transfer is sent.</p>
+            <p className="hint">Cash out withdraws on Stellar Testnet, then writes a MoMo receipt. No mobile-money transfer is sent.</p>
             {receipt ? (
               <SheetFrame open={cashSheet} onClose={() => setCashSheet(false)} labelledBy="cashout-title">
                 <CashoutReceipt result={receipt} />

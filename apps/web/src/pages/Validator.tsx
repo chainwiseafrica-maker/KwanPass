@@ -8,7 +8,6 @@ import {
   decideOfflineTap,
   decodeCardPayload,
   explainError,
-  formatGhs,
   loadHistory,
   nextClientSeq,
   parseCardId,
@@ -43,6 +42,7 @@ import {
   saveSnapshot,
   type ReplayRow,
 } from "../offline-db";
+import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
@@ -322,7 +322,7 @@ export function ValidatorPage() {
           txHash: sent.hash,
         });
       } else {
-        throw new Error("Connect a wallet or turn demo mode on.");
+        throw new Error("Connect a wallet, or keep the hosted signer on.");
       }
     } catch (error) {
       setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
@@ -354,7 +354,7 @@ export function ValidatorPage() {
         })),
       };
     }
-    if (!clients || !address) throw new Error("Connect a wallet or turn demo mode on.");
+    if (!clients || !address) throw new Error("Connect a wallet, or keep the hosted signer on.");
     const signer = walletSigner(address, TESTNET_PASSPHRASE);
     const sent = await submitTapBatch(clients, signer, rows);
     return { hash: sent.hash, results: sent.result };
@@ -454,31 +454,32 @@ export function ValidatorPage() {
           <div className="segment big" role="group" aria-label="Mode">
             <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
               <Glyph kind="bus" />
-              Bus · 5 KGHS
+              <span>Bus<small>GHS 5.00</small></span>
             </button>
             <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>
               <Glyph kind="train" />
-              Train · 8 KGHS
+              <span>Train<small>GHS 8.00</small></span>
             </button>
           </div>
-          <p className="hint">A train within an hour of a bus on this card is 4.00 KGHS.</p>
+          <p className="hint">A train within an hour of a bus on this card is GHS 4.00.</p>
           <label>
             Card number
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <div className="action-bar">
-            <button className="button xl wide" type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => void tap()}>
+            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => void tap()}>
               {capGate === "checking" && demo
                 ? "Checking today's cap…"
                 : capGate === "exhausted" && demo
-                  ? "Daily cap used on every demo card"
+                  ? "Daily cap used on these cards"
                   : busy
-                    ? (chargingSlow ? "Waking the network…" : "Charging…")
+                    ? (chargingSlow ? "Waking the network…" : "Tap sent…")
                     : effectiveOffline
                       ? "Queue tap"
                       : "Charge tap"}
             </button>
           </div>
+          {busy && !receipt ? <p className="banner ok" role="status">Tap sent. Waiting for confirmation.</p> : null}
           <label className="check">
             <input
               data-testid="offline-toggle"
@@ -511,11 +512,11 @@ export function ValidatorPage() {
                 {receipt.ok ? (
                   <dl>
                     <dt>Fare</dt>
-                    <dd data-testid="receipt-fare">{formatGhs(BigInt(receipt.charged ?? "0"))} KGHS</dd>
+                    <dd data-testid="receipt-fare">{formatMoney(BigInt(receipt.charged ?? "0"))}</dd>
                     <dt>Transfer discount</dt>
                     <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
                     <dt>Daily cap left</dt>
-                    <dd data-testid="receipt-cap">{formatGhs(BigInt(receipt.capRemaining ?? "0"))} KGHS</dd>
+                    <dd data-testid="receipt-cap">{formatMoney(BigInt(receipt.capRemaining ?? "0"))}</dd>
                     {receipt.ms !== undefined ? (
                       <>
                         <dt>Check</dt>
@@ -554,8 +555,9 @@ export function ValidatorPage() {
           <Scanner onResult={applyScan} />
           <label className="check">
             <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-            Demo mode
+            Hosted signer
           </label>
+          <p className="hint">Charges are signed for this validator. Turn this off to use a connected wallet.</p>
           <button className="button secondary" type="button" onClick={connect}>
             {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
           </button>
@@ -572,7 +574,7 @@ export function ValidatorPage() {
                 <li key={item.clientSeq.toString()}>
                   <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
                   <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
-                  <span className="hint">{formatGhs(item.charged ?? 0n)} KGHS{item.discounted ? " · discount" : ""}</span>
+                  <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}</span>
                 </li>
               ))}
             </ul>
