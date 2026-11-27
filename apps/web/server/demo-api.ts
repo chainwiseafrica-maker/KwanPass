@@ -1,5 +1,4 @@
 import {
-  capRemaining,
   createClients,
   defaultNetwork,
   explainError,
@@ -8,7 +7,9 @@ import {
   parseCardId,
   parseGhs,
   readBalance,
+  readCfg,
   readPending,
+  readSpentToday,
   signerFromSecret,
   statusCode,
   submitBlock,
@@ -24,7 +25,7 @@ import {
   tapEventForTx,
   type ErrorScope,
 } from "@kwanpass/clients";
-import { adminAccess, demoCardAllowed, demoMaxTopUp, isAdminRoute, topUpOverCap } from "./demo-guard.js";
+import { adminAccess, demoCardAllowed, demoEnabled, demoMaxTopUp, isAdminRoute, topUpOverCap } from "./demo-guard.js";
 import { signBody } from "./hmac.js";
 import { loadDemoSecrets, loadWebhookSecret, paymentApiBase, type DemoSecrets } from "./secrets.js";
 
@@ -140,6 +141,17 @@ export async function handleDemoApi(
     if (method === "POST" && pathname === "/api/topup/initiate") {
       const limited = topUpOverCap(rawBody, "amount");
       if (limited) return json(400, { error: limited });
+      if (demoEnabled()) {
+        try {
+          const parsed = JSON.parse(rawBody) as { card?: unknown };
+          const card = parseCardId(String(parsed.card ?? ""));
+          const foreign = rejectForeignCard(card);
+          if (foreign) return foreign;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Enter a card number.";
+          return json(400, { error: message });
+        }
+      }
       return forwardSigned(pathname, rawBody, idempotencyKey);
     }
     if (method === "POST" && pathname === "/api/cashout") {
@@ -198,12 +210,14 @@ export async function handleDemoApi(
         if (event && history.some((entry) => entry.txHash === sent.hash)) break;
         await new Promise((resolve) => setTimeout(resolve, 750));
       }
+      const [spent, cfg] = await Promise.all([readSpentToday(clients, card), readCfg(clients)]);
+      const left = cfg.daily_cap > spent ? cfg.daily_cap - spent : 0n;
       return json(200, {
         txHash: sent.hash,
         charged: sent.result.toString(),
         discounted: event?.discounted ?? false,
         mode,
-        capRemaining: capRemaining(history).toString(),
+        capRemaining: left.toString(),
       });
     }
 

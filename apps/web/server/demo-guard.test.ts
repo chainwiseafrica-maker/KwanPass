@@ -48,6 +48,7 @@ describe("demo guard", () => {
     expect(isAdminRoute("/api/demo/register-validator")).toBe(true);
     expect(isAdminRoute("/api/demo/withdraw")).toBe(true);
     expect(isAdminRoute("/api/demo/withdraw-operator")).toBe(true);
+    expect(isAdminRoute("/api/cashout")).toBe(true);
     expect(isAdminRoute("/api/demo/tap")).toBe(false);
     expect(isAdminRoute("/api/demo/tap-batch")).toBe(false);
     expect(isAdminRoute("/api/demo/pay-trip")).toBe(false);

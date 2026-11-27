@@ -9,6 +9,7 @@ const ADMIN_ROUTES = new Set([
   "/api/demo/block",
   "/api/demo/withdraw",
   "/api/demo/withdraw-operator",
+  "/api/cashout",
 ]);
 
 export function isAdminRoute(pathname: string): boolean {
@@ -87,6 +88,11 @@ export function createLimiter(limit: number, now: () => number = Date.now): (key
     }
     recent.push(stamp);
     hits.set(key, recent);
+    if (hits.size > 512) {
+      for (const [name, stamps] of hits) {
+        if (stamps.every((item) => stamp - item >= 60_000)) hits.delete(name);
+      }
+    }
     return true;
   };
 }

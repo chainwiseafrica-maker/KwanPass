@@ -9,7 +9,7 @@ KwanPass on Testnet is a custodial fare ledger. A card is a number inside FareEn
 | Commuter | Read a card balance and history. Start a sandbox top-up. | Move another card's KGHS. Set fares. |
 | Validator | Sign `tap` and `tap_batch` for a registered device. Queue taps offline. | Charge a card without a signature. Invent the time of day. Replay a `client_seq`. |
 | Driver | Sign `pay_trip` and withdraw their own pending balance. | Withdraw the operator, union, or platform balance. |
-| Operator / admin | Set fares, the cap, the tariff, validators, and the split. Withdraw the operator balance. | Change a split that does not sum to 10,000 bps. |
+| Operator / admin | Set fares, the cap, the tariff, validators, and the split. Withdraw the operator balance. | Set a split whose weights sum to more than 10,000 bps. |
 | Relayer (`services/api`) | Sign `top_up` after a valid webhook. Sign driver or operator `withdraw` on cash-out. | Credit a card twice for one `payment_ref`. Log a seed. |
 | Stranger | Read public contract state and Testnet transactions. | Call an admin function, settle, or debit a card. |
 
@@ -21,7 +21,7 @@ Checked against the source in `contracts/fare_engine`, `contracts/taxi_tariff`, 
 
 - Every state-changing function checks the caller. Admin functions compare the signer with the stored admin. `tap` and `tap_batch` require the validator and an active registration. `top_up` requires the payer, who also supplies the KGHS. `pay_trip` requires the driver. `withdraw` requires the recipient. `debit_for_taxi` accepts only the linked taxi contract. `settle_instant` and `record_operator_accrual` accept only the linked FareEngine and TaxiTariff.
 - Amounts use checked integer arithmetic. There is no floating point. `1 GHS = 10_000_000` stroops.
-- Splits must sum to 10,000 bps. Each leg is floored, and the leftover stroops are added to the operator leg. The contract rejects the settlement if the four legs do not add up to the fare.
+- A split is rejected only when the four weights sum to more than 10,000 bps. A lower total is accepted. Each leg is floored, and every leftover stroop is added to the operator leg, so the four legs still add up to the fare. The bus record sums to 9,250 and the unpaid 750 bps go to the operator.
 - Time comes from `env.ledger().timestamp()` only. No function takes a timestamp. The cap day is `timestamp / 86400`. A bus-to-train discount uses that same clock. Offline taps are priced when `tap_batch` is included, not when the phone queued them.
 - The daily cap applies to bus and train only. `debit_for_taxi` does not write `Spent`. A taxi is charged in full or not at all.
 - A late `tap_batch` is priced on the ledger day it is included. One included day cannot charge a card more than `daily_cap`. Repeating a `client_seq` does not charge again. See `docs/DECISIONS.md`.

@@ -216,7 +216,7 @@ export function CommuterPage() {
       lede="Your balance, today's cap, and every trip on this card."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <div className="split-2 wallet">
+      <div className="ride-board">
         <div className="stack">
           <div className="tilt-clip">
           <div className="pass-stage" ref={tiltRef}>
@@ -275,7 +275,7 @@ export function CommuterPage() {
           ) : null}
           <CapMeter spent={spent} cap={dailyCap} />
           <TransferCallout saved={trips.find((entry) => entry.discounted)?.amount ?? null} />
-          <details className="fold switch-card">
+          <details className="fold switch-card" id="switch-card">
             <summary>Use another card</summary>
             <label>
               Card number
@@ -339,6 +339,8 @@ export function CommuterPage() {
           ) : null}
           {phase !== "confirmed" && message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
+        </div>
+      </div>
           <section className="panel stack trips-panel">
             <h2>Trips</h2>
             {!historyReady ? (
@@ -358,11 +360,11 @@ export function CommuterPage() {
                 <li key={`${entry.txHash}-${entry.kind}`}>
                   <Glyph kind={glyphFor(entry.kind)} />
                   <button className="tx-open" type="button" onClick={() => setSelected(entry)}>
-                    <span className="tx-title">
-                      {label(entry)}{" "}
+                    <span className="tx-title">{label(entry)}</span>
+                    <span className="tx-meta">
+                      {formatWhen(entry.at)}
                       {entry.discounted ? <span className="badge">Transfer discount</span> : null}
                     </span>
-                    <span className="tx-meta">{formatWhen(entry.at)}</span>
                   </button>
                   <strong>{entry.kind === "topup" ? "+" : "−"}{formatMoney(entry.amount)}</strong>
                   <TxLink hash={entry.txHash} />
@@ -380,8 +382,6 @@ export function CommuterPage() {
               </Modal>
             ) : null}
           </section>
-        </div>
-      </div>
     </Shell>
   );
 }

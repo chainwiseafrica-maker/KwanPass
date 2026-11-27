@@ -4,6 +4,9 @@ import {
   parseLedgerTime,
   readCfg,
   readPending,
+  readSplit,
+  readTariff,
+  readValidator,
   summarizeToday,
   type LedgerActivity,
   type TodaySummary,
@@ -56,26 +59,59 @@ function label(event: LedgerActivity): string {
   return "Top up";
 }
 
-const lockedAdmin = [
-  ["Fares and cap", "Bus fare, train fare, the daily cap, and the transfer window."],
-  ["Taxi tariff", "Base fare, the per-kilometre rate, and waiting time."],
-  ["Validator", "Which account may charge a bus or train tap."],
-  ["Split", "How each fare is divided, in basis points."],
-  ["Card block", "Stop a lost card from paying."],
-  ["Operator withdraw", "Move the operator balance out. This needs the operator wallet."],
-] as const;
-
-function LockedAdmin() {
+function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof useClients>["clients"]> }) {
+  const [rows, setRows] = useState<Array<[string, string]> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const accounts = clients.config.accounts;
+    const tariff = clients.config.tariff;
+    Promise.all([
+      readCfg(clients),
+      readTariff(clients, tariff.version, tariff.mode),
+      readSplit(clients, accounts.operator).catch(() => null),
+      readValidator(clients, accounts.validator).catch(() => null),
+    ]).then(([cfg, rates, split, validator]) => {
+      if (stop) return;
+      setRows([
+        ["Bus fare", formatMoney(cfg.bus_fare)],
+        ["Train fare", formatMoney(cfg.train_fare)],
+        ["Daily cap", formatMoney(cfg.daily_cap)],
+        ["Transfer discount", `${cfg.discount_bps / 100}%`],
+        ["Transfer window", `${Number(cfg.window_secs) / 60} min`],
+        ["Taxi base", formatMoney(rates.base)],
+        ["Taxi per km", formatMoney(rates.perKm)],
+        ["Taxi per waiting minute", formatMoney(rates.perMinWait)],
+        ["Split bps", split ? `${split.operatorBps} / ${split.driverBps} / ${split.unionBps} / ${split.platformBps}` : "Unread"],
+        ["Validator", validator ? `${validator.active ? "Active" : "Inactive"} · ${validator.operator.slice(0, 4)}…${validator.operator.slice(-4)}` : "Unread"],
+      ]);
+    }).catch((reason: unknown) => {
+      if (!stop) setError(reason instanceof Error ? reason.message : "Settings could not be read.");
+    });
+    return () => {
+      stop = true;
+    };
+  }, [clients]);
   return (
-    <div className="ops-admin-grid" aria-label="Admin controls">
-      {lockedAdmin.map(([title, text]) => (
-        <section className="panel lock-card" key={title}>
-          <h2>{title}</h2>
-          <p className="hint">{text}</p>
-          <p className="lock-note">Available with the operator wallet.</p>
-        </section>
-      ))}
-    </div>
+    <section className="panel stack" aria-label="Admin settings">
+      <h2>Admin settings</h2>
+      <p className="lock-note">Read from the ledger. Changes stay with the operator wallet.</p>
+      {error ? <Banner kind="bad">{error}</Banner> : null}
+      {rows === null && !error ? <div className="skeleton-line" aria-busy="true" aria-label="Loading settings" /> : null}
+      {rows ? (
+        <table className="data-table">
+          <caption className="visually-hidden">Current network settings</caption>
+          <tbody>
+            {rows.map(([name, value]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{value} <span className="badge">Read only</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </section>
   );
 }
 
@@ -196,9 +232,11 @@ export function OpsPage() {
                     <span className="tx-title">
                       {label(event)}
                       {event.card !== undefined ? ` · card ${event.card.toString()}` : ""}
+                    </span>
+                    <span className="tx-meta">
+                      {formatWhen(event.at)}
                       {event.discounted ? <span className="badge">Discount</span> : null}
                     </span>
-                    <span className="tx-meta">{formatWhen(event.at)}</span>
                   </button>
                   <strong>{formatMoney(event.amount)}</strong>
                   <TxLink hash={event.txHash} />
@@ -227,51 +265,52 @@ export function OpsPage() {
             <table className="data-table">
               <caption className="visually-hidden">Pending settlement</caption>
               <tbody>
-                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{formatMoney(pending.operator)}</td></tr>
-                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{formatMoney(pending.driver)}</td></tr>
-                <tr><th scope="row">Union</th><td className="num">{formatMoney(pending.union)}</td></tr>
-                <tr><th scope="row">Platform</th><td className="num">{formatMoney(pending.platform)}</td></tr>
+                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{figure(updated, bad, formatMoney(pending.operator))}</td></tr>
+                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoney(pending.driver))}</td></tr>
+                <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoney(pending.union))}</td></tr>
+                <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoney(pending.platform))}</td></tr>
               </tbody>
             </table>
           </section>
           <section className="panel stack">
             <h2>Operator cash out</h2>
-            <p className="hint">Withdraws the operator balance on Stellar Testnet, then writes a MoMo receipt. No mobile-money transfer is sent.</p>
-            <label>
-              MoMo number
-              <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-            </label>
-            <button className="button" type="button" data-testid="ops-cashout" disabled={cashBusy} onClick={() => void cashOut()}>
-              {cashBusy ? "Submitting…" : "Cash out to MoMo"}
-            </button>
-            {receipt ? <CashoutReceipt result={receipt} /> : null}
+            {demo ? (
+              <p className="lock-note" data-testid="ops-cashout">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
+            ) : (
+              <>
+                <label>
+                  MoMo number
+                  <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                </label>
+                <button className="button" type="button" disabled={cashBusy} onClick={() => void cashOut()}>
+                  {cashBusy ? "Submitting…" : "Cash out to MoMo"}
+                </button>
+                {receipt ? <CashoutReceipt result={receipt} /> : null}
+              </>
+            )}
           </section>
-          <section className="panel stack ops-controls">
-            <div className="stack ops-controls-copy">
-              <h2>Network controls</h2>
-              <p className="hint">Fares, the validator, and the split are read from the ledger. Changing them is an admin action.</p>
-              {demo ? (
-                <p className="ops-lock" data-testid="ops-locked">
-                  These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
-                </p>
-              ) : null}
-              <label className="check">
-                <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-                Hosted signer
-              </label>
-              <p className="hint">Turn this off to connect the operator wallet and edit fares.</p>
-              {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
-            </div>
+          <details className="fold">
+            <summary>Advanced</summary>
+            <p className="ops-lock" data-testid="ops-locked">
+              These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
+            </p>
+            <label className="check">
+              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+              Sign from this service
+            </label>
+            <p className="hint">Turn this off to connect the operator wallet and edit fares.</p>
+            {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
             <button className="button secondary" type="button" onClick={() => void connect()}>
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect operator wallet"}
             </button>
-          </section>
+          </details>
         </div>
         </div>
         <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
           <SettlementBoard feed={feed} />
         </Suspense>
-        {demo ? <LockedAdmin /> : !clients && !configError ? (
+        {clients ? <AdminSettings clients={clients} /> : null}
+        {demo ? null : !clients && !configError ? (
           <div className="ops-admin-grid" aria-busy="true" aria-label="Loading network controls">
             <div className="panel skeleton-block" />
             <div className="panel skeleton-block" />

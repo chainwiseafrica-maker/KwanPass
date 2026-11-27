@@ -71,19 +71,10 @@ export function DriverPage() {
         }
         last = sample;
       },
-      () => setBad("Location is unavailable. Set the distance below, or use a 3.2 km trip."),
+      () => setBad("Location is off, so waiting time stays at zero. Set the distance below, or use a 3.2 km trip."),
       { enableHighAccuracy: true, maximumAge: 1000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
-  }, [running]);
-
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => {
-      totals.current = { ...totals.current, waitSeconds: totals.current.waitSeconds + 1 };
-      setWaitSecs(wholeSeconds(totals.current.waitSeconds));
-    }, 1000);
-    return () => window.clearInterval(timer);
   }, [running]);
 
   useEffect(() => {
@@ -224,7 +215,7 @@ export function DriverPage() {
     <Shell
       role="Driver"
       title="Taxi meter"
-      lede="The meter prices the trip. Ending it charges the card and pays the driver 97.5% in the same transaction."
+      lede="The meter prices the trip. Ending it charges the card and pays the driver in the same transaction."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className="split-2 mode-taxi">
@@ -289,7 +280,7 @@ export function DriverPage() {
                 ) : (
                   <p>{payNote.text}</p>
                 )}
-                {payNote.ok ? <p className="hint">The driver keeps 97.5%. A taxi does not spend the bus and train cap.</p> : null}
+                {payNote.ok ? <p className="hint">The driver is paid in this trip. A taxi does not spend the bus and train cap.</p> : null}
                 {payNote.hash ? <TxLink hash={payNote.hash} /> : null}
               </article>
             </SheetFrame>
@@ -319,15 +310,7 @@ export function DriverPage() {
         <div className="stack">
           <section className="panel stack">
             <h2>This shift</h2>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Hosted signer
-            </label>
-            <p className="hint">The trip is signed for this driver. Turn this off to use a connected wallet.</p>
-            <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
-            </button>
-            <p className="hint">The meter quote and the charge use the same fare. Union and platform take the rest.</p>
+            <p className="hint">The meter quote and the charge use the same fare.</p>
           </section>
           <section className="panel stack">
             <h2>Settlement</h2>
@@ -342,24 +325,37 @@ export function DriverPage() {
               </div>
             </div>
             {demo ? (
-              <p className="hint" data-testid="withdraw-locked">On-chain withdraw needs the operator wallet. Cash out still writes a MoMo receipt.</p>
+              <p className="lock-note" data-testid="withdraw-locked">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
             ) : (
-              <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw on-chain only</button>
+              <>
+                <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw the pending balance</button>
+                <label>
+                  MoMo number
+                  <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                </label>
+                <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
+                  {busy ? "Submitting…" : "Cash out to MoMo"}
+                </button>
+                <p className="hint">Cash out sends the pending balance to MoMo. On Stellar Testnet the payout is simulated.</p>
+              </>
             )}
-            <label>
-              MoMo number
-              <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-            </label>
-            <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
-              {busy ? "Submitting…" : "Cash out to MoMo"}
-            </button>
-            <p className="hint">Cash out withdraws on Stellar Testnet, then writes a MoMo receipt. No mobile-money transfer is sent.</p>
             {receipt ? (
               <SheetFrame open={cashSheet} onClose={() => setCashSheet(false)} labelledBy="cashout-title">
                 <CashoutReceipt result={receipt} />
               </SheetFrame>
             ) : null}
           </section>
+          <details className="fold">
+            <summary>Advanced</summary>
+            <label className="check">
+              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+              Sign trips on this device
+            </label>
+            <p className="hint">Leave this on to charge cards from this meter. Turn it off to use a connected wallet.</p>
+            <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
+              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
+            </button>
+          </details>
         </div>
       </div>
     </Shell>

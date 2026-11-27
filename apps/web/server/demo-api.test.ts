@@ -35,6 +35,7 @@ describe("demo signer", () => {
       "/api/demo/register-validator",
       "/api/demo/withdraw",
       "/api/demo/withdraw-operator",
+      "/api/cashout",
     ];
     const results = await Promise.all(routes.map((route) => handleDemoApi("POST", route, "{}", "anything")));
     if (previous === undefined) delete process.env.ADMIN_TOKEN;
@@ -60,6 +61,11 @@ describe("demo signer", () => {
     expect(allowedGate.status).not.toBe(403);
     expect(foreign.status).toBe(403);
     expect(batch.status).toBe(403);
+    process.env.DEMO_MODE = "1";
+    const topUp = await handleDemoApi("POST", "/api/topup/initiate", JSON.stringify({ card: "9999", amount: "1", method: "momo" }));
+    delete process.env.DEMO_MODE;
+    expect(topUp.status).toBe(403);
+    expect(JSON.stringify(topUp.body)).toMatch(/public demo range/);
   });
 
   it("labels health as Testnet", async () => {

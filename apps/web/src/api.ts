@@ -6,6 +6,18 @@ function idempotencyKey(): string {
   return `kp${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
+let topUpFlight: Promise<{
+  payment_ref: string;
+  status: string;
+  card: string;
+  amount: string;
+  method: "momo" | "card";
+  tx_hash: string | null;
+  sandbox: boolean;
+  confirmation_url: string;
+}> | null = null;
+let topUpKey: string | null = null;
+
 async function post<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
@@ -133,7 +145,15 @@ export interface TopUpStart {
 }
 
 export function initiateTopUp(body: { card: string; amount: string; method: "momo" | "card" }): Promise<TopUpStart> {
-  return post(signerPath("/api/topup/initiate"), body, { "idempotency-key": idempotencyKey() });
+  if (topUpFlight) return topUpFlight;
+  topUpKey = topUpKey ?? idempotencyKey();
+  const key = topUpKey;
+  const flight = post<TopUpStart>(signerPath("/api/topup/initiate"), body, { "idempotency-key": key }).finally(() => {
+    topUpFlight = null;
+    topUpKey = null;
+  });
+  topUpFlight = flight;
+  return flight;
 }
 
 export function paymentStatus(ref: string): Promise<TopUpStart> {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDialog } from "../feedback";
 import {
   explorerContract,
   explainError,
@@ -26,7 +27,8 @@ export function DemoControl() {
   const [open, setOpen] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const [cardText, setCardText] = useState(readDemoCard);
-  const [ledger, setLedger] = useState<string>("Loading ledger time…");
+  const [ledger, setLedger] = useState<{ seq: string; at: string } | null>(null);
+  const dialogRef = useDialog(open, () => setOpen(false));
   const [health, setHealth] = useState<Health>({ api: "Checking…", signer: "Checking…" });
   const [busy, setBusy] = useState<"topup" | "fresh" | "reset" | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -82,10 +84,9 @@ export function DemoControl() {
         const latest = await clients.server.getLatestLedger();
         if (stop) return;
         const seconds = parseLedgerTime(latest.closeTime);
-        const stamp = new Date(Number(seconds) * 1000).toISOString().replace(".000Z", "Z");
-        setLedger(`${latest.sequence} · ${stamp}`);
+        setLedger({ seq: String(latest.sequence), at: new Date(Number(seconds) * 1000).toISOString() });
       } catch {
-        if (!stop) setLedger("Ledger time unavailable");
+        if (!stop) setLedger(null);
       }
     };
     void tick();
@@ -183,68 +184,100 @@ export function DemoControl() {
   }
 
   const contracts = clients?.config.contracts;
+  const apiUp = health.api === "up";
+  const signerUp = health.signer === "ready";
 
   return (
     <div className="demo-dock">
       {open ? (
-        <aside id="demo-control" className="demo-drawer panel stack" aria-label="Network tools">
-          <h2>Network tools</h2>
-          <p className="hint">Stellar Testnet. Signing keys stay on the service.</p>
-          <p className="eyebrow">Network</p>
-          <p>Test SDF Network ; September 2015</p>
-          <p data-testid="demo-ledger">Ledger {ledger}</p>
-          <p className="eyebrow">Health</p>
-          <p data-testid="demo-health">API {health.api}. Signer {health.signer}.</p>
-          <p className="eyebrow">Contracts</p>
-          {contracts ? (
-            <ul className="contract-list">
-              <li><a href={explorerContract(contracts.fareEngine)}>FareEngine</a></li>
-              <li><a href={explorerContract(contracts.taxiTariff)}>TaxiTariff</a></li>
-              <li><a href={explorerContract(contracts.settlement)}>Settlement</a></li>
-              <li><a href={explorerContract(contracts.kghsSac)}>KGHS SAC</a></li>
-            </ul>
-          ) : (
-            <p className="hint">Loading contract ids…</p>
-          )}
-          <label>
-            Card
-            <input
-              data-testid="demo-card"
-              inputMode="numeric"
-              value={cardText}
-              onChange={(event) => setCardText(event.target.value)}
-            />
-          </label>
-          <button className="button" type="button" data-testid="demo-topup" disabled={busy !== null} onClick={() => void topUp()}>
-            {busy === "topup" ? "Adding…" : "Add GHS 50"}
-          </button>
-          {directTopUp === false ? (
-            <p className="hint" data-testid="demo-topup-note">
-              Direct pool top-up is off on this host. This button uses the MoMo path.
+        <>
+          <button type="button" className="sheet-scrim" aria-label="Dismiss" onClick={() => setOpen(false)} />
+          <aside
+            id="demo-control"
+            className="sheet network-sheet stack"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="network-title"
+          >
+            <div className="sheet-head">
+              <h2 id="network-title">Network status</h2>
+              <button className="icon-button" type="button" data-sheet-focus aria-label="Close" onClick={() => setOpen(false)}>×</button>
+            </div>
+            <p className="hint">Stellar Testnet</p>
+            <p data-testid="demo-ledger">
+              {ledger ? `Ledger ${ledger.seq} · ${relativeTime(ledger.at)}` : "Ledger time unavailable"}
             </p>
-          ) : null}
-          <button className="button secondary" type="button" data-testid="demo-fresh" disabled={busy !== null} onClick={() => void pickFresh()}>
-            {busy === "fresh" ? "Checking caps…" : "Pick fresh card"}
-          </button>
-          <button className="button secondary" type="button" data-testid="demo-reset" disabled={busy !== null} onClick={() => void resetOutbox()}>
-            {busy === "reset" ? "Clearing…" : "Reset offline outbox"}
-          </button>
-          {note ? <p className="banner ok" role="status">{note}</p> : null}
-          {bad ? <p className="banner bad" role="alert">{bad}</p> : null}
-          {txHash ? <TxLink hash={txHash} /> : null}
-        </aside>
+            <p data-testid="demo-health">
+              <span className={`health-dot ${apiUp ? "on" : "off"}`} aria-hidden="true" />
+              API {apiUp ? "up" : health.api}.{" "}
+              <span className={`health-dot ${signerUp ? "on" : "off"}`} aria-hidden="true" />
+              Signer {signerUp ? "ready" : health.signer}.
+            </p>
+            <p className="eyebrow">Contracts</p>
+            {contracts ? (
+              <ul className="contract-list">
+                <li><a href={explorerContract(contracts.fareEngine)}>Fare engine</a></li>
+                <li><a href={explorerContract(contracts.taxiTariff)}>Taxi tariff</a></li>
+                <li><a href={explorerContract(contracts.settlement)}>Settlement</a></li>
+                <li><a href={explorerContract(contracts.kghsSac)}>KGHS asset</a></li>
+              </ul>
+            ) : (
+              <p className="hint">Loading contract links…</p>
+            )}
+            <details className="fold">
+              <summary>Operator tools</summary>
+              <label>
+                Card
+                <input
+                  data-testid="demo-card"
+                  inputMode="numeric"
+                  value={cardText}
+                  onChange={(event) => setCardText(event.target.value)}
+                />
+              </label>
+              <button className="button" type="button" data-testid="demo-topup" disabled={busy !== null} onClick={() => void topUp()}>
+                {busy === "topup" ? "Adding…" : "Add GHS 50"}
+              </button>
+              {directTopUp === false ? (
+                <p className="hint" data-testid="demo-topup-note">This button uses the MoMo path.</p>
+              ) : null}
+              <button className="button secondary" type="button" data-testid="demo-fresh" disabled={busy !== null} onClick={() => void pickFresh()}>
+                {busy === "fresh" ? "Checking cards…" : "Pick a funded card"}
+              </button>
+              <button className="button secondary" type="button" data-testid="demo-reset" disabled={busy !== null} onClick={() => void resetOutbox()}>
+                {busy === "reset" ? "Clearing…" : "Clear offline taps"}
+              </button>
+              {note ? <p className="banner ok" role="status">{note}</p> : null}
+              {bad ? <p className="banner bad" role="alert">{bad}</p> : null}
+              {txHash ? <TxLink hash={txHash} /> : null}
+            </details>
+          </aside>
+        </>
       ) : null}
       <button
-        className="button demo-toggle"
+        className="button secondary demo-toggle"
         type="button"
         data-testid="demo-toggle"
-        aria-label="Network tools"
+        aria-label="Network status"
         aria-expanded={open}
         aria-controls="demo-control"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
       >
-        Tools
+        Network
       </button>
     </div>
   );
+}
+
+function relativeTime(iso: string): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return "time unavailable";
+  const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
+  if (seconds < 45) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 36) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
 }

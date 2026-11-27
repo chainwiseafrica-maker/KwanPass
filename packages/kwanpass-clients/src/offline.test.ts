@@ -8,6 +8,7 @@ import {
   nextClientSeq,
   statusCode,
   statusLabel,
+  terminalTapNote,
   type OfflineSnapshot,
   type OutboxRecord,
 } from "./offline.js";
@@ -187,6 +188,9 @@ describe("batch result mapping", () => {
     expect(statusLabel(TAP_STATUS.Blocked)).toBe("Card blocked");
     expect(statusLabel(TAP_STATUS.InsufficientBalance)).toBe("Low balance");
     expect(statusLabel(TAP_STATUS.CapReached)).toBe("Daily cap reached");
+    expect(terminalTapNote(TAP_STATUS.CapReached)).toMatch(/will not charge again/);
+    expect(terminalTapNote(TAP_STATUS.InsufficientBalance)).toMatch(/will not charge again/);
+    expect(terminalTapNote(TAP_STATUS.Ok)).toBeNull();
   });
 
   it("reads status codes from numbers and names", () => {

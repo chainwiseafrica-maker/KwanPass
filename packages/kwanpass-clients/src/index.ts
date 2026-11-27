@@ -60,6 +60,7 @@ export {
   submitTapBatch,
   submitTopUp,
   submitWithdraw,
+  submitWithdrawAmount,
   tapEventForTx,
   tripHashHex,
 } from "./chain.js";
@@ -75,6 +76,7 @@ export {
   nextClientSeq,
   statusCode,
   statusLabel,
+  terminalTapNote,
 } from "./offline.js";
 export type {
   BatchItemResult,

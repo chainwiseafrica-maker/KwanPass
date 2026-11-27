@@ -141,6 +141,19 @@ export async function submitWithdraw(
   return submit(tx, signer);
 }
 
+/** Move `amount` and leave the rest of the pending balance. */
+export async function submitWithdrawAmount(
+  clients: KwanpassClients,
+  signer: AccountSigner,
+  amount: bigint,
+): Promise<Submitted<bigint>> {
+  const tx = await clients.settlement.withdraw_amount(
+    { recipient: signer.publicKey ?? "", amount },
+    writeOptions(signer),
+  );
+  return submit(tx, signer);
+}
+
 export function capRemaining(entries: HistoryEntry[], nowMs = Date.now()): bigint {
   const spent = spentToday(entries, nowMs);
   return ECONOMICS.dailyCap > spent ? ECONOMICS.dailyCap - spent : 0n;

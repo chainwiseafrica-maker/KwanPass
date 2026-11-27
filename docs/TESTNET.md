@@ -62,6 +62,8 @@ The canonical wasm is not source-verified on Stellar Expert (`validation.status`
 
 `scripts/fund-demo-cards.sh` credited cards 1001–1010 with 200 KGHS (2,000,000,000 stroops) each.
 
+`scripts/refill-demo-cards.sh` tops up cards 1001–1040 from the pool when those balances are empty. The default is 20 KGHS each, enough for a bus fare and a discounted train fare. It spends pool KGHS on Stellar Testnet and refuses to run unless `STELLAR_NETWORK` is `testnet`. Do not point it at a mainnet key or a funded production pool.
+
 | Card | Top-up hash |
 |---|---|
 | 1001 | `baa2829746060d9f204338ec5507170e7772e88962d8b03118a7d7c5dd0e9539` |

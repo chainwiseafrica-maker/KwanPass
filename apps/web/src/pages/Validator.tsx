@@ -19,6 +19,7 @@ import {
   readSpentToday,
   statusCode,
   statusLabel,
+  terminalTapNote,
   readBalance,
   submitTap,
   submitTapBatch,
@@ -534,33 +535,6 @@ export function ValidatorPage() {
           ) : (
             <p className="hint">A charge shows the fare, any transfer discount, the cap still left, and a Stellar Expert link.</p>
           )}
-        </div>
-        <div className="stack">
-          <section className="panel stack">
-            <h2>Snapshot</h2>
-            <p className="hint">Save balances and today’s cap for the cards you list, while you still have signal.</p>
-            <label>
-              Cards to cache
-              <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
-            </label>
-            <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
-              {busy ? "Refreshing…" : "Refresh snapshot"}
-            </button>
-            <p className="hint" data-testid="snapshot-time">
-              {fetched
-                ? `Saved ${fetched.toLocaleString()} · ledger ${snapshot?.ledgerTime.toString()} · ${Object.keys(snapshot?.cards ?? {}).length} cards`
-                : "No snapshot yet."}
-            </p>
-          </section>
-          <Scanner onResult={applyScan} />
-          <label className="check">
-            <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-            Hosted signer
-          </label>
-          <p className="hint">Charges are signed for this validator. Turn this off to use a connected wallet.</p>
-          <button className="button secondary" type="button" onClick={connect}>
-            {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
-          </button>
           <section className="panel stack">
             <h2>Outbox <span className="badge" data-testid="outbox-count">{pending.length} pending</span></h2>
             {outbox.length === 0 ? (
@@ -574,7 +548,7 @@ export function ValidatorPage() {
                 <li key={item.clientSeq.toString()}>
                   <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
                   <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
-                  <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}</span>
+                  <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}{item.status !== undefined && terminalTapNote(item.status) ? ` · ${terminalTapNote(item.status)}` : ""}</span>
                 </li>
               ))}
             </ul>
@@ -596,7 +570,37 @@ export function ValidatorPage() {
             {syncHash ? <TxLink hash={syncHash} /> : null}
           </section>
         </div>
+        <div className="stack">
+          <section className="panel stack">
+            <h2>Offline</h2>
+            <p className="hint">Save balances for cards you expect to see, while you have signal.</p>
+            <label>
+              Card numbers
+              <input data-testid="snapshot-cards" value={cacheText} onChange={(event) => setCacheText(event.target.value)} />
+            </label>
+            <button className="button secondary" type="button" data-testid="snapshot-refresh" disabled={busy || effectiveOffline} onClick={() => void refreshSnapshot()}>
+              {busy ? "Refreshing…" : "Save offline cards"}
+            </button>
+            <p className="hint" data-testid="snapshot-time">
+              {fetched
+                ? `Saved ${fetched.toLocaleString()} · ${Object.keys(snapshot?.cards ?? {}).length} cards`
+                : "No offline cards saved yet."}
+            </p>
+            <Scanner onResult={applyScan} />
+          </section>
+        </div>
       </div>
+      <details className="fold">
+        <summary>Advanced</summary>
+        <label className="check">
+          <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+          Sign taps on this device
+        </label>
+        <p className="hint">Leave this on to charge cards from this validator. Turn it off to use a connected wallet.</p>
+        <button className="button secondary" type="button" onClick={connect}>
+          {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
+        </button>
+      </details>
     </Shell>
   );
 }

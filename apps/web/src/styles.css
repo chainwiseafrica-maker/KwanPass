@@ -134,6 +134,7 @@ p { line-height: 1.5; }
   border-top: 1px solid var(--line);
   backdrop-filter: blur(16px);
 }
+.sidenav-stick { display: contents; }
 .sidenav .brand,
 .sidenav .testnet-flag,
 .sidenav-label { display: none; }
@@ -691,17 +692,26 @@ body:has(.sheet-scrim) { overflow: hidden; }
 .trips li > a { grid-column: 2 / -1; grid-row: 2; }
 .tx-open {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   justify-items: start;
   min-height: 44px;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   text-align: left;
 }
-.tx-title { font-weight: 750; }
-.tx-meta { color: var(--muted); font-size: var(--text-sm); font-weight: 650; }
+.tx-title { font-weight: 750; min-width: 0; overflow-wrap: anywhere; }
+.tx-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
 
 .glyph {
   width: 40px;
@@ -843,7 +853,20 @@ body:has(.sheet-scrim) { overflow: hidden; }
   color: var(--gold);
   white-space: nowrap;
 }
-.fresh-banner { margin: 0; }
+.fresh-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(16, 36, 27, 0.86);
+  color: var(--ink);
+  font-weight: 700;
+}
+.fresh-banner a { font-weight: 800; white-space: nowrap; }
 .transfer-callout {
   display: grid;
   gap: 6px;
@@ -1147,12 +1170,30 @@ details.fold[open] > summary::after { content: "Hide"; }
 .mast:not(:has(*)) { display: none; margin: 0; }
 .demo-dock { display: flex; justify-content: flex-end; }
 .demo-toggle { min-height: 44px; padding: 0 14px; }
-.demo-drawer {
-  width: min(100%, 420px);
-  justify-self: end;
-  max-height: min(70vh, 640px);
-  overflow: auto;
+.network-sheet { width: min(440px, calc(100% - 24px)); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-head h2 { margin: 0; }
+.icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.4rem;
+  line-height: 1;
 }
+.health-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: middle;
+}
+.health-dot.on { background: var(--green-mid); }
+.health-dot.off { background: var(--red); }
 .contract-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 
 #qr-region { overflow: hidden; border-radius: var(--radius); }
@@ -1227,16 +1268,17 @@ details.fold[open] > summary::after { content: "Hide"; }
 }
 .button:active { transform: translateY(1px); }
 
+.ride-board { display: grid; gap: var(--space-4); }
 @media (max-width: 767px) {
-  .wallet { display: flex; flex-direction: column; gap: var(--space-4); }
-  .wallet > .stack { display: contents; }
-  .wallet .jump-topup { order: 1; }
-  .wallet .cap { order: 2; }
-  .wallet .show-code, .wallet .qr { order: 3; }
-  .wallet .transfer-callout { order: 4; }
-  .wallet .topup-panel { order: 5; }
-  .wallet .trips-panel { order: 6; }
-  .wallet .switch-card { order: 7; }
+  .ride-board { display: flex; flex-direction: column; }
+  .ride-board > .stack { display: contents; }
+  .ride-board .jump-topup { order: 1; }
+  .ride-board .cap { order: 2; }
+  .ride-board .show-code, .ride-board .qr { order: 3; }
+  .ride-board .topup-panel { order: 4; }
+  .ride-board .transfer-callout { order: 5; }
+  .ride-board .switch-card { order: 6; }
+  .ride-board .trips-panel { order: 7; }
   .pass { padding: 14px 14px 8px; }
   .balance { font-size: 2rem; }
   .page-head { gap: 4px; margin-bottom: var(--space-3); }
@@ -1257,6 +1299,19 @@ details.fold[open] > summary::after { content: "Hide"; }
   .steps, .secure-grid, .faq-grid, .role-grid { grid-template-columns: 1fr 1fr; }
   .steps > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .story { grid-template-columns: 1fr 1fr; }
+  .ride-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .ride-board > .stack:first-child { display: contents; }
+  .ride-board .tilt-clip,
+  .ride-board .show-code,
+  .ride-board .qr { grid-column: 1; }
+  .ride-board > .stack:last-child { grid-column: 2; grid-row: 1 / span 3; }
+  .ride-board .cap,
+  .ride-board .transfer-callout,
+  .ride-board .switch-card,
+  .ride-board > .trips-panel { grid-column: 1 / -1; }
   .split-2, .ops-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1290,26 +1345,35 @@ details.fold[open] > summary::after { content: "Hide"; }
   .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
   .marketing .shell { display: block; }
   .sidenav {
-    position: sticky;
-    top: 0;
+    position: relative;
+    top: auto;
     left: auto;
     right: auto;
     bottom: auto;
-    height: 100vh;
+    height: auto;
+    min-height: 100vh;
+    align-self: stretch;
+    display: block;
+    padding: 0;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .sidenav-stick {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-4);
+    position: sticky;
+    top: 0;
+    height: 100vh;
     padding: var(--space-6) var(--space-4);
-    border-top: 0;
-    border-right: 1px solid var(--line);
-    background: rgba(16, 36, 27, 0.72);
-    backdrop-filter: blur(18px);
+    box-sizing: border-box;
   }
   .sidenav .brand,
   .sidenav .testnet-flag,
   .sidenav-label { display: flex; }
-  .sidenav .testnet-flag { margin-top: auto; width: 100%; }
+  .sidenav-stick .testnet-flag { margin-top: auto; width: 100%; }
   .sidenav-label { margin: var(--space-2) 0 0; }
   .mobile-bar { display: none; }
   .product .shell-body {
@@ -1339,20 +1403,6 @@ details.fold[open] > summary::after { content: "Hide"; }
   .role-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hero-grid { grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr); gap: var(--space-10); }
   .hero-actions .button { flex: 0 0 auto; }
-}
-
-@media (min-width: 960px) {
-  html.demo-open .demo-drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 400px;
-    max-height: none;
-    z-index: 35;
-    border-radius: 0;
-    border-left: 1px solid var(--line);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

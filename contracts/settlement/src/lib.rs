@@ -356,11 +356,24 @@ impl Settlement {
     }
 
     pub fn withdraw(env: Env, recipient: Address) -> i128 {
+        let key = DataKey::Pending(recipient.clone());
+        let pending: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if pending <= 0 {
+            fail(&env, Error::NothingToWithdraw);
+        }
+        Self::withdraw_amount(env, recipient, pending)
+    }
+
+    /// Pay `amount` of the recipient's pending balance and leave the rest.
+    pub fn withdraw_amount(env: Env, recipient: Address, amount: i128) -> i128 {
         recipient.require_auth();
         bump_instance(&env);
-        let key = DataKey::Pending(recipient.clone());
-        let amount: i128 = env.storage().persistent().get(&key).unwrap_or(0);
         if amount <= 0 {
+            fail(&env, Error::InvalidAmount);
+        }
+        let key = DataKey::Pending(recipient.clone());
+        let pending: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if amount > pending {
             fail(&env, Error::NothingToWithdraw);
         }
         let outstanding: i128 = env
@@ -372,7 +385,7 @@ impl Settlement {
             .checked_sub(amount)
             .unwrap_or_else(|| fail(&env, Error::Overflow));
         env.storage().instance().set(&DataKey::Outstanding, &next);
-        env.storage().persistent().set(&key, &0_i128);
+        env.storage().persistent().set(&key, &(pending - amount));
         env.storage()
             .persistent()
             .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);

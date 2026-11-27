@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { chooseFreshCard, hasPitchRoom, nextDemoCard, presentCapError } from "./fresh-card";
+import { chooseFreshCard, hasPitchRoom, hasRideBalance, nextDemoCard, presentCapError } from "./fresh-card";
 
 describe("fresh demo cards", () => {
+  it("requires a balance that covers a bus and a discounted train", () => {
+    expect(hasRideBalance(90_000_000n, 50_000_000n, 80_000_000n, 5_000)).toBe(true);
+    expect(hasRideBalance(89_999_999n, 50_000_000n, 80_000_000n, 5_000)).toBe(false);
+    expect(hasRideBalance(0n, 50_000_000n, 80_000_000n, 5_000)).toBe(false);
+  });
+
   it("keeps room for a bus tap and a half-price train tap", () => {
     expect(hasPitchRoom(0n, 200_000_000n, 50_000_000n, 80_000_000n, 5_000)).toBe(true);
     expect(hasPitchRoom(110_000_000n, 200_000_000n, 50_000_000n, 80_000_000n, 5_000)).toBe(true);

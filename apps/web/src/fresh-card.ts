@@ -12,6 +12,18 @@ export function hasPitchRoom(
   return dailyCap - spent >= busFare + discounted;
 }
 
+/** Balance for a bus fare plus the discounted train fare. At the published fares that is GHS 9. */
+export function hasRideBalance(
+  balance: bigint,
+  busFare: bigint,
+  trainFare: bigint,
+  discountBps: number,
+): boolean {
+  if (balance < 0n || discountBps < 0 || discountBps > 10_000) return false;
+  const discounted = (trainFare * BigInt(10_000 - discountBps)) / 10_000n;
+  return balance >= busFare + discounted;
+}
+
 export const DEMO_CARD_START = 1001;
 export const DEMO_CARD_END = 1040;
 
@@ -29,10 +41,10 @@ export const CAP_RESET_NOTE =
   "The bus and train cap resets at 00:00 UTC. A taxi is charged in full and does not use this cap.";
 
 export const ALL_CARDS_EXHAUSTED =
-  `Every card from ${DEMO_CARD_START} to ${DEMO_CARD_END} has used today's bus and train cap. It resets at 00:00 UTC. A taxi is still charged in full and does not use this cap.`;
+  `No card from ${DEMO_CARD_START} to ${DEMO_CARD_END} has both cap room and enough balance for a bus and a discounted train. The cap resets at 00:00 UTC. A taxi is charged in full and does not use this cap.`;
 
-export function switchedCardNotice(from: number, to: number): string {
-  return `Card ${from} has no room for a bus and a discounted train today. Showing card ${to}.`;
+export function switchedCardNotice(_from: number, to: number): string {
+  return `using:${to}`;
 }
 
 /** The contract text is for logs. The rider sees when the cap returns. */

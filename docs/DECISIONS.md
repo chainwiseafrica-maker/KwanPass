@@ -91,8 +91,9 @@ bus fare pays the operator 4.875 GHS, the union 0.05, and the platform 0.075.
 
 Taxi stores 0 / 9,750 / 100 / 150 on the driver identity. The driver leg is
 the full driver share. Division dust still goes to the operator argument.
-`pay_trip` passes the driver as that argument, so the driver receives the
-9,750 bps plus any dust. A 21.60 GHS taxi credits the driver 21.06 GHS.
+`pay_trip` passes the stored operator as that argument. The setup script sets
+that operator to the driver account, so the driver receives the 9,750 bps
+plus any dust. A 21.60 GHS taxi credits the driver 21.06 GHS.
 
 Bus and train accrual requires `driver_bps == 0`, because that call has no
 driver address. The taxi split is a second `set_split` record.
