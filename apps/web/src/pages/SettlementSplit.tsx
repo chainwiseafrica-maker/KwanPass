@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BUS_SPLIT, TAXI_SPLIT, explorerTx, formatGhs, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
 
@@ -28,6 +29,24 @@ function legs(amount: bigint, taxi: boolean): Leg[] {
   ];
 }
 
+function ShareBar({ share }: { share: number }) {
+  const reduce = useReducedMotion();
+  const [drawn, setDrawn] = useState(reduce ? share : 0);
+  useEffect(() => {
+    if (reduce) {
+      setDrawn(share);
+      return;
+    }
+    const frame = requestAnimationFrame(() => setDrawn(share));
+    return () => cancelAnimationFrame(frame);
+  }, [reduce, share]);
+  return (
+    <span className="split-track" aria-hidden="true">
+      <i className={share > 0 ? "has-share" : undefined} style={{ width: `${drawn}%` }} />
+    </span>
+  );
+}
+
 export function SplitCard({
   amount,
   label,
@@ -49,7 +68,7 @@ export function SplitCard({
       data-testid="settlement-split"
       initial={reduce ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduce ? 0 : 0.45, delay: reduce ? 0 : index * 0.06 }}
+      transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : Math.min(index, 2) * 0.04 }}
     >
       <header>
         <span>{label}</span>
@@ -61,14 +80,7 @@ export function SplitCard({
           return (
             <li key={name}>
               <span>{name}</span>
-              <span className="split-track" aria-hidden="true">
-                <motion.i
-                  className={share > 0 ? "has-share" : undefined}
-                  initial={reduce ? { width: `${share}%` } : { width: "0%" }}
-                  animate={{ width: `${share}%` }}
-                  transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut", delay: reduce ? 0 : 0.12 }}
-                />
-              </span>
+              <ShareBar share={share} />
               <strong>{formatGhs(value)}</strong>
             </li>
           );

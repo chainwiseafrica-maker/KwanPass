@@ -834,6 +834,7 @@ body:has(.sheet-scrim) { overflow: hidden; }
   max-width: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--green-mid), var(--gold));
+  transition: width 450ms ease-out;
 }
 .split-track i.has-share { min-width: 2px; }
 .split-glass a { font-size: var(--text-sm); overflow-wrap: anywhere; }
@@ -1083,6 +1084,11 @@ details.fold[open] > summary::after { content: "Hide"; }
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-6);
     align-items: start;
+  }
+  .ops-split { align-items: stretch; }
+  .ops-split > .stack {
+    height: 100%;
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
   .ops-admin-grid { grid-template-columns: 1fr 1fr; }
   .metrics, .split-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
