@@ -49,8 +49,9 @@ const gateway = createGateway({
   anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
   kghs,
   relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
-  // Render's edge appends the client address to X-Forwarded-For: trust exactly that many hops from the right.
-  trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 1),
+  // Render fronts services with Cloudflare: XFF reaching the app is "<client-supplied…>, <real client>, <Cloudflare edge>",
+  // so the real client is the 2nd entry from the right (measured on qns7: hops=1 keyed on a Cloudflare IP, 172.70.x.x).
+  trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 2),
   deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
   issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
   issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
