@@ -233,7 +233,7 @@ services:
           envVarKey: RENDER_EXTERNAL_HOSTNAME
       # Pinned after first deploy. fromService here cycled with GATEWAY_HOST on the static site.
       - key: WEB_HOSTS
-        value: kwanpass-web-stellar-qns7.onrender.com
+        value: kwanpass-web-stellar-qns7.onrender.com,kwanpass-web-rpq9.onrender.com
       - key: CHANNELS_BASE_URL
         sync: false
       - key: CHANNELS_API_KEY

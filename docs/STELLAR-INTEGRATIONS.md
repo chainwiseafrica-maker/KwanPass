@@ -44,7 +44,7 @@ COMPOSE_OVERRIDE=docker-compose.hostnet.yaml DOCKER="sudo -E docker" services/an
 # gateway (relay + bind + SEP-24 wallet + pool watcher)
 (cd services/gateway && ENV_FILES=../../../kwanpass-secrets/gateway.env,../../../kwanpass-secrets/channels.env PORT=8795 ALLOWED_ORIGINS=http://localhost:5180 pnpm start)
 # web against staging (passkeys need localhost or HTTPS, not an IP)
-(cd apps/web && VITE_KWANPASS_CONFIG=kwanpass.staging.json npx vite --port 5180)
+(cd apps/web && VITE_KWANPASS_CONFIG=kwanpass.local.json npx vite --port 5180   # local gateway on :8795; the default config points at the Render gateway)
 ```
 Env files live outside git in `/workspace/kwanpass-secrets/` (gateway.env, channels.env, anchor.env, paystack.env).
 

@@ -26,7 +26,7 @@
     "train": 2
   },
   "gateway": {
-    "url": "http://127.0.0.1:8795",
+    "url": "https://kwanpass-gateway-qns7.onrender.com",
     "simSource": "GDC3G6GF5L5HPDGTYHYUHQR6MHYIWUZWBER42ZMOK7XK5II4SPR44ZWD"
   },
   "smartAccount": {
