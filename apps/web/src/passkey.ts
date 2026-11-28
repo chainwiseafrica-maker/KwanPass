@@ -4,7 +4,7 @@
  * wallet call go through the KwanPass relay, so riders never hold XLM.
  * The kit is loaded lazily, like the wallet kit in wallet.ts.
  */
-import type { KwanpassClients } from "@kwanpass/clients";
+import { randomTripHash, type KwanpassClients } from "@kwanpass/clients";
 
 type KitModule = typeof import("smart-account-kit");
 type Kit = InstanceType<KitModule["SmartAccountKit"]>;
@@ -74,7 +74,7 @@ export async function disconnectPasskeyWallet(clients: KwanpassClients): Promise
   await kit.disconnect();
 }
 
-async function submit(clients: KwanpassClients, tx: Parameters<Kit["signAndSubmit"]>[0]): Promise<string> {
+export async function passkeySubmit(clients: KwanpassClients, tx: Parameters<Kit["signAndSubmit"]>[0]): Promise<string> {
   const kit = await loadKit(clients);
   const res = await kit.signAndSubmit(tx);
   if (!res.success) throw new Error(res.error.message || "The network did not accept the transaction.");
@@ -90,11 +90,81 @@ function simOptions(clients: KwanpassClients) {
 /** Freeze a lost card from the rider's own passkey wallet. Only operations can unfreeze it. */
 export async function freezeCard(clients: KwanpassClients, owner: string, card: bigint): Promise<string> {
   const tx = await clients.fare.owner_block_card({ owner, card }, simOptions(clients));
-  return submit(clients, tx);
+  return passkeySubmit(clients, tx);
 }
 
 /** Move stored value from the card back into the rider's wallet (works on a frozen card). */
 export async function withdrawFromCard(clients: KwanpassClients, owner: string, card: bigint, amount: bigint): Promise<string> {
   const tx = await clients.fare.owner_withdraw({ owner, card, to: owner, amount }, simOptions(clients));
-  return submit(clients, tx);
+  return passkeySubmit(clients, tx);
+}
+
+/**
+ * Sign in on a page that needs a signer (Driver, Ops): the stored session first, then the
+ * device's passkey picker. Returns null when this device has no KwanPass passkey yet.
+ */
+export async function signInWithPasskey(clients: KwanpassClients): Promise<string | null> {
+  const kit = await loadKit(clients);
+  try {
+    await kit.connectWallet({ prompt: true });
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    if (/not ?allowed|cancel|abort|no (passkey|credential)|not found/i.test(text)) return null;
+    throw error;
+  }
+  return kit.contractId ?? null;
+}
+
+/** End a taxi trip from the driver's passkey wallet: pay_trip with the driver as signer. */
+export async function payTripWithPasskey(
+  clients: KwanpassClients,
+  driver: string,
+  card: bigint,
+  metres: number,
+  waitSecs: number,
+): Promise<{ hash: string; charged: bigint }> {
+  const tx = await clients.taxi.pay_trip(
+    {
+      driver,
+      card,
+      version: clients.config.tariff.version,
+      mode: clients.config.tariff.mode,
+      metres,
+      wait_secs: waitSecs,
+      trip_hash: randomTripHash(),
+    },
+    simOptions(clients),
+  );
+  const charged = BigInt(tx.result as bigint | number);
+  return { hash: await passkeySubmit(clients, tx), charged };
+}
+
+/** Settlement payout to the signer's own passkey wallet. "all" calls withdraw. */
+export async function withdrawWithPasskey(
+  clients: KwanpassClients,
+  recipient: string,
+  amount: bigint | "all",
+): Promise<{ hash: string; amount: bigint }> {
+  const tx =
+    amount === "all"
+      ? await clients.settlement.withdraw({ recipient }, simOptions(clients))
+      : await clients.settlement.withdraw_amount({ recipient, amount }, simOptions(clients));
+  const paid = BigInt(tx.result as bigint | number);
+  return { hash: await passkeySubmit(clients, tx), amount: paid };
+}
+
+/** True when the admin has granted this address the scoped ops role on the FareEngine. */
+export async function hasOpsRole(clients: KwanpassClients, who: string): Promise<boolean> {
+  const tx = await clients.fare.is_ops({ who });
+  return Boolean(tx.result);
+}
+
+export async function opsSetCardBlocked(clients: KwanpassClients, ops: string, card: bigint, blocked: boolean): Promise<string> {
+  const tx = await clients.fare.ops_set_card_blocked({ ops, card, blocked }, simOptions(clients));
+  return passkeySubmit(clients, tx);
+}
+
+export async function opsSetValidatorActive(clients: KwanpassClients, ops: string, validator: string, active: boolean): Promise<string> {
+  const tx = await clients.fare.ops_set_validator_active({ ops, validator, active }, simOptions(clients));
+  return passkeySubmit(clients, tx);
 }

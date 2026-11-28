@@ -131,6 +131,17 @@ export interface CardBoundEvent {
 }
 
 /**
+ * The admin granted or removed the scoped operations role.
+ */
+export interface OpsRoleSetEvent {
+  name: "OpsRoleSet";
+  data: {
+    who: string;
+    enabled?: boolean;
+  };
+}
+
+/**
  * Struct: ValidatorReg
  */
 export interface ValidatorReg {
@@ -149,5 +160,29 @@ export interface CardWithdrawEvent {
     amount?: bigint;
   };
 }
-    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | CardWithdrawEvent;
+
+/**
+ * An operations-role holder blocked or unblocked a card.
+ */
+export interface OpsCardBlockEvent {
+  name: "OpsCardBlock";
+  data: {
+    card: bigint;
+    by?: string;
+    blocked?: boolean;
+  };
+}
+
+/**
+ * An operations-role holder switched a registered validator on or off.
+ */
+export interface OpsValidatorActiveEvent {
+  name: "OpsValidatorActive";
+  data: {
+    validator: string;
+    by?: string;
+    active?: boolean;
+  };
+}
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | OpsRoleSetEvent | CardWithdrawEvent | OpsCardBlockEvent | OpsValidatorActiveEvent;
     

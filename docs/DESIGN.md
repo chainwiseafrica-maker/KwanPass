@@ -153,14 +153,21 @@ Scale: 13 / 14 / 16 / 18 / 24 / 30 / 36 / 52px, with the display sizes fluid via
 
 ## 5. Key flows
 
-### 5.1 First run and onboarding [spec]
+### 5.1 First run and onboarding [built], `/start`
 
-The current app opens straight onto card 1001. The proposed flow takes three screens and keeps everything real:
-1. "One card for the bus, the train and the taxi." This screen has the kente card animating in, and offers **Create my card**, which uses the passkey wallet (Smart Account Kit, PLAN.md), or **I have a card**, which scans the card's QR or NFC.
-2. Passkey prompt. The copy is "Your phone's lock screen protects your card. No password, no seed phrase."
-3. First top-up, reusing the top-up sheet. After it, the user lands on the card.
+Zero to riding in three real Testnet transactions, on one page (`pages/Onboarding.tsx`):
 
-Blocker: this depends on the passkey wallet and card-binding workstream. We won't build screens that pretend to create wallets.
+1. **Passkey wallet.** "Your phone's fingerprint, face, or screen lock becomes the key to your money." Three promises (key stays on the device, only your passkey moves the wallet, KwanPass pays the fee) and an optional first name that only labels the passkey. Smart Account Kit deploys the wallet through the relay. "I already have a KwanPass passkey" reconnects instead.
+2. **Card.** A radio pair: **Virtual card** (the gateway picks a free id in 7,000,000–7,999,999 and the back office signs `bind_card` to the new wallet; one card per wallet, rate limited, issued only to an approved smart-account build) or **I have a card** (NFC, QR, or typed number + link code, then `bind_card` after the possession proof).
+3. **First top-up.** GHS 20 / 50 / 100 chips, then the KwanPass SEP-24 anchor window with Paystack's test checkout. A three-line progress list follows the real states: pay, anchor sends KGHS, card credited (`top_up_ref`). "Skip for now" is allowed.
+4. **Done.** The card (forest object, weave edge) with the live balance, and a receipt list linking all three transactions on Stellar Expert. "Open my card" makes it the card on `/commuter`.
+
+Details:
+- **Testnet labelling.** A warn-tone note with a weave edge sits above every step, with the Paystack test numbers. It shrinks to a one-line flag on the done screen.
+- **Progress** is an `<ol>` with `aria-current="step"`. It runs across the top on mobile and down a sticky side column from 1024px. Focus moves to the new step's heading when the step changes.
+- **Resume.** Progress is kept in `localStorage` (`kwanpass.onboarding.v1`), so a reload resumes the same step.
+- **Entry points.** The landing hero's primary action is now **Get your card**. `/commuter` shows a forest callout with a gold button until onboarding is done.
+- **Checks.** axe-core (WCAG 2.0/2.1/2.2 A and AA) reports no violations at any step, and Lighthouse accessibility is 100.
 
 ### 5.2 Top-up [built: visual; flow unchanged]
 
@@ -215,6 +222,22 @@ The alert on the card screen comes from the live ledger balance, with no stored 
 
 **[built, pass 2]:** the ops view is denser on wide screens (eight metric tiles in one row from 1360px, a two-column working area, a 7-day revenue chart from real fare events). A feed row that was not in the previous read is highlighted in ok-tint with a "New" badge for 8 s. The first read is the baseline, so a fresh page load doesn't flash everything (`feed-diff.ts`, tested).
 
+### 5.8 Driver and Ops sign-in [built]
+
+`SignInPanel` (`pages/SignInPanel.tsx`, state in `signin.ts`):
+- **Passkey first.** **Sign in with passkey** is the primary action. If the device has no KwanPass passkey, the panel offers **Create a passkey wallet** with one confirmation.
+- **External wallet.** **Use a Stellar wallet instead** keeps the existing wallet kit (Freighter, xBull…).
+- **Signed in.** The panel shows a forest key mark, "Passkey wallet", and the short C-address linking to Stellar Expert. It also says who pays the fee.
+- **Session.** A passkey session comes back without a prompt on the next visit.
+
+Driver page:
+- **Signed out.** The charge button becomes **Sign in to charge GHS …**, which links to the panel. Earnings and Settlement say what signing in shows instead of spinning forever.
+- **Passkey actions.** `pay_trip` and the Settlement `withdraw` / `withdraw_amount` are passkey-signed, and the relay pays the fee.
+
+Ops page:
+- **Fraud desk.** A passkey operator gets the **Fraud desk**: block or unblock a card, and switch a registered validator on or off. The FareEngine checks the scoped on-chain ops role. If the wallet doesn't hold the role, the desk offers an invite code and the box command an admin runs.
+- **Admin controls.** Fares, tariffs, splits, and registering validators stay in the admin controls, signed by an external admin wallet.
+
 ## 6. Accessibility and performance
 
 Accessibility:
@@ -236,7 +259,7 @@ Lighthouse is mobile-emulated against a local production build (`vite preview`).
 | /driver | 82 → 84 → 87 | 100 → 100 → 100 | 96 → 96 → 96 |
 | /ops | 76 → 78 → 79 | 100 → 100 → 100 | 96 → 96 → 96 |
 
-Columns are before, pass 1, pass 2. Lighthouse scores move by a few points between runs. Commuter and ops carry more features in pass 2 (history, chart), and the commuter score sits 2 below pass 1 within that noise. The 96 on best practices is the local `vite preview` proxying `/api/health` and `/api/demo/ready` to an API server that isn't running, so two 500s reach the console. It's the same before and after, and it is not in the hosted build.
+Columns are before, pass 1, pass 2. Onboarding / passkey round (`feat/onboarding-passkey`, Stellar-native build): / 97·100·100, /start 84·100·100, /commuter 86·100·100, /validator 83·100·100, /driver 82·100·100, /ops 78·100·100, /wallet 85·100·100 (perf · a11y · best practices). Lighthouse scores move by a few points between runs. Commuter and ops carry more features in pass 2 (history, chart), and the commuter score sits 2 below pass 1 within that noise. The 96 on best practices is the local `vite preview` proxying `/api/health` and `/api/demo/ready` to an API server that isn't running, so two 500s reach the console. It's the same before and after, and it is not in the hosted build.
 
 Code splitting (pass 2): the Stellar SDK (about 650 kB raw) and the wallet kit are now their own chunks. The landing page loads neither (Lighthouse 97, 0 ms TBT). The SDK loads on the product routes, which need it to read the ledger. The wallet kit is imported only when someone taps Connect wallet. The earlier-days history read is deferred 1.5 s so it doesn't compete with first paint.
 

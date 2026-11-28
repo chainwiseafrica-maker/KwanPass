@@ -120,6 +120,8 @@ enum DataKey {
     TapSeen(Address, u64),
     Owner(u64),
     PayRef(BytesN<32>),
+    /// Scoped operations role (fraud desk). Added at the end so existing keys keep their encoding.
+    Ops(Address),
 }
 
 #[contractevent]
@@ -168,6 +170,32 @@ pub struct CardWithdraw {
     pub amount: i128,
 }
 
+/// The admin granted or removed the scoped operations role.
+#[contractevent]
+pub struct OpsRoleSet {
+    #[topic]
+    pub who: Address,
+    pub enabled: bool,
+}
+
+/// An operations-role holder blocked or unblocked a card.
+#[contractevent]
+pub struct OpsCardBlock {
+    #[topic]
+    pub card: u64,
+    pub by: Address,
+    pub blocked: bool,
+}
+
+/// An operations-role holder switched a registered validator on or off.
+#[contractevent]
+pub struct OpsValidatorActive {
+    #[topic]
+    pub validator: Address,
+    pub by: Address,
+    pub active: bool,
+}
+
 #[allow(dead_code)]
 #[contractclient(name = "SettlementInvoke")]
 trait SettlementApi {
@@ -185,6 +213,25 @@ fn bump_instance(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
+}
+
+/// The scoped operations role: block or unblock cards and switch an already
+/// registered validator on or off. It cannot change fares, register a new
+/// validator, move an operator's revenue, bind cards or upgrade the contract.
+fn require_ops(env: &Env, ops: &Address) {
+    ops.require_auth();
+    let key = DataKey::Ops(ops.clone());
+    if !env
+        .storage()
+        .persistent()
+        .get::<_, bool>(&key)
+        .unwrap_or(false)
+    {
+        fail(env, Error::Unauthorized);
+    }
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
 }
 
 fn require_admin(env: &Env, admin: &Address) {
@@ -529,6 +576,72 @@ impl FareEngine {
         env.storage()
             .persistent()
             .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+
+    /// Grant or remove the scoped operations role (for example a passkey
+    /// smart account used by the fraud desk). Admin only.
+    pub fn set_ops(env: Env, admin: Address, who: Address, enabled: bool) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        let key = DataKey::Ops(who.clone());
+        if enabled {
+            env.storage().persistent().set(&key, &true);
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        } else {
+            env.storage().persistent().remove(&key);
+        }
+        OpsRoleSet { who, enabled }.publish(&env);
+    }
+
+    pub fn is_ops(env: Env, who: Address) -> bool {
+        env.storage()
+            .persistent()
+            .get::<_, bool>(&DataKey::Ops(who))
+            .unwrap_or(false)
+    }
+
+    /// Fraud desk: block a reported card, or unblock it after the holder is
+    /// verified (an owner freeze can only be lifted here or by the admin).
+    pub fn ops_set_card_blocked(env: Env, ops: Address, card: u64, blocked: bool) {
+        require_ops(&env, &ops);
+        bump_instance(&env);
+        let key = DataKey::Blocked(card);
+        env.storage().persistent().set(&key, &blocked);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        OpsCardBlock {
+            card,
+            by: ops,
+            blocked,
+        }
+        .publish(&env);
+    }
+
+    /// Switch an already registered validator on or off (a stolen phone).
+    /// The operator it pays stays as the admin registered it.
+    pub fn ops_set_validator_active(env: Env, ops: Address, validator: Address, active: bool) {
+        require_ops(&env, &ops);
+        bump_instance(&env);
+        let key = DataKey::Validator(validator.clone());
+        let mut reg: ValidatorReg = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .unwrap_or_else(|| fail(&env, Error::NotRegistered));
+        reg.active = active;
+        env.storage().persistent().set(&key, &reg);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        OpsValidatorActive {
+            validator,
+            by: ops,
+            active,
+        }
+        .publish(&env);
     }
 
     pub fn top_up(env: Env, admin_or_relayer: Address, card: u64, amount: i128) {

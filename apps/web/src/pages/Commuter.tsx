@@ -22,6 +22,8 @@ import { CapMeter } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
+import { Link } from "react-router-dom";
+import { onboarded } from "../onboarding";
 
 const amounts = ["20", "50", "100"];
 
@@ -230,6 +232,12 @@ export function CommuterPage() {
       lede="Your balance, today's cap, and every trip on this card."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      {!onboarded() ? (
+        <aside className="start-callout" data-testid="start-callout" aria-label="Get your own card">
+          <p><strong>New to KwanPass?</strong> Get your own card: a passkey wallet, a card linked to it, and a first top-up in about two minutes.</p>
+          <Link className="button" to="/start">Get your card</Link>
+        </aside>
+      ) : null}
       <div className="ride-board">
         <div className="stack">
           <div className="tilt-clip">
