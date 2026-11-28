@@ -61,6 +61,9 @@ export {
   submitTopUp,
   submitWithdraw,
   submitWithdrawAmount,
+  WITHDRAW_AMOUNT_MISSING,
+  isMissingFunction,
+  settlementSupportsWithdrawAmount,
   tapEventForTx,
   tripHashHex,
 } from "./chain.js";

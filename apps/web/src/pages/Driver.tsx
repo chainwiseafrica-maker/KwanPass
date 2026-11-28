@@ -15,6 +15,7 @@ import {
   submitPayTrip,
   submitWithdraw,
   submitWithdrawAmount,
+  settlementSupportsWithdrawAmount,
   wholeMetres,
   wholeSeconds,
   type DayEarnings,
@@ -55,6 +56,17 @@ export function DriverPage() {
   const [cashSheet, setCashSheet] = useState(false);
   const [earnings, setEarnings] = useState<DayEarnings[] | null>(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [partialWithdraw, setPartialWithdraw] = useState(true);
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    void settlementSupportsWithdrawAmount(clients).then((ok) => {
+      if (!stop) setPartialWithdraw(ok);
+    });
+    return () => {
+      stop = true;
+    };
+  }, [clients]);
   const chargingSlow = useWake(busy, 1500);
   const totals = useRef({ distanceMetres: 0, waitSeconds: 0 });
 
@@ -350,6 +362,7 @@ export function DriverPage() {
                 onConnect={connectDriverWallet}
                 onWithdraw={withdrawTo}
                 onClose={() => setWithdrawOpen(false)}
+                partial={partialWithdraw}
               />
             ) : null}
             {demo ? (

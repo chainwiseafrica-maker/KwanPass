@@ -20,7 +20,10 @@ export function WithdrawSheet({
   onConnect,
   onWithdraw,
   onClose,
+  partial = true,
 }: {
+  /** false on Settlement deployments without withdraw_amount: only "Withdraw all" is offered. */
+  partial?: boolean;
   pending: bigint;
   address: string | null;
   onConnect: () => Promise<void>;
@@ -105,6 +108,14 @@ export function WithdrawSheet({
             ) : pending <= 0n ? (
               <Banner kind="warn">There is nothing to withdraw yet. Earnings appear here after a taxi trip is paid.</Banner>
             ) : (
+              !partial ? (
+              <>
+                <button className="button xl wide" type="button" data-sheet-focus data-testid="withdraw-confirm" disabled={busy} onClick={() => void run("all")}>
+                  {busy ? "Waiting for the network…" : `Withdraw all ${formatMoney(pending)}`}
+                </button>
+                <p className="hint">This network's Settlement contract only supports withdrawing the full balance.</p>
+              </>
+              ) : (
               <>
                 <div className="chips" role="group" aria-label="Quick amounts">
                   <button type="button" className="chip-filter" aria-pressed={false} disabled={busy} onClick={() => setText(formatGhs(half))}>Half · {formatMoney(half)}</button>
@@ -119,6 +130,7 @@ export function WithdrawSheet({
                 </button>
                 <p className="hint">Sent to {address.slice(0, 4)}…{address.slice(-4)}. The network fee is paid by that wallet.</p>
               </>
+              )
             )}
             {bad ? <Banner kind="bad">{bad}</Banner> : null}
           </div>
