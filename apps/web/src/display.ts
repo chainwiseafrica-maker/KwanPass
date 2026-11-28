@@ -17,6 +17,11 @@ export function formatMoney(stroops: bigint): string {
   return `GHS ${formatGhs(stroops)}`;
 }
 
+/** Two-decimal amount for dashboards (rounded half up). Receipts and the ledger keep the exact figure. */
+export function formatMoneyShort(stroops: bigint): string {
+  return `GHS ${formatHero(stroops)}`;
+}
+
 /** Ledger time in Ghana, which stays on UTC. */
 export function formatWhen(iso: string): string {
   const date = new Date(iso);

@@ -82,3 +82,26 @@ export function horizonPayer(opts: { horizonUrl: string; networkPassphrase: stri
     },
   };
 }
+
+export type Receivable = { ok: true } | { ok: false; reason: string };
+
+/** Can this account hold the asset? Checked BEFORE the rider is charged, so a bad destination costs nothing. */
+export function horizonReceivable(opts: { horizonUrl: string; asset: Asset }): (account: string) => Promise<Receivable> {
+  const server = new Horizon.Server(opts.horizonUrl);
+  return async (account) => {
+    if (!/^G[A-Z2-7]{55}$/.test(account)) return { ok: false, reason: "The destination must be a Stellar G… account." };
+    try {
+      const loaded = await server.loadAccount(account);
+      const line = loaded.balances.find(
+        (b) => (b as { asset_code?: string; asset_issuer?: string }).asset_code === opts.asset.code && (b as { asset_issuer?: string }).asset_issuer === opts.asset.issuer,
+      ) as { is_authorized?: boolean } | undefined;
+      if (!line) return { ok: false, reason: `The destination account has no ${opts.asset.code} trustline yet.` };
+      if (line.is_authorized === false) return { ok: false, reason: `The destination's ${opts.asset.code} trustline is not authorized.` };
+      return { ok: true };
+    } catch (e) {
+      const status = (e as { response?: { status?: number } }).response?.status;
+      if (status === 404) return { ok: false, reason: "The destination account does not exist on Stellar yet." };
+      throw e;
+    }
+  };
+}

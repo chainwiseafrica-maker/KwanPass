@@ -33,6 +33,16 @@ import { Scanner } from "./Scanner";
 import { EarningsChart } from "./EarningsChart";
 import { WithdrawSheet, type WithdrawDone } from "./WithdrawSheet";
 
+const MAX_METRES = 200_000;
+const MAX_WAIT_SECS = 7_200;
+
+/** Typed distance or wait: a whole number from 0 to `max`. Decimals, negatives and text never reach the fare maths. */
+export function wholeInput(raw: string, max: number): number {
+  const value = Math.floor(Number(raw));
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return Math.min(value, max);
+}
+
 export function DriverPage() {
   const { clients, error: configError } = useClients();
   const auth = useSignIn(clients, "driver");
@@ -70,6 +80,8 @@ export function DriverPage() {
 
   const mirror = quoteTaxiFare(ECONOMICS.taxi, metres, waitSecs);
   const quoted = quote ?? mirror;
+  // A trip that never ran would charge only the base fare: make the driver start the meter or set the trip.
+  const idleMeter = metres === 0 && waitSecs === 0;
 
   useEffect(() => {
     if (!running) return;
@@ -237,7 +249,7 @@ export function DriverPage() {
               <p className="hint">{quote === null ? "Showing the on-device fare while the network answers." : "Live fare from the network."}</p>
             </div>
           </section>
-          {metres === 0 && waitSecs === 0 ? <p className="hint">The meter is idle. Start a trip, or set a 3.2 km ride.</p> : null}
+          {idleMeter ? <p className="hint">The meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.</p> : null}
           <p className="hint">The fare comes off the card in full. The GHS 20 cap is for bus and train only.</p>
           <label>
             Card number
@@ -245,7 +257,7 @@ export function DriverPage() {
           </label>
           <div className="action-bar">
             {address ? (
-              <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy} onClick={pay}>
+              <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter} onClick={pay}>
                 {busy ? (chargingSlow ? "Waking the network…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
               </button>
             ) : (
@@ -297,11 +309,11 @@ export function DriverPage() {
             <div className="meter">
               <label>
                 Metres
-                <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
+                <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = wholeInput(event.target.value, MAX_METRES); totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
               </label>
               <label>
                 Wait seconds
-                <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
+                <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = wholeInput(event.target.value, MAX_WAIT_SECS); totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
               </label>
             </div>
             <Scanner onResult={applyScan} />

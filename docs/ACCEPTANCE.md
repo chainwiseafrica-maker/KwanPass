@@ -11,9 +11,9 @@ Waves 1 through 5b are done. Style is not the check. The canonical contracts are
 
 Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`.
 
-`cargo test --workspace` on this tree: fare_engine 20 passed, settlement 10 passed, taxi_tariff 7 passed (37).
+`cargo test --workspace` on the v1 tree: fare_engine 20 passed, settlement 10 passed, taxi_tariff 7 passed (37). The v2 contracts have 47 (29 + 11 + 7); re-run `cargo test --workspace` for today's count.
 
-`pnpm -r test`: clients 33, web 41, api 27 (101).
+`pnpm -r test`: run it for today's count. The `services/api` package no longer exists; its waves below describe the v1 payment API and are historical (the gateway and anchor suites replaced them).
 
 Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNET.md`: `fare_engine.wasm` 14,256 bytes, `settlement.wasm` 8,474 bytes, `taxi_tariff.wasm` 8,091 bytes. Each is under 128 KiB.
 
@@ -63,14 +63,14 @@ Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNE
       A valid signature credits the card once. A replay returns 200 and does
       not call `top_up` again. A bad signature returns 401. Cash-out calls
       `Settlement::withdraw` and writes a sandbox receipt.
-      Verify: `pnpm --dir services/api test`
+      Verify: (v1, removed) `pnpm --dir services/api test`
 
 ## Wave 5 and 5b — pitch and reviewer fixes
 
 - [x] `POST /api/topup/initiate` and `POST /api/cashout` require the same HMAC
       and five-minute window as the webhook. The demo signer adds the headers.
       The browser does not hold the key.
-      Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
+      Verify: (v1, removed) `pnpm --dir services/api test` and `pnpm --dir apps/web test`
 - [x] The legacy `web/` Next.js app is removed. `contracts/kwanpass` is unchanged
       and stays out of the Cargo workspace.
 - [x] `docs/TESTNET.md` lists the canonical ids, explorer links, the redeploy
@@ -82,12 +82,12 @@ Wasm sizes from the canonical `stellar contract build`, recorded in `docs/TESTNE
       `/*` to `/index.html`, and takes the API and signer hosts from the other
       two services. `APP_ORIGINS` on those services is the web host. A bare
       hostname is called and allowed as `https://` that host.
-      Verify: `pnpm --dir apps/web test` and `pnpm --dir services/api test`
+      Verify: `pnpm --dir apps/web test` and (v1, removed) `pnpm --dir services/api test`
 - [x] `DEMO_MODE=1` rejects a top-up above 100 KGHS, a card that has already
       used its daily demo allowance, a day that has used the global allowance,
       and a top-up that would cross the pool reserve. Health reports
       `network: testnet`. The app shows a Stellar Testnet banner.
-      Verify: `pnpm --dir services/api test` and `pnpm --dir apps/web test`
+      Verify: (v1, removed) `pnpm --dir services/api test` and `pnpm --dir apps/web test`
 - [x] The live site is https://kwanpass-web-rpq9.onrender.com . The repository
       stays private.
 

@@ -32,7 +32,7 @@ import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-
 import { deviceTap, deviceTapBatch } from "../device-tx";
 import { enrolValidator, validatorStatus, type ValidatorStatus } from "../gateway";
 import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
-import { presentCapError } from "../fresh-card";
+import { isCapMessage, presentCapError } from "../fresh-card";
 import {
   loadLastBatch,
   loadLastSeq,
@@ -546,7 +546,7 @@ export function ValidatorPage() {
           </details>
           {receipt ? (
             <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
-              <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : "bad"}`} data-testid="receipt">
+              <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
                 <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
                   {receipt.ok ? (
                     <svg className="check-svg" viewBox="0 0 72 72">
@@ -555,7 +555,7 @@ export function ValidatorPage() {
                     </svg>
                   ) : "!"}
                 </div>
-                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
+                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
                 {receipt.ok ? (
                   <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
                 ) : null}
@@ -575,7 +575,7 @@ export function ValidatorPage() {
                     ) : null}
                   </dl>
                 ) : (
-                  <Banner kind="bad">{receipt.error}</Banner>
+                  <Banner kind={isCapMessage(receipt.error) ? "warn" : "bad"}>{receipt.error}</Banner>
                 )}
                 {receipt.queued ? <p className="hint">Held on this phone until you sync. The fare was priced here.</p> : null}
                 {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
@@ -640,7 +640,7 @@ export function ValidatorPage() {
         </div>
       </div>
       {clients?.config.gateway ? (
-        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} onCard={setCardText} />
+        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} onCard={setCardText} ready={devStatus ? devStatus.ready : null} />
       ) : null}
       <details className="fold">
         <summary>Advanced</summary>

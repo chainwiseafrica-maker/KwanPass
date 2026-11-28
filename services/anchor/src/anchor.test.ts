@@ -280,3 +280,67 @@ describe("SEP-24 interactive page", () => {
     }
   });
 });
+
+describe("A-02: no charge before the destination can hold KGHS", () => {
+  async function bootPay(canReceive: (a: string) => Promise<{ ok: true } | { ok: false; reason: string }>) {
+    const { createAnchorServer } = await import("./server.js");
+    const rpcCalls: string[] = [];
+    const charges: string[] = [];
+    const SECRET = "s".repeat(32);
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "deposit", status: "incomplete", destination_account: "GNOTRUST", memo: "7372102", memo_type: "id" }),
+        rpc: async (m: string) => {
+          rpcCalls.push(m);
+          return {};
+        },
+      } as never,
+      paystack: {
+        chargeMomo: async () => {
+          charges.push("momo");
+          return { status: true, message: "", data: { status: "pay_offline" } };
+        },
+      } as never,
+      canReceive,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+    const post = () =>
+      fetch(`${base}/sep24/pay`, {
+        method: "POST",
+        body: JSON.stringify({ session, amount: "10.00", method: "momo", phone: "0551234987", email: "a@b.co" }),
+      });
+    return { server, post, rpcCalls, charges };
+  }
+
+  it("refuses with 409, asks Paystack for nothing and moves no transaction state", async () => {
+    const { server, post, rpcCalls, charges } = await bootPay(async () => ({ ok: false, reason: "The destination account has no KGHS trustline yet." }));
+    try {
+      const res = await post();
+      expect(res.status).toBe(409);
+      expect(await res.text()).toContain("Nothing was charged");
+      expect(charges).toEqual([]);
+      expect(rpcCalls).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+  it("charges as before when the trustline exists", async () => {
+    const { server, post, charges } = await bootPay(async () => ({ ok: true }));
+    try {
+      const res = await post();
+      expect(res.status).toBe(200);
+      expect(charges).toEqual(["momo"]);
+    } finally {
+      server.close();
+    }
+  });
+});
