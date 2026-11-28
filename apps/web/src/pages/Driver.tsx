@@ -21,13 +21,11 @@ import {
   type DayEarnings,
   type MeterSample,
 } from "@kwanpass/clients";
-import { demoPayTrip, demoReady, requestCashout, type CashoutResult } from "../api";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet, walletSigner } from "../wallet";
-import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { EarningsChart } from "./EarningsChart";
@@ -35,7 +33,6 @@ import { WithdrawSheet, type WithdrawDone } from "./WithdrawSheet";
 
 export function DriverPage() {
   const { clients, error: configError } = useClients();
-  const [demo, setDemo] = useState(true);
   const [address, setAddress] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [metres, setMetres] = useState(0);
@@ -49,11 +46,8 @@ export function DriverPage() {
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [payout, setPayout] = useState<string | null>(null);
-  const [phone, setPhone] = useState("0244123456");
-  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const [payNote, setPayNote] = useState<{ ok: boolean; text: string; charged?: string; payout?: string; hash?: string } | null>(null);
   const [paySheet, setPaySheet] = useState(false);
-  const [cashSheet, setCashSheet] = useState(false);
   const [earnings, setEarnings] = useState<DayEarnings[] | null>(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [partialWithdraw, setPartialWithdraw] = useState(true);
@@ -106,7 +100,7 @@ export function DriverPage() {
 
   useEffect(() => {
     if (!clients) return;
-    const who = demo ? clients.config.accounts.driver : address;
+    const who = address;
     if (who) {
       readPending(clients, who).then(setPending).catch(() => undefined);
       // One read of seven days feeds the chart and the withdrawn total.
@@ -121,7 +115,7 @@ export function DriverPage() {
         })
         .catch(() => setEarnings([]));
     }
-  }, [clients, address, demo, txHash]);
+  }, [clients, address, txHash]);
 
   useEffect(() => {
     const onCard = (event: Event) => {
@@ -156,22 +150,7 @@ export function DriverPage() {
     try {
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
-      if (demo) {
-        const ready = await demoReady();
-        if (ready) throw new Error(ready);
-        const result = await demoPayTrip(card.toString(), metres, waitSecs);
-        setPayout(result.payout);
-        setPending(BigInt(result.pending));
-        setTxHash(result.txHash);
-        setPayNote({
-          ok: true,
-          text: `Charged ${formatMoney(BigInt(result.charged))}. Driver credited ${formatMoney(BigInt(result.payout))}.`,
-          charged: result.charged,
-          payout: result.payout,
-          hash: result.txHash,
-        });
-        setPaySheet(true);
-      } else if (clients && address) {
+      if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const before = pending ?? 0n;
         const sent = await submitPayTrip(clients, signer, card, metres, waitSecs);
@@ -189,7 +168,7 @@ export function DriverPage() {
         });
         setPaySheet(true);
       } else {
-        throw new Error("Connect a wallet, or keep the hosted signer on.");
+        throw new Error("Connect the driver wallet first.");
       }
     } catch (error) {
       setPayNote({ ok: false, text: explainError(error, "payment") });
@@ -218,25 +197,6 @@ export function DriverPage() {
   async function connectDriverWallet() {
     const who = await connectWallet();
     setAddress(who);
-    setDemo(false);
-  }
-
-  async function cashOut() {
-    setBusy(true);
-    setBad(null);
-    setReceipt(null);
-    try {
-      const result = await requestCashout({ role: "driver", phone });
-      setReceipt(result);
-      setCashSheet(true);
-      setTxHash(result.tx_hash);
-      setPending(0n);
-      setMessage(`Cashed out ${formatMoney(BigInt(result.amount))}.`);
-    } catch (error) {
-      setBad(explainError(error, "settlement"));
-    } finally {
-      setBusy(false);
-    }
   }
 
   return (
@@ -358,44 +318,25 @@ export function DriverPage() {
             {withdrawOpen && pending !== null ? (
               <WithdrawSheet
                 pending={pending}
-                address={demo ? null : address}
+                address={address}
                 onConnect={connectDriverWallet}
                 onWithdraw={withdrawTo}
                 onClose={() => setWithdrawOpen(false)}
                 partial={partialWithdraw}
               />
             ) : null}
-            {demo ? (
-              <p className="lock-note" data-testid="withdraw-locked">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
-            ) : (
-              <>
-                <label>
-                  MoMo number
-                  <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                </label>
-                <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
-                  {busy ? "Submitting…" : "Cash out to MoMo"}
-                </button>
-                <p className="hint">Cash out sends the pending balance to MoMo. On Stellar Testnet the payout is simulated.</p>
-              </>
-            )}
-            {receipt ? (
-              <SheetFrame open={cashSheet} onClose={() => setCashSheet(false)} labelledBy="cashout-title">
-                <CashoutReceipt result={receipt} />
-              </SheetFrame>
-            ) : null}
+            <p className="hint" data-testid="withdraw-note">
+              Withdraw sends KGHS on-chain to your wallet. Turning KGHS into cedis needs a licensed off-ramp partner,
+              which is not available on Testnet.
+            </p>
           </section>
-          <details className="fold">
-            <summary>Advanced</summary>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Sign trips on this device
-            </label>
-            <p className="hint">Leave this on to charge cards from this meter. Turn it off to use a connected wallet.</p>
-            <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
+          <section className="panel stack">
+            <h2>Driver wallet</h2>
+            <p className="hint">Trips are signed by the driver&apos;s own wallet and credited to it. Nothing is signed for you.</p>
+            <button className="button secondary" type="button" onClick={() => void connectDriverWallet()}>
               {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
             </button>
-          </details>
+          </section>
         </div>
       </div>
     </Shell>

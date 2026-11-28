@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { FreshCardBanner } from "./fresh-card-banner";
 import { TabBar } from "./nav";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
@@ -52,7 +51,6 @@ export function App() {
             </header>
           )}
           <div className="mast">
-            <FreshCardBanner />
             {marketing ? null : (
               <Suspense fallback={null}>
                 <DemoControl />

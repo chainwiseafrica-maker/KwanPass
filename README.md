@@ -26,8 +26,8 @@ Tap n' Go promised one MoMo-loadable card across modes. KwanPass puts the rules 
 ```mermaid
 flowchart LR
   rider[Commuter card]
-  momo[Sandbox MoMo or card]
-  api[services/api]
+  anchor[services/anchor SEP-24 + Paystack]
+  gw[services/gateway relay + watcher]
   val[Validator]
   drv[Driver meter]
   ops[Ops]
@@ -36,8 +36,8 @@ flowchart LR
   settle[Settlement]
   kghs[KGHS SAC]
 
-  rider --> momo --> api
-  api -->|top_up| fare
+  rider -->|MoMo or card| anchor -->|KGHS to pool| gw
+  gw -->|top_up_ref| fare
   val -->|tap or tap_batch| fare
   drv -->|pay_trip| taxi
   taxi -->|debit_for_taxi| fare
@@ -45,7 +45,7 @@ flowchart LR
   fare -->|record_operator_accrual| settle
   fare --> kghs
   settle --> kghs
-  drv -->|withdraw and cash-out| api
+  drv -->|withdraw| settle
   ops -->|fares, splits, live events| fare
   ops --> settle
 ```
@@ -124,7 +124,9 @@ Testnet KGHS stands in for cedis. A production deployment needs:
 - `contracts/settlement` — bps splits, accrual, instant taxi credit, `withdraw`.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.
 - `apps/web` — the PWA for commuter, validator, driver, and ops.
-- `services/api` — HMAC on top-up, cash-out, and webhooks; sandbox MoMo and card checkout.
+- `services/gateway` — fee relay (OpenZeppelin Channels), card binding, SEP-24 wallet client, pool watcher.
+- `services/anchor` — our SEP-24 anchor on Stellar Anchor Platform; Paystack is the cedi payment leg.
+- `deploy/` — one-VM deploy kit (Docker Compose, Caddy HTTPS, bootstrap).
 
 ## Team
 
