@@ -5,24 +5,29 @@ function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Ease a stroop balance from the previous figure to the next. */
+/** Ease a stroop balance from the previous figure to the next.
+ *  The first value paints immediately. Animating 0 → the ledger balance on mount
+ *  made /commuter flash a mid-animation amount (e.g. 4.07 of 20.00) after onboarding. */
 export function CountUp({ value }: { value: bigint }) {
-  const [shown, setShown] = useState(0n);
+  const [shown, setShown] = useState(value);
   const [glow, setGlow] = useState(false);
-  const fromRef = useRef(0n);
+  const fromRef = useRef(value);
+  const skipInitial = useRef(true);
 
   useEffect(() => {
+    if (skipInitial.current) {
+      skipInitial.current = false;
+      fromRef.current = value;
+      setShown(value);
+      return;
+    }
     setGlow(true);
     const timer = window.setTimeout(() => setGlow(false), 800);
-    return () => window.clearTimeout(timer);
-  }, [value]);
-
-  useEffect(() => {
     const from = fromRef.current;
     if (reducedMotion()) {
       fromRef.current = value;
       setShown(value);
-      return;
+      return () => window.clearTimeout(timer);
     }
     const start = performance.now();
     let frame = 0;
@@ -36,10 +41,13 @@ export function CountUp({ value }: { value: bigint }) {
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
   }, [value]);
 
-  return <span className={glow ? "balance-glow" : undefined}>{formatHero(shown)}</span>;
+  return <span className={glow ? "balance-glow" : undefined} data-value={formatHero(value)}>{formatHero(shown)}</span>;
 }
 
 /** Pointer tilt, with a light device tilt on phones that already expose orientation. */
