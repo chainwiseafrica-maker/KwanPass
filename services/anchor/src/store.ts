@@ -8,7 +8,7 @@ export interface DepositRow {
   reference: string;
   transaction_id: string;
   amount: string; // GHS, 2dp
-  method: "momo" | "card";
+  method: "momo" | "card" | "test_card";
   state: DepositState;
   stellar_tx: string | null;
   detail: string | null;
