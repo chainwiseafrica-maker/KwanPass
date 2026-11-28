@@ -14,13 +14,12 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
-import { demoReady, requestCashout, type CashoutResult } from "../api";
 import { formatClock, formatMoney, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
-import { connectWallet } from "../wallet";
+import { useSignIn } from "../signin";
+import { SignInPanel } from "./SignInPanel";
 import { Glyph, type GlyphKind } from "../ui";
-import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 import { EarningsChart, type ChartCopy } from "./EarningsChart";
@@ -35,6 +34,7 @@ const revenueCopy: ChartCopy = {
 
 const feedKey = (event: LedgerActivity, index: number) => `${event.txHash}-${event.name}-${event.at}-${event.card ?? ""}-${index}`;
 
+const OpsDesk = lazy(() => import("./OpsDesk").then((mod) => ({ default: mod.OpsDesk })));
 const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
 
 const empty: TodaySummary = {
@@ -131,17 +131,14 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
 
 export function OpsPage() {
   const { clients, error: configError } = useClients();
-  const [demo, setDemo] = useState(true);
-  const [address, setAddress] = useState<string | null>(null);
+  const auth = useSignIn(clients, "ops");
+  // OpsAdmin signs admin calls with an external wallet; a passkey operator uses the fraud desk.
+  const address = auth.signer?.kind === "wallet" ? auth.signer.address : null;
   const [summary, setSummary] = useState<TodaySummary>(empty);
   const [pending, setPending] = useState({ operator: 0n, driver: 0n, union: 0n, platform: 0n });
   const [feed, setFeed] = useState<LedgerActivity[]>([]);
   const [updated, setUpdated] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
-  const [ready, setReady] = useState<string | null>(null);
-  const [phone, setPhone] = useState("0244123456");
-  const [cashBusy, setCashBusy] = useState(false);
-  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const [selected, setSelected] = useState<LedgerActivity | null>(null);
   const [week, setWeek] = useState<DayEarnings[] | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -200,34 +197,6 @@ export function OpsPage() {
       window.clearInterval(timer);
     };
   }, [clients]);
-
-  useEffect(() => {
-    demoReady().then(setReady).catch(() => setReady("The signer is not available."));
-  }, []);
-
-  async function cashOut() {
-    setCashBusy(true);
-    setBad(null);
-    setReceipt(null);
-    try {
-      const result = await requestCashout({ role: "operator", phone });
-      setReceipt(result);
-      await refresh();
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "Cash out failed.");
-    } finally {
-      setCashBusy(false);
-    }
-  }
-
-  async function connect() {
-    try {
-      setAddress(await connectWallet());
-      setDemo(false);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "The wallet did not connect.");
-    }
-  }
 
   const waiting = !updated && !bad;
   const slow = useWake(waiting);
@@ -325,49 +294,30 @@ export function OpsPage() {
           </section>
           <section className="panel stack">
             <h2>Operator cash out</h2>
-            {demo ? (
-              <p className="lock-note" data-testid="ops-cashout">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
-            ) : (
-              <>
-                <label>
-                  MoMo number
-                  <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                </label>
-                <button className="button" type="button" disabled={cashBusy} onClick={() => void cashOut()}>
-                  {cashBusy ? "Submitting…" : "Cash out to MoMo"}
-                </button>
-                {receipt ? <CashoutReceipt result={receipt} /> : null}
-              </>
-            )}
-          </section>
-          <details className="fold">
-            <summary>Advanced</summary>
-            <p className="ops-lock" data-testid="ops-locked">
-              These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
+            <p className="hint" data-testid="ops-cashout">
+              The operator withdraws KGHS on-chain to its own wallet (sign in with that wallet below). Turning KGHS into cedis needs a
+              licensed off-ramp partner, which is not available on Testnet.
             </p>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Sign from this service
-            </label>
-            <p className="hint">Turn this off to connect the operator wallet and edit fares.</p>
-            {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
-            <button className="button secondary" type="button" onClick={() => void connect()}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect operator wallet"}
-            </button>
-          </details>
+          </section>
+          <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
         </div>
         </div>
+        {clients && auth.signer?.kind === "passkey" ? (
+          <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading the fraud desk" />}>
+            <OpsDesk clients={clients} address={auth.signer.address} onDone={() => void refresh()} />
+          </Suspense>
+        ) : null}
         <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
           <SettlementBoard feed={feed} />
         </Suspense>
         {clients ? <AdminSettings clients={clients} /> : null}
-        {demo ? null : !clients && !configError ? (
+        {!clients && !configError ? (
           <div className="ops-admin-grid" aria-busy="true" aria-label="Loading network controls">
             <div className="panel skeleton-block" />
             <div className="panel skeleton-block" />
             <div className="panel skeleton-block" />
           </div>
-        ) : clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : null}
+        ) : clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} /> : null}
       </div>
     </Shell>
   );

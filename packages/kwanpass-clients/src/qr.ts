@@ -23,9 +23,26 @@ export function encodeCardPayload(card: bigint | string): string {
 }
 
 export function decodeCardPayload(payload: string): bigint {
-  const match = /^kwanpass:1:([0-9]+)$/.exec(payload.trim());
-  if (!match) {
-    throw new Error("This QR is not a KwanPass card.");
-  }
-  return parseCardId(match[1]);
+  return decodeCardTag(payload).card;
+}
+
+/**
+ * Physical card / NFC tag payload. v1 is `kwanpass:1:<card>` (QR only).
+ * v2 is `kwanpass:2:<card>:<proof>` where proof is a 32-hex-char HMAC the
+ * issuer writes onto the card. The proof lets a rider prove possession of the
+ * card when binding it to a passkey wallet; taps only need the card id.
+ */
+export function decodeCardTag(payload: string): { card: bigint; proof: string | null } {
+  const text = payload.trim();
+  const v1 = /^kwanpass:1:([0-9]+)$/.exec(text);
+  if (v1) return { card: parseCardId(v1[1]), proof: null };
+  const v2 = /^kwanpass:2:([0-9]+):([0-9a-f]{32})$/.exec(text);
+  if (v2) return { card: parseCardId(v2[1]), proof: v2[2] };
+  throw new Error("This is not a KwanPass card.");
+}
+
+export function encodeCardTag(card: bigint | string, proof: string): string {
+  const id = typeof card === "bigint" ? card : parseCardId(card);
+  if (!/^[0-9a-f]{32}$/.test(proof)) throw new Error("Card proof must be 32 hex characters.");
+  return `kwanpass:2:${id.toString()}:${proof}`;
 }

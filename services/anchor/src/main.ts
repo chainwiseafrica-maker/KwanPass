@@ -1,0 +1,35 @@
+import path from "node:path";
+import { Asset, Networks } from "@stellar/stellar-sdk";
+import { loadEnv, required } from "./env.js";
+import { Paystack } from "./paystack.js";
+import { PlatformClient } from "./platform.js";
+import { createAnchorServer } from "./server.js";
+import { horizonPayer } from "./stellar.js";
+import { DepositStore } from "./store.js";
+
+const env = loadEnv();
+const log = (event: string, data: Record<string, unknown>) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
+const issuer = required(env, "KGHS_ISSUER");
+const paystackSecret = required(env, "PAYSTACK_SECRET_KEY");
+const port = Number(env.ANCHOR_PORT ?? 8092);
+const server = createAnchorServer({
+  store: new DepositStore(env.ANCHOR_DB ?? path.resolve("data/anchor.sqlite")),
+  platform: new PlatformClient(env.PLATFORM_API_URL ?? "http://127.0.0.1:8085", required(env, "PLATFORM_API_SECRET")),
+  paystack: new Paystack(paystackSecret),
+  payer: horizonPayer({
+    horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+    networkPassphrase: Networks.TESTNET,
+    distributionSecret: required(env, "DISTRIBUTION_SECRET"),
+    asset: new Asset("KGHS", issuer),
+  }),
+  assetId: `stellar:KGHS:${issuer}`,
+  log,
+  publicUrl: (env.BUSINESS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ""),
+  interactiveJwtSecret: required(env, "SEP24_INTERACTIVE_JWT_SECRET"),
+  callbackSecret: required(env, "CALLBACK_API_SECRET"),
+  sessionSecret: required(env, "ANCHOR_SESSION_SECRET"),
+  paystackSecret,
+  testMode: paystackSecret.startsWith("sk_test_"),
+});
+// 0.0.0.0 so the Anchor Platform container can reach /callbacks via host.docker.internal.
+server.listen(port, env.ANCHOR_HOST ?? "0.0.0.0", () => log("anchor_listening", { port }));

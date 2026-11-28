@@ -1,0 +1,24 @@
+{
+  "name": "@kwanpass/anchor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KwanPass KGHS anchor business server for Stellar Anchor Platform: SEP-24 interactive deposit with Paystack (test mode) MoMo/card checkout.",
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "tsx": "^4.23.15",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,200 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { z } from "zod";
+import { newReference, settle, toPesewas, type DepositDeps } from "./deposits.js";
+import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
+import { depositPage, simplePage } from "./page.js";
+import { verifyPaystackSignature } from "./paystack.js";
+
+export interface AnchorServerDeps extends DepositDeps {
+  publicUrl: string; // e.g. http://localhost:8092
+  interactiveJwtSecret: string; // shared with Anchor Platform
+  callbackSecret: string; // AP -> business server JWT
+  sessionSecret: string;
+  paystackSecret: string;
+  testMode: boolean;
+}
+
+const payBody = z.object({
+  session: z.string(),
+  amount: z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter an amount like 10.00"),
+  method: z.enum(["momo", "card", "test_card"]),
+  test_card: z.object({ number: z.string(), cvv: z.string(), expiry_month: z.string(), expiry_year: z.string() }).optional(),
+  provider: z.enum(["mtn", "vod", "atl"]).optional(),
+  phone: z.string().optional(),
+  email: z.string().email("Enter a valid email"),
+});
+const otpBody = z.object({ session: z.string(), reference: z.string(), otp: z.string().regex(/^\d{4,8}$/) });
+
+async function raw(req: IncomingMessage, limit = 256 * 1024): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let n = 0;
+  for await (const c of req) {
+    n += (c as Buffer).length;
+    if (n > limit) throw Object.assign(new Error("Body too large"), { status: 413 });
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+function html(res: ServerResponse, status: number, body: string) {
+  res.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors *",
+  });
+  res.end(body);
+}
+
+export function createAnchorServer(deps: AnchorServerDeps) {
+  const sessionFor = (txId: string) => signJwt(deps.sessionSecret, { sub: txId, aud: "kwanpass-sep24-session" }, 30 * 60);
+  const txOfSession = (s: string) => {
+    const c = verifyJwt(deps.sessionSecret, s);
+    if (c.aud !== "kwanpass-sep24-session" || typeof c.sub !== "string") throw Object.assign(new Error("Invalid session"), { status: 401 });
+    return c.sub;
+  };
+
+  async function interactive(url: URL, res: ServerResponse) {
+    const token = url.searchParams.get("token") ?? "";
+    const txId = url.searchParams.get("transaction_id") ?? "";
+    let claims: Record<string, unknown>;
+    try {
+      claims = verifyJwt(deps.interactiveJwtSecret, token);
+    } catch {
+      return html(res, 401, simplePage("Link expired", "Start the top-up again from the KwanPass app."));
+    }
+    if (!hasAudience(claims, "sep24_interactive") || claims.jti !== txId) return html(res, 401, simplePage("Invalid link", "This link does not match the transaction."));
+    const tx = await deps.platform.getTransaction(txId);
+    if (tx.kind !== "deposit") return html(res, 400, simplePage("Not supported", "Only deposits are handled on this page."));
+    if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
+      return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
+    }
+    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", testMode: deps.testMode }));
+  }
+
+  async function pay(body: z.infer<typeof payBody>) {
+    const txId = txOfSession(body.session);
+    const tx = await deps.platform.getTransaction(txId);
+    const amount = Number(body.amount).toFixed(2);
+    if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GH₵1 and GH₵1,000"), { status: 400 });
+    if (tx.status === "incomplete") {
+      await deps.platform.rpc("request_offchain_funds", {
+        transaction_id: txId,
+        message: "Waiting for mobile money / card payment",
+        amount_in: { asset: "iso4217:GHS", amount },
+        amount_out: { asset: deps.assetId, amount },
+        fee_details: { total: "0", asset: "iso4217:GHS" },
+        amount_expected: { amount },
+      });
+    } else if (tx.status === "pending_user_transfer_start") {
+      if (tx.amount_in && Number(tx.amount_in.amount) !== Number(amount)) throw Object.assign(new Error(`Pay exactly GH₵${tx.amount_in.amount} for this top-up`), { status: 400 });
+    } else {
+      throw Object.assign(new Error(`This top-up is ${tx.status}`), { status: 409 });
+    }
+    const reference = newReference(txId);
+    deps.store.insert({ reference, transaction_id: txId, amount, method: body.method });
+    const metadata = { sep24_transaction_id: txId, card: tx.memo };
+    if (body.method === "test_card") {
+      // Test-mode-only direct charge, so the hosted-checkout flow can be exercised without a browser.
+      if (!deps.testMode || process.env.TEST_DIRECT_CARD !== "1" || !body.test_card) {
+        deps.store.transition(reference, ["awaiting_payment"], "failed", { detail: "test_card disabled" });
+        throw Object.assign(new Error("Direct test-card charges are disabled"), { status: 403 });
+      }
+      const charge = await deps.paystack.chargeCard({ email: body.email, amount: toPesewas(amount), reference, card: body.test_card, metadata });
+      deps.log("paystack_charge", { reference, channel: "card", status: charge.data?.status, message: charge.message });
+      if (!charge.data) throw new Error(charge.message);
+      return { reference, next: "poll", status: charge.data.status, display_text: charge.data.gateway_response ?? charge.message };
+    }
+    if (body.method === "card") {
+      const init = await deps.paystack.initialize({
+        email: body.email,
+        amount: toPesewas(amount),
+        reference,
+        channels: ["card"],
+        callbackUrl: `${deps.publicUrl}/sep24/resume?session=${encodeURIComponent(body.session)}`,
+        metadata,
+      });
+      if (!init.status) throw new Error(init.message);
+      return { reference, next: "redirect", url: init.data.authorization_url };
+    }
+    if (!body.phone || !/^0\d{9}$/.test(body.phone)) throw Object.assign(new Error("Enter a 10-digit MoMo number"), { status: 400 });
+    const charge = await deps.paystack.chargeMomo({ email: body.email, amount: toPesewas(amount), phone: body.phone, provider: body.provider ?? "mtn", reference, metadata });
+    deps.log("paystack_charge", { reference, status: charge.data?.status, message: charge.message });
+    if (!charge.data) throw new Error(charge.message);
+    const st = charge.data.status;
+    if (st === "failed") {
+      deps.store.transition(reference, ["awaiting_payment"], "failed", { detail: charge.data.gateway_response ?? charge.message });
+      throw Object.assign(new Error(charge.data.display_text || charge.data.gateway_response || "Charge failed"), { status: 402 });
+    }
+    return { reference, next: st === "send_otp" ? "otp" : "poll", status: st, display_text: charge.data.display_text ?? charge.message };
+  }
+
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", deps.publicUrl);
+      const p = url.pathname;
+      if (req.method === "GET" && p === "/health") return json(res, 200, { ok: true });
+      if (req.method === "GET" && p === "/sep24/interactive") return await interactive(url, res);
+      if (req.method === "GET" && p === "/sep24/resume") {
+        const session = url.searchParams.get("session") ?? "";
+        txOfSession(session);
+        return html(res, 200, depositPage({ session, amount: "", card: "", testMode: deps.testMode }));
+      }
+      if (req.method === "POST" && p === "/sep24/pay") return json(res, 200, await pay(payBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
+      if (req.method === "POST" && p === "/sep24/otp") {
+        const b = otpBody.parse(JSON.parse((await raw(req)).toString("utf8")));
+        const txId = txOfSession(b.session);
+        const row = deps.store.get(b.reference);
+        if (!row || row.transaction_id !== txId) return json(res, 404, { message: "Unknown payment" });
+        const r = await deps.paystack.submitOtp(b.reference, b.otp);
+        return json(res, 200, { status: r.data?.status, display_text: r.data?.display_text ?? r.message });
+      }
+      if (req.method === "GET" && p === "/sep24/status") {
+        const txId = txOfSession(url.searchParams.get("session") ?? "");
+        const reference = url.searchParams.get("reference") ?? "";
+        const row = deps.store.get(reference);
+        if (!row || row.transaction_id !== txId) return json(res, 404, { message: "Unknown payment" });
+        const after = (await settle(deps, reference)) ?? row;
+        return json(res, 200, { state: after.state, stellar_tx: after.stellar_tx, detail: after.state === "failed" ? after.detail : null, hint: deps.testMode && row.method === "momo" ? "(test mode approves automatically)" : "" });
+      }
+      if (req.method === "GET" && p === "/sep24/more_info") {
+        return html(res, 200, simplePage("KwanPass top-up", "Check the KwanPass app for the status of your top-up."));
+      }
+      if (req.method === "POST" && p === "/paystack/webhook") {
+        const body = await raw(req);
+        if (!verifyPaystackSignature(deps.paystackSecret, body, req.headers["x-paystack-signature"]?.toString())) return json(res, 401, { message: "bad signature" });
+        const evt = JSON.parse(body.toString("utf8")) as { event?: string; data?: { reference?: string } };
+        if (evt.event === "charge.success" && evt.data?.reference) {
+          // Never trust the webhook body for amounts: settle() re-verifies with Paystack.
+          await settle(deps, evt.data.reference);
+        }
+        return json(res, 200, { ok: true });
+      }
+      // Anchor Platform -> business server callbacks (JWT-authenticated).
+      if (p.startsWith("/callbacks/")) {
+        const auth = req.headers.authorization?.replace(/^Bearer\s+/, "") ?? "";
+        try {
+          if (!hasAudience(verifyJwt(deps.callbackSecret, auth), "callback_api")) throw new Error("aud");
+        } catch {
+          return json(res, 401, { error: "unauthorized" });
+        }
+        const body = await raw(req);
+        if (req.method === "POST" && p === "/callbacks/event") {
+          const evt = JSON.parse(body.toString("utf8") || "{}") as { type?: string; transaction?: { id?: string; status?: string } };
+          deps.log("ap_event", { type: evt.type, id: evt.transaction?.id, status: evt.transaction?.status });
+          return json(res, 200, {});
+        }
+        return json(res, 404, { error: "not implemented" });
+      }
+      return json(res, 404, { message: "Not found" });
+    } catch (e) {
+      const status = (e as { status?: number }).status ?? (e instanceof z.ZodError ? 400 : 500);
+      const message = e instanceof z.ZodError ? e.issues[0]?.message : e instanceof Error ? e.message : String(e);
+      deps.log("anchor_error", { status, message: String(message).replace(/sk_(test|live)_[A-Za-z0-9]+/g, "sk_***").slice(0, 300) });
+      return json(res, status, { message: status === 500 ? "Something went wrong" : message });
+    }
+  });
+}

@@ -147,11 +147,38 @@ export async function submitWithdrawAmount(
   signer: AccountSigner,
   amount: bigint,
 ): Promise<Submitted<bigint>> {
-  const tx = await clients.settlement.withdraw_amount(
-    { recipient: signer.publicKey ?? "", amount },
-    writeOptions(signer),
-  );
+  let tx;
+  try {
+    tx = await clients.settlement.withdraw_amount({ recipient: signer.publicKey ?? "", amount }, writeOptions(signer));
+  } catch (error) {
+    if (isMissingFunction(error)) throw new Error(WITHDRAW_AMOUNT_MISSING);
+    throw error;
+  }
   return submit(tx, signer);
+}
+
+export const WITHDRAW_AMOUNT_MISSING =
+  "This Settlement contract predates partial withdrawals (no withdraw_amount). Use \"Withdraw all\", or point the app at the v2 contracts.";
+
+/** Simulation error raised when a contract has no function with the requested name. */
+export function isMissingFunction(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /non-?existent contract function|MissingValue|function not found|trying to invoke non-existent/i.test(text);
+}
+
+/**
+ * Does the deployed Settlement expose withdraw_amount? Reads the contract's own
+ * spec from the ledger, so the UI can hide partial withdrawals on old deployments.
+ */
+export async function settlementSupportsWithdrawAmount(clients: KwanpassClients): Promise<boolean> {
+  try {
+    const { contract } = await import("@stellar/stellar-sdk");
+    const wasm = await clients.server.getContractWasmByContractId(clients.config.contracts.settlement);
+    const spec = await contract.Spec.fromWasm(wasm);
+    return spec.funcs().some((fn) => fn.name.toString() === "withdraw_amount");
+  } catch {
+    return true; // unknown: let the call try and surface WITHDRAW_AMOUNT_MISSING if needed
+  }
 }
 
 export function capRemaining(entries: HistoryEntry[], nowMs = Date.now()): bigint {

@@ -1,0 +1,85 @@
+import path from "node:path";
+import { rpc, Networks } from "@stellar/stellar-sdk";
+import { keypairAuthSigner, prepareSponsoredCall, signSponsoredCall } from "@kwanpass/clients";
+import { Keypair, scValToNative } from "@stellar/stellar-sdk";
+import { channelsSubmitter } from "./channels.js";
+import { loadEnv, required } from "./env.js";
+import { policyFromConfig } from "./policy.js";
+import { createGateway } from "./server.js";
+import { PoolWatcher, topUpRefArgs } from "./watcher.js";
+import { rpcWasmLookup } from "./wasm.js";
+
+// Smart Account Kit (OpenZeppelin stellar-accounts) builds accepted for rider wallets.
+const SMART_ACCOUNT_WASM = [
+  "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1", // stellar-accounts v0.8.0
+  "203e2970d9fed24fb5fca2e0aeebb3c1e4648b76dd6601567178e6474c9fec6f", // v0.7.3
+  "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a", // stellar-contracts@1e513890
+];
+
+const env = loadEnv();
+const log = (event: string, data: Record<string, unknown>) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
+const rpcUrl = env.RPC_URL ?? "https://soroban-testnet.stellar.org";
+const networkPassphrase = env.NETWORK_PASSPHRASE ?? Networks.TESTNET;
+const server = new rpc.Server(rpcUrl);
+const cfg = {
+  fareEngine: required(env, "FARE_ENGINE"),
+  taxiTariff: required(env, "TAXI_TARIFF"),
+  settlement: required(env, "SETTLEMENT"),
+  kghsSac: required(env, "KGHS_SAC"),
+  smartAccountWasmHashes: (env.SMART_ACCOUNT_WASM_HASHES?.split(",") ?? SMART_ACCOUNT_WASM).map((s) => s.trim()),
+};
+const submitter = channelsSubmitter(required(env, "CHANNELS_BASE_URL"), required(env, "CHANNELS_API_KEY"));
+const simSource = required(env, "SIM_SOURCE");
+const kghs = { code: env.KGHS_CODE ?? "KGHS", issuer: required(env, "KGHS_ISSUER") };
+
+const gateway = createGateway({
+  rpcUrl,
+  networkPassphrase,
+  simSource,
+  fareEngine: cfg.fareEngine,
+  policy: policyFromConfig(cfg),
+  wasmOf: rpcWasmLookup(server),
+  submitter,
+  allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173").split(","),
+  adminSecret: env.ADMIN_SECRET,
+  cardProofSecret: env.CARD_PROOF_SECRET,
+  poolSecret: env.POOL_SECRET,
+  anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
+  kghs,
+  relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
+  issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
+  issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
+  opsInviteCode: env.OPS_INVITE_CODE || undefined,
+  log,
+});
+
+const port = Number(env.PORT ?? 8790);
+gateway.listen(port, env.HOST ?? "127.0.0.1", () => log("gateway_listening", { port }));
+
+if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
+  const pool = Keypair.fromSecret(env.POOL_SECRET);
+  const watcher = new PoolWatcher({
+    horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+    pool: pool.publicKey(),
+    assetCode: kghs.code,
+    assetIssuer: kghs.issuer,
+    statePath: env.WATCHER_STATE ?? path.resolve("data/pool-watcher.json"),
+    log,
+    async credit(payment, ref) {
+      const call = await prepareSponsoredCall({
+        rpcUrl,
+        networkPassphrase,
+        simSource,
+        contractId: cfg.fareEngine,
+        method: "top_up_ref",
+        args: topUpRefArgs(pool.publicKey(), payment, ref),
+        server,
+      });
+      const credited = call.retval ? Boolean(scValToNative(call.retval)) : false;
+      const auth = await signSponsoredCall(call, { [pool.publicKey()]: keypairAuthSigner(env.POOL_SECRET!, networkPassphrase) });
+      const res = await submitter.submit(call.func, auth);
+      return { hash: res.hash, credited };
+    },
+  });
+  watcher.start(Number(env.WATCH_INTERVAL_MS ?? 5000));
+}

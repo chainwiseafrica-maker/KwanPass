@@ -1,0 +1,31 @@
+items:
+  # KGHS: KwanPass's Ghana-cedi stored-value test asset (1 KGHS = GH₵1 held in the PSP float).
+  - id: stellar:KGHS:${KGHS_ISSUER}
+    distribution_account: ${DISTRIBUTION_ACCOUNT}
+    significant_decimals: 2
+    sep24:
+      enabled: true
+      deposit:
+        enabled: true
+        min_amount: 1
+        max_amount: 1000
+        methods:
+          - mobile_money
+          - card
+      withdraw:
+        enabled: true
+        min_amount: 1
+        max_amount: 1000
+        methods:
+          - mobile_money
+  - id: iso4217:GHS
+    significant_decimals: 2
+    sep31:
+      enabled: false
+      receive:
+        min_amount: 0
+        max_amount: 1000
+        methods:
+          - mobile_money
+    sep38:
+      enabled: false

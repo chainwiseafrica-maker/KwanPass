@@ -1,0 +1,284 @@
+# KwanPass Stellar stack on Render (temporary: hackathon demo, delete after judging).
+# Separate from render.yaml (web/api/signer). Region frankfurt, same as the live site.
+#
+#   kwanpass-anchor      Stellar Anchor Platform 5.0.1 (Docker). SEP-1/10/24/45 public on
+#                        $PORT=8080; Platform API on 8085 is reachable only on the private
+#                        network (Render routes public traffic to $PORT only).
+#                        Events/Kafka are off: our business server drives every
+#                        transaction through the Platform JSON-RPC API and needs no events.
+#   kwanpass-anchor-biz  Business server: SEP-24 interactive page, Paystack (test) checkout,
+#                        webhook. SQLite idempotency store on a 1 GB disk.
+#   kwanpass-gateway     Fee-sponsoring relay (OpenZeppelin Channels), card bind, SEP-24
+#                        wallet client, pool watcher (cursor on a 1 GB disk).
+#   kwanpass-web-stellar Static web app built against the v2 staging contracts + this gateway.
+#   kwanpass-anchor-db   Managed Postgres for Anchor Platform.
+#
+# Secrets are sync:false and set from the operator's secret files at approval time.
+databases:
+  - name: kwanpass-anchor-db
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"
+    diskSizeGB: 1
+    databaseName: anchor
+    user: anchor
+    ipAllowList: []
+
+services:
+  - type: web
+    name: kwanpass-anchor
+    runtime: docker
+    plan: standard
+    region: frankfurt
+    numInstances: 1
+    dockerfilePath: ./services/anchor/platform/render/Dockerfile
+    dockerContext: ./services/anchor/platform
+    healthCheckPath: /.well-known/stellar.toml
+    buildFilter:
+      paths:
+        - services/anchor/platform/**
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: JVM_FLAGS
+        value: "-Xmx1g -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC"
+      - key: STELLAR_NETWORK_TYPE
+        value: rpc
+      - key: STELLAR_NETWORK_RPC_URL
+        value: https://soroban-testnet.stellar.org
+      - key: APP_LOGGING_REQUEST_LOGGER_ENABLED
+        value: "true"
+      - key: LANGUAGES
+        value: en
+      - key: EVENTS_ENABLED
+        value: "false"
+      - key: CALLBACK_API_AUTH_TYPE
+        value: jwt
+      - key: PLATFORM_API_BASE_URL
+        value: http://localhost:8085
+      - key: PLATFORM_API_AUTH_TYPE
+        value: jwt
+      - key: DATA_TYPE
+        value: postgres
+      - key: DATA_SCHEMA
+        value: anchor-platform
+      - key: DATA_FLYWAY_ENABLED
+        value: "true"
+      - key: SEP1_ENABLED
+        value: "true"
+      - key: SEP6_ENABLED
+        value: "false"
+      - key: SEP10_ENABLED
+        value: "true"
+      - key: SEP12_ENABLED
+        value: "false"
+      - key: SEP24_ENABLED
+        value: "true"
+      - key: SEP31_ENABLED
+        value: "false"
+      - key: SEP38_ENABLED
+        value: "false"
+      - key: SEP45_ENABLED
+        value: "true"
+      - key: SEP45_WEB_AUTH_CONTRACT_ID
+        value: CD3LA6RKF5D2FN2R2L57MWXLBRSEWWENE74YBEFZSSGNJRJGICFGQXMX
+      - key: KGHS_ISSUER
+        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+      - key: DISTRIBUTION_ACCOUNT
+        value: GCZY4WHQRFIB7MRBAGKSSH6JIP4OEWKSPOZMPO7CY6IKD3C2E27ZU4VA
+      - key: SEP10_ACCOUNT
+        value: GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U
+      - key: ORG_URL
+        value: https://kwanpass-web-rpq9.onrender.com
+      - key: KWANPASS_STACK
+        value: stellar-temp
+      # Pinned after first deploy (suffix qns7). fromService here formed a cycle
+      # with PLATFORM_HOST on the business server and left the first Blueprint sync
+      # in error, so the anchor started without BUSINESS_HOST_NAME.
+      - key: BUSINESS_HOST_NAME
+        value: kwanpass-anchor-biz-qns7.onrender.com
+      - key: BUSINESS_PRIVATE_HOST
+        value: kwanpass-anchor-biz-qns7
+      - key: DATA_HOST
+        fromDatabase:
+          name: kwanpass-anchor-db
+          property: host
+      - key: DATA_PORT
+        fromDatabase:
+          name: kwanpass-anchor-db
+          property: port
+      - key: DATA_DATABASE
+        fromDatabase:
+          name: kwanpass-anchor-db
+          property: database
+      - key: DATA_USER
+        fromDatabase:
+          name: kwanpass-anchor-db
+          property: user
+      - key: DATA_PASSWORD
+        fromDatabase:
+          name: kwanpass-anchor-db
+          property: password
+      - key: SEP10_SIGNING_SEED
+        sync: false
+      - key: SEP24_INTERACTIVE_JWT_SECRET
+        sync: false
+      - key: SEP24_MORE_INFO_JWT_SECRET
+        sync: false
+      - key: SEP10_JWT_SECRET
+        sync: false
+      - key: SEP45_JWT_SECRET
+        sync: false
+      - key: PLATFORM_API_SECRET
+        sync: false
+      - key: CALLBACK_API_SECRET
+        sync: false
+
+  - type: web
+    name: kwanpass-anchor-biz
+    runtime: node
+    plan: starter
+    region: frankfurt
+    numInstances: 1
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile --filter "@kwanpass/anchor..."
+    startCommand: bash scripts/start-anchor-render.sh
+    healthCheckPath: /health
+    disk:
+      name: anchor-biz-data
+      mountPath: /var/data
+      sizeGB: 1
+    buildFilter:
+      paths:
+        - services/anchor/src/**
+        - services/anchor/package.json
+        - scripts/start-anchor-render.sh
+        - pnpm-lock.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: ANCHOR_DB
+        value: /var/data/anchor.sqlite
+      - key: HORIZON_URL
+        value: https://horizon-testnet.stellar.org
+      - key: KGHS_ISSUER
+        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+      - key: PLATFORM_HOST
+        fromService:
+          name: kwanpass-anchor
+          type: web
+          property: host
+      - key: PLATFORM_API_SECRET
+        sync: false
+      - key: CALLBACK_API_SECRET
+        sync: false
+      - key: SEP24_INTERACTIVE_JWT_SECRET
+        sync: false
+      - key: ANCHOR_SESSION_SECRET
+        sync: false
+      - key: DISTRIBUTION_SECRET
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+
+  - type: web
+    name: kwanpass-gateway
+    runtime: node
+    plan: starter
+    region: frankfurt
+    numInstances: 1
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile --filter "@kwanpass/gateway..."
+    startCommand: bash scripts/start-gateway-render.sh
+    healthCheckPath: /api/health
+    disk:
+      name: gateway-data
+      mountPath: /var/data
+      sizeGB: 1
+    buildFilter:
+      paths:
+        - services/gateway/**
+        - packages/kwanpass-clients/**
+        - scripts/start-gateway-render.sh
+        - pnpm-lock.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: WATCHER_STATE
+        value: /var/data/pool-watcher.json
+      - key: ISSUED_CARDS
+        value: /var/data/issued-cards.json
+      - key: RPC_URL
+        value: https://soroban-testnet.stellar.org
+      - key: HORIZON_URL
+        value: https://horizon-testnet.stellar.org
+      - key: SIM_SOURCE
+        value: GDC3G6GF5L5HPDGTYHYUHQR6MHYIWUZWBER42ZMOK7XK5II4SPR44ZWD
+      - key: FARE_ENGINE
+        value: CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675
+      - key: TAXI_TARIFF
+        value: CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB
+      - key: SETTLEMENT
+        value: CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB
+      - key: KGHS_SAC
+        value: CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP
+      - key: KGHS_CODE
+        value: KGHS
+      - key: KGHS_ISSUER
+        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+      - key: RELAY_PER_MINUTE
+        value: "30"
+      - key: ANCHOR_HOME_DOMAIN
+        fromService:
+          name: kwanpass-anchor
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # Pinned after first deploy. fromService here cycled with GATEWAY_HOST on the static site.
+      - key: WEB_HOSTS
+        value: kwanpass-web-stellar-qns7.onrender.com
+      - key: CHANNELS_BASE_URL
+        sync: false
+      - key: CHANNELS_API_KEY
+        sync: false
+      - key: ADMIN_SECRET
+        sync: false
+      - key: POOL_SECRET
+        sync: false
+      - key: CARD_PROOF_SECRET
+        sync: false
+      - key: OPS_INVITE_CODE
+        sync: false
+
+  - type: web
+    name: kwanpass-web-stellar
+    runtime: static
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile && node scripts/render-web-config.mjs && pnpm --filter @kwanpass/web build
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(self), microphone=(), camera=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_KWANPASS_CONFIG
+        value: kwanpass.render.json
+      - key: GATEWAY_HOST
+        fromService:
+          name: kwanpass-gateway
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME

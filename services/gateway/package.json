@@ -1,0 +1,26 @@
+{
+  "name": "@kwanpass/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KwanPass Stellar gateway: fee-sponsored relay (OpenZeppelin Channels), card binding, SEP-24 wallet client and pool top-up watcher.",
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kwanpass/clients": "workspace:*",
+    "@openzeppelin/relayer-plugin-channels": "0.21.1",
+    "@stellar/stellar-sdk": "17.4.0",
+    "tsx": "^4.23.15",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
