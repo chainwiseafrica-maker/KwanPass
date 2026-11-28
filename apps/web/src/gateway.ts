@@ -58,3 +58,27 @@ export function enrolOps(clients: KwanpassClients, owner: string, code: string) 
     body: JSON.stringify({ owner, code }),
   });
 }
+
+export interface ValidatorStatus {
+  address: string;
+  registered: boolean;
+  active: boolean;
+  operator: string | null;
+  /** null when the gateway cannot create accounts (enrolment closed). */
+  accountExists: boolean | null;
+  enrolmentOpen: boolean;
+  ready: boolean;
+}
+
+/** Is this phone's device key registered with FareEngine and does it have a ledger account? */
+export function validatorStatus(clients: KwanpassClients, address: string) {
+  return call<ValidatorStatus>(`${base(clients)}/api/validators/status?address=${encodeURIComponent(address)}`);
+}
+
+/** Register this phone as a demo validator and create its device account (idempotent). */
+export function enrolValidator(clients: KwanpassClients, address: string) {
+  return call<{ address: string; registered: boolean; accountCreated: boolean; already?: boolean }>(`${base(clients)}/api/validators/enrol`, {
+    method: "POST",
+    body: JSON.stringify({ address }),
+  });
+}

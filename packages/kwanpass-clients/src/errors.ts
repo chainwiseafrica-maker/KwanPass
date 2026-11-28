@@ -2,8 +2,8 @@ const HUMAN: Record<string, string> = {
   CardBlocked: "Card blocked",
   InsufficientBalance: "Low balance",
   CapReached: "Daily cap reached",
-  NotRegistered: "Unknown validator",
-  InactiveValidator: "Unknown validator",
+  NotRegistered: "This phone isn't a registered validator. Use Register this phone on the Validate page.",
+  InactiveValidator: "This validator was switched off by an operator.",
   Unauthorized: "That account is not allowed to do this.",
   BatchTooLarge: "That sync batch is too large. Sync fewer taps.",
   Replay: "This trip was already paid.",
@@ -50,6 +50,7 @@ function mapFor(scope: ErrorScope): Record<number, string> {
 
 export function explainError(error: unknown, scope: ErrorScope = "payment"): string {
   const raw = error instanceof Error ? error.message : String(error);
+  if (/Error\(Auth, InvalidAction\)/.test(raw)) return "This phone's device account isn't set up on Stellar yet. Use Register this phone on the Validate page.";
   for (const [name, human] of Object.entries(HUMAN)) {
     if (raw.includes(name)) return human;
   }

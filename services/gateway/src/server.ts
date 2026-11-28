@@ -5,6 +5,7 @@ import { keypairAuthSigner, parseCardId, parseGhs, prepareSponsoredCall, signSpo
 import { z } from "zod";
 import { IssuedCards, randomVirtualCard, verifyCardProof } from "./cards.js";
 import type { Submitter } from "./channels.js";
+import type { AccountBootstrap } from "./accounts.js";
 import { checkHostFunction, type RelayPolicy, type WasmLookup } from "./policy.js";
 import { discoverAnchor, getSep24Transaction, sep10Token, startInteractiveDeposit, type AnchorInfo } from "./sep24.js";
 
@@ -42,6 +43,18 @@ export interface GatewayDeps {
    * (FareEngine.set_ops). Unset = only scripts/grant-ops-role.sh on the box can grant it.
    */
   opsInviteCode?: string;
+  /**
+   * Demo validator self-enrolment (POST /api/validators/enrol). Off unless `demoOperator` and `accounts` are set.
+   * The admin key registers the phone's device key for `demoOperator` and `accounts` creates its ledger account.
+   */
+  demoOperator?: string;
+  accounts?: AccountBootstrap;
+  /** Test hook: replaces the on-chain FareEngine.validator read. */
+  readValidator?: (address: string) => Promise<{ operator: string; active: boolean } | null>;
+  /** Enrolments per IP per hour. */
+  enrolPerHour?: number;
+  /** Enrolments per day across everyone. */
+  enrolPerDay?: number;
   /** Test hook: pick the next virtual card id. */
   nextCard?: () => bigint;
   log?: (event: string, data: Record<string, unknown>) => void;
@@ -66,6 +79,10 @@ const issueSchema = z.object({
 const enrolSchema = z.object({
   owner: z.string().refine((v) => StrKey.isValidContract(v), "owner must be a passkey wallet (C… address)"),
   code: z.string().min(1).max(128),
+});
+
+const validatorAddressSchema = z.object({
+  address: z.string().refine((v) => StrKey.isValidEd25519PublicKey(v), "address must be a G… account"),
 });
 
 const topupSchema = z.object({
@@ -130,13 +147,34 @@ export function createGateway(deps: GatewayDeps): Server {
     deployHits.set(ip, list);
     return false;
   }
-  function issueLimited(ip: string): boolean {
+  function issueLimited(ip: string, max = deps.issuePerHour ?? 5): boolean {
     const now = Date.now();
     const list = (issueHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
-    if (list.length >= (deps.issuePerHour ?? 5)) return true;
+    if (list.length >= max) return true;
     list.push(now);
     issueHits.set(ip, list);
     return false;
+  }
+
+  const enrolDay: number[] = [];
+  function enrolDayLimited(): boolean {
+    const now = Date.now();
+    while (enrolDay.length && now - enrolDay[0] > 86_400_000) enrolDay.shift();
+    if (enrolDay.length >= (deps.enrolPerDay ?? 200)) return true;
+    enrolDay.push(now);
+    return false;
+  }
+
+  /** The device's on-chain registration, or null when FareEngine has never heard of it. */
+  async function readValidator(address: string): Promise<{ operator: string; active: boolean } | null> {
+    if (deps.readValidator) return deps.readValidator(address);
+    try {
+      const v = (await readFare("validator", [nativeToScVal(address, { type: "address" })])) as { operator?: string; active?: boolean } | null;
+      return v ? { operator: String(v.operator), active: Boolean(v.active) } : null;
+    } catch (e) {
+      if (/#9\b|NotRegistered/.test(e instanceof Error ? e.message : String(e))) return null;
+      throw e;
+    }
   }
 
   async function readFare(method: string, args: xdr.ScVal[]): Promise<unknown> {
@@ -278,6 +316,47 @@ export function createGateway(deps: GatewayDeps): Server {
       const result = await deps.submitter.submit(call.func, auth);
       log("ops_enrolled", { owner: input.owner, hash: result.hash });
       return [200, { success: true, data: { ...result, owner: input.owner } }];
+    }
+
+    // Validator phones: is this device ready to tap? (registered + active + has a ledger account)
+    if (req.method === "GET" && url.pathname === "/api/validators/status") {
+      const { address } = validatorAddressSchema.parse({ address: url.searchParams.get("address") ?? "" });
+      const reg = await readValidator(address);
+      const accountExists = deps.accounts ? await deps.accounts.exists(address) : null;
+      const enrolmentOpen = Boolean(deps.adminSecret && deps.demoOperator && deps.accounts);
+      return [200, { address, registered: reg !== null, active: reg?.active ?? false, operator: reg?.operator ?? null, accountExists, enrolmentOpen, ready: Boolean(reg?.active && accountExists !== false) }];
+    }
+
+    // Self-enrol a validator phone for the demo operator. Idempotent: registers only a phone FareEngine
+    // does not know (never re-activates one ops switched off, never changes its operator) and creates the
+    // ledger account only when it is missing. Capped per IP per hour and per day.
+    if (req.method === "POST" && url.pathname === "/api/validators/enrol") {
+      if (!deps.adminSecret || !deps.demoOperator || !deps.accounts) throw new HttpError(503, "Validator sign-up is not open on this network. An operator registers the phone in the ops desk.", "NOT_CONFIGURED");
+      if (limited(ip) || issueLimited(`validator:${ip}`, deps.enrolPerHour ?? 10)) throw new HttpError(429, "Too many attempts from this network. Try again in an hour.", "RATE_LIMITED");
+      const { address } = validatorAddressSchema.parse(await readJson(req));
+      const reg = await readValidator(address);
+      if (reg && !reg.active) throw new HttpError(403, "This phone was switched off by an operator.", "VALIDATOR_DISABLED");
+      const exists = await deps.accounts.exists(address);
+      if (reg && exists) return [200, { success: true, data: { address, registered: true, accountCreated: false, already: true } }];
+      if (enrolDayLimited()) throw new HttpError(429, "Today's demo sign-ups are used up. Ask an operator to register this phone.", "RATE_LIMITED");
+      let registerHash: string | undefined;
+      if (!reg) {
+        const admin = Keypair.fromSecret(deps.adminSecret);
+        const call = await prepareSponsoredCall({
+          rpcUrl: deps.rpcUrl,
+          networkPassphrase: deps.networkPassphrase,
+          simSource: deps.simSource,
+          contractId: deps.fareEngine,
+          method: "register_validator",
+          args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(address, { type: "address" }), nativeToScVal(deps.demoOperator, { type: "address" }), nativeToScVal(true)],
+        });
+        const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret, deps.networkPassphrase) });
+        registerHash = (await deps.submitter.submit(call.func, auth)).hash;
+      }
+      let accountHash: string | undefined;
+      if (!exists) accountHash = await deps.accounts.create(address);
+      log("validator_enrolled", { address, registerHash, accountHash });
+      return [200, { success: true, data: { address, registered: true, accountCreated: Boolean(accountHash), registerHash, accountHash } }];
     }
 
     if (req.method === "GET" && url.pathname === "/api/cards/owner") {
