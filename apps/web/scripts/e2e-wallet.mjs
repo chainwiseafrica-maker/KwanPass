@@ -64,8 +64,8 @@ await step("SEP-24 top-up GH₵20 (Paystack test MoMo in popup)", async () => {
   await popup.locator("#go").waitFor();
   await popup.screenshot({ path: `${shots}-sep24.png`, fullPage: true });
   await popup.locator("#go").click();
-  await popup.getByText("KGHS sent on Stellar").waitFor({ timeout: 120000 });
-  console.log("     anchor page:", (await popup.locator("#status").innerText()).split("\n")[0]);
+  await popup.locator("#done-h").waitFor({ state: "visible", timeout: 120000 });
+  console.log("     anchor page: Top-up sent, KGHS tx", await popup.locator("#d-hash").getAttribute("data-tx"));
   await popup.screenshot({ path: `${shots}-sep24-done.png`, fullPage: true });
   await page.getByText("Top-up of GH₵20.00 completed").waitFor({ timeout: 180000 });
   console.log("     balance:", await page.getByTestId("wallet-balance").innerText());

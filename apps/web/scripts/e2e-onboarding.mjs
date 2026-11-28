@@ -86,7 +86,7 @@ await step(`first top-up GHS ${AMOUNT} via SEP-24 anchor + Paystack test MoMo`, 
   await popup.click("#go");
   await page.getByTestId("topup-progress").waitFor({ timeout: 30000 });
   await page.screenshot({ path: `${SHOTS}/4b-topup-progress.png`, fullPage: true });
-  await popup.waitForFunction(() => /KGHS sent on Stellar/.test(document.body.innerText), null, { timeout: 180000 });
+  await popup.locator("#done-h").waitFor({ state: "visible", timeout: 180000 });
   await popup.screenshot({ path: `${SHOTS}/5-anchor-done.png`, fullPage: true });
   await page.getByTestId("step-done").waitFor({ timeout: 240000 });
   const p = await progress();

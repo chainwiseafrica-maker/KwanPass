@@ -30,6 +30,9 @@ const server = createAnchorServer({
   sessionSecret: required(env, "ANCHOR_SESSION_SECRET"),
   paystackSecret,
   testMode: paystackSecret.startsWith("sk_test_"),
+  // The anchor pays with Networks.TESTNET above; point the success link at the matching explorer.
+  explorerBase: "https://stellar.expert/explorer/testnet",
+  networkLabel: "Testnet",
 });
 // 0.0.0.0 so the Anchor Platform container can reach /callbacks via host.docker.internal.
 server.listen(port, env.ANCHOR_HOST ?? "0.0.0.0", () => log("anchor_listening", { port }));
