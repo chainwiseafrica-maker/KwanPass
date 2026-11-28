@@ -64,7 +64,7 @@ function validateEmail(){
 
 function live(t){$("live").textContent=t}
 function formError(t){var b=$("formerr");if(!t){b.hidden=true;return}b.querySelector("span").textContent=t;b.hidden=false}
-function setBusy(b){paying=b;var g=$("go");g.disabled=b;g.setAttribute("aria-busy",b?"true":"false");$("go-ico").hidden=b;$("go-spin").hidden=!b;if(b)$("go-label").textContent="Requesting payment…";else refreshSummary()}
+function setBusy(b){paying=b;var g=$("go");g.disabled=b;g.setAttribute("aria-busy",b?"true":"false");$("go-ico").hidden=b;$("go-spin").toggleAttribute("hidden",!b);if(b)$("go-label").textContent="Requesting payment…";else refreshSummary()}
 
 async function post(path,body){
   var r=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({session:cfg.session},body))});

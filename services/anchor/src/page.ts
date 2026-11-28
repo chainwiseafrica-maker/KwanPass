@@ -53,7 +53,7 @@ export function depositPage(input: DepositPageInput): string {
   };
   const badge = [input.network ? `${input.network}` : "", input.testMode ? "Paystack test mode" : ""].filter(Boolean);
   const title = input.card ? `Top up card ${esc(input.card)}` : "Top up your card";
-  const amount = esc(input.amount || "");
+  const amount = esc(/^\d+(\.\d+)?$/.test(input.amount) ? Number(input.amount).toFixed(2) : input.amount || "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#0d3b2a"><meta name="referrer" content="no-referrer">
 <title>${title} · KwanPass</title>
