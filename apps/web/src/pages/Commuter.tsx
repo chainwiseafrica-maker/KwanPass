@@ -17,6 +17,7 @@ import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
+import { formatHero } from "../display";
 import { CountUp, useTilt } from "../motion";
 import { CapMeter } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
@@ -253,7 +254,7 @@ export function CommuterPage() {
               <span className="chip" aria-hidden="true" />
             </span>
             <p className="eyebrow">Balance</p>
-            <p className="balance" data-testid="balance" aria-busy={balance === null && !balanceError}>
+            <p className="balance" data-testid="balance" data-balance={balance !== null ? formatHero(balance) : undefined} aria-label={balance !== null ? `${formatHero(balance)} GHS` : undefined} aria-busy={balance === null && !balanceError}>
               {balance === null && !balanceError ? <span className="skeleton balance-skel" /> : null}
               {balanceError ? <span className="balance-error">Unavailable</span> : null}
               {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
