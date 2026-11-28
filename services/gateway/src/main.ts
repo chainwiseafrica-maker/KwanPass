@@ -27,6 +27,8 @@ const cfg = {
   settlement: required(env, "SETTLEMENT"),
   kghsSac: required(env, "KGHS_SAC"),
   smartAccountWasmHashes: (env.SMART_ACCOUNT_WASM_HASHES?.split(",") ?? SMART_ACCOUNT_WASM).map((s) => s.trim()),
+  // Optional lock-down of who the relay pays to end a taxi trip (comma-separated C… / G… addresses).
+  taxiDrivers: (env.TAXI_DRIVERS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 };
 const submitter = channelsSubmitter(required(env, "CHANNELS_BASE_URL"), required(env, "CHANNELS_API_KEY"));
 const simSource = required(env, "SIM_SOURCE");
@@ -47,6 +49,9 @@ const gateway = createGateway({
   anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
   kghs,
   relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
+  // Render's edge appends the client address to X-Forwarded-For: trust exactly that many hops from the right.
+  trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 1),
+  deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
   issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
   issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
   opsInviteCode: env.OPS_INVITE_CODE || undefined,
