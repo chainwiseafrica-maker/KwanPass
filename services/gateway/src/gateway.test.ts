@@ -250,3 +250,79 @@ describe("client IP for rate limits (G-01)", () => {
     server.close();
   });
 });
+
+describe("validator self-enrolment (W-02, W-21)", () => {
+  const operator = Keypair.random().publicKey();
+  async function boot(over: Record<string, unknown> = {}) {
+    const created: string[] = [];
+    const submits: string[] = [];
+    const known = new Set<string>();
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9", networkPassphrase: "x", simSource: Keypair.random().publicKey(), fareEngine: cfg.fareEngine,
+      policy, wasmOf: noWasm, submitter: { submit: async (f: string) => { submits.push(f); return { hash: "reg" }; } },
+      allowedOrigins: [], adminSecret: Keypair.random().secret(), cardProofSecret: "s", kghs: { code: "KGHS", issuer: Keypair.random().publicKey() }, trustProxyHops: 1, log: () => undefined,
+      demoOperator: operator,
+      accounts: { exists: async (a: string) => known.has(a), create: async (a: string) => { created.push(a); known.add(a); return "acct"; } },
+      ...over,
+    } as never);
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const call = async (path: string, body?: unknown, xff = "203.0.113.9") => {
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: body === undefined ? "GET" : "POST", headers: { "x-forwarded-for": xff }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as { error?: string; data?: Record<string, unknown> } & Record<string, unknown> };
+    };
+    return { call, created, submits, known, close: () => server.close() };
+  }
+  it("is closed (503) unless a demo operator and account funder are configured", async () => {
+    const t = await boot({ demoOperator: undefined });
+    expect(await t.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).toMatchObject({ status: 503, body: { error: "NOT_CONFIGURED" } });
+    t.close();
+  });
+  it("rejects anything but a G account", async () => {
+    const t = await boot();
+    expect((await t.call("/api/validators/enrol", { address: C() })).status).toBe(400);
+    expect((await t.call("/api/validators/status?address=nope")).status).toBe(400);
+    t.close();
+  });
+  it("reports status: unregistered, registered without account, ready", async () => {
+    const dev = Keypair.random().publicKey();
+    let reg: { operator: string; active: boolean } | null = null;
+    const t = await boot({ readValidator: async () => reg });
+    expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: false, accountExists: false, ready: false, enrolmentOpen: true });
+    reg = { operator, active: true };
+    expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: true, accountExists: false, ready: false });
+    t.known.add(dev);
+    expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: true, accountExists: true, ready: true });
+    t.close();
+  });
+  it("is idempotent: a ready phone creates and submits nothing; a registered phone without an account only gets the account", async () => {
+    const dev = Keypair.random().publicKey();
+    const t = await boot({ readValidator: async () => ({ operator, active: true }) });
+    const first = await t.call("/api/validators/enrol", { address: dev });
+    expect(first.body.data).toMatchObject({ registered: true, accountCreated: true });
+    expect(t.created).toEqual([dev]);
+    const again = await t.call("/api/validators/enrol", { address: dev });
+    expect(again.body.data).toMatchObject({ already: true });
+    expect(t.created).toEqual([dev]);
+    expect(t.submits).toEqual([]);
+    t.close();
+  });
+  it("never re-activates a phone an operator switched off", async () => {
+    const t = await boot({ readValidator: async () => ({ operator, active: false }) });
+    expect(await t.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).toMatchObject({ status: 403, body: { error: "VALIDATOR_DISABLED" } });
+    expect(t.created).toEqual([]);
+    t.close();
+  });
+  it("caps sign-ups per IP and per day", async () => {
+    const perIp = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerHour: 2 });
+    const codes: number[] = [];
+    for (let i = 0; i < 3; i += 1) codes.push((await perIp.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).status);
+    expect(codes).toEqual([200, 200, 429]);
+    expect((await perIp.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "198.51.100.7")).status).toBe(200);
+    perIp.close();
+    const perDay = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerDay: 1 });
+    expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "1.1.1.1")).status).toBe(200);
+    expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "2.2.2.2")).status).toBe(429);
+    perDay.close();
+  });
+});

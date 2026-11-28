@@ -4,6 +4,7 @@ import { keypairAuthSigner, prepareSponsoredCall, signSponsoredCall } from "@kwa
 import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { channelsSubmitter } from "./channels.js";
 import { loadEnv, required } from "./env.js";
+import { rpcAccountBootstrap } from "./accounts.js";
 import { policyFromConfig } from "./policy.js";
 import { createGateway } from "./server.js";
 import { PoolWatcher, topUpRefArgs } from "./watcher.js";
@@ -56,6 +57,16 @@ const gateway = createGateway({
   issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
   issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
   opsInviteCode: env.OPS_INVITE_CODE || undefined,
+  // Demo validator self-enrolment: needs DEMO_VALIDATOR_ENROL=1, DEMO_OPERATOR (G…) and a funder key
+  // (FUNDER_SECRET, else the pool key) that pays each device account's 2 XLM base reserve.
+  ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)
+    ? {
+        demoOperator: env.DEMO_OPERATOR,
+        accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
+        enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
+        enrolPerDay: Number(env.ENROL_PER_DAY ?? 200),
+      }
+    : {}),
   log,
 });
 

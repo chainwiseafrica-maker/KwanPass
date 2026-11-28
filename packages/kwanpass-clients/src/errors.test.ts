@@ -7,8 +7,9 @@ describe("contract errors and daily spend", () => {
     expect(explainError(new Error("HostError: Error(Contract, #3)"), "fare")).toBe("Card blocked");
     expect(explainError("simulation failed Error(Contract, #5)", "fare")).toBe("Low balance");
     expect(explainError("Error(Contract, #4)", "payment")).toBe("Daily cap reached");
-    expect(explainError("Error(Contract, #9)", "fare")).toBe("Unknown validator");
-    expect(explainError("Error(Contract, #10)", "fare")).toBe("Unknown validator");
+    expect(explainError("Error(Contract, #9)", "fare")).toMatch(/registered validator/);
+    expect(explainError("Error(Contract, #10)", "fare")).toMatch(/switched off/);
+    expect(explainError("Signed auth entry validation failed: HostError: Error(Auth, InvalidAction)", "fare")).toMatch(/device account/);
   });
 
   it("sums today's bus and train charges and leaves taxi out of the cap", () => {

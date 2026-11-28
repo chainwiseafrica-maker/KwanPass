@@ -30,6 +30,7 @@ import {
 } from "@kwanpass/clients";
 import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-key";
 import { deviceTap, deviceTapBatch } from "../device-tx";
+import { enrolValidator, validatorStatus, type ValidatorStatus } from "../gateway";
 import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { presentCapError } from "../fresh-card";
 import {
@@ -93,6 +94,38 @@ export function ValidatorPage() {
   const [sound, setSound] = useState(soundOn);
   const chargingSlow = useWake(busy, 1500);
 
+  const [devStatus, setDevStatus] = useState<ValidatorStatus | null>(null);
+  const [enrolBusy, setEnrolBusy] = useState(false);
+  const [enrolError, setEnrolError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function refreshStatus() {
+    if (!clients?.config.gateway || !device) return;
+    try {
+      setDevStatus(await validatorStatus(clients, device.address));
+    } catch {
+      // The status is a convenience: if the gateway can't answer, the tap itself still reports the real error.
+      setDevStatus(null);
+    }
+  }
+
+  async function registerPhone() {
+    if (!clients || !device) return;
+    setEnrolBusy(true);
+    setEnrolError(null);
+    try {
+      await enrolValidator(clients, device.address);
+      await refreshStatus();
+      signal("ok");
+    } catch (error) {
+      setEnrolError(error instanceof Error ? error.message : "Registration did not finish.");
+    } finally {
+      setEnrolBusy(false);
+    }
+  }
+
+  const needsRegistration = useDevice && devStatus !== null && !devStatus.ready;
+
   const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
   const effectiveOffline = offlineToggle || !browserOnline;
   const pending = outbox.filter((item) => item.state === "pending");
@@ -125,6 +158,11 @@ export function ValidatorPage() {
       stop = true;
     };
   }, [clients]);
+
+  useEffect(() => {
+    if (useDevice && device && clients?.config.gateway) void refreshStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useDevice, device, clients]);
 
   useEffect(() => {
     const on = () => setBrowserOnline(true);
@@ -430,6 +468,40 @@ export function ValidatorPage() {
               {browserOnline ? "" : " · browser has no network"}
             </p>
           </div>
+          {needsRegistration && devStatus ? (
+            <section className="panel stack" aria-labelledby="reg-title" data-testid="register-panel">
+              <h2 id="reg-title">This phone isn&apos;t a registered validator yet</h2>
+              <p>
+                {devStatus.registered && !devStatus.active
+                  ? "An operator switched this phone off. Ask them to turn it back on in the ops desk."
+                  : devStatus.registered
+                    ? "This phone is registered, but its device account isn't set up on Stellar yet, so it can't sign taps."
+                    : "A validator is a phone the operator trusts to charge fares. Register this phone once and it can start taking taps."}
+              </p>
+              <p className="hint">
+                Device key{" "}
+                <code translate="no" data-testid="device-address">{device ? `${device.address.slice(0, 6)}…${device.address.slice(-6)}` : "…"}</code>
+              </p>
+              {devStatus.enrolmentOpen && !(devStatus.registered && !devStatus.active) ? (
+                <button className="button xl wide" type="button" data-testid="register-phone" disabled={enrolBusy} onClick={() => void registerPhone()}>
+                  {enrolBusy ? "Registering this phone…" : "Register this phone"}
+                </button>
+              ) : (
+                <button
+                  className="button secondary wide"
+                  type="button"
+                  data-testid="copy-device"
+                  onClick={() => {
+                    if (device) void navigator.clipboard?.writeText(device.address).then(() => setCopied(true)).catch(() => undefined);
+                  }}
+                >
+                  {copied ? "Copied. Send it to an operator" : "Copy device key for an operator"}
+                </button>
+              )}
+              {enrolBusy ? <p className="banner ok" role="status">Registering on Stellar Testnet. This takes about 10 seconds.</p> : null}
+              {enrolError ? <p className="banner bad" role="alert">{enrolError}</p> : null}
+            </section>
+          ) : null}
           <div className="segment big" role="group" aria-label="Mode">
             <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
               <Glyph kind="bus" />
@@ -446,7 +518,7 @@ export function ValidatorPage() {
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <div className="action-bar">
-            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy} onClick={() => { primeAudio(); void tap(); }}>
+            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || (needsRegistration && !effectiveOffline)} onClick={() => { primeAudio(); void tap(); }}>
               {busy
                     ? (chargingSlow ? "Waking the network…" : "Tap sent…")
                     : effectiveOffline

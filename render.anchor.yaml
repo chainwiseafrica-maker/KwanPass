@@ -226,6 +226,11 @@ services:
         value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
       - key: RELAY_PER_MINUTE
         value: "30"
+      # Demo validator self-enrolment (POST /api/validators/enrol). The funder key is POOL_SECRET (sync: false above).
+      - key: DEMO_VALIDATOR_ENROL
+        value: "1"
+      - key: DEMO_OPERATOR
+        value: GCJWVHZ44MMLNU2NVADXIQ77MTU7MKYBIKO5QTNHL4MTDFAWAKXSKSKH
       - key: ANCHOR_HOME_DOMAIN
         fromService:
           name: kwanpass-anchor
