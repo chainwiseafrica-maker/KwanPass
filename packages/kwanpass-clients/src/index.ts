@@ -20,7 +20,7 @@ export {
   wholeSeconds,
 } from "./geo.js";
 export type { GeoPoint, MeterSample, MeterTotals } from "./geo.js";
-export { decodeCardPayload, encodeCardPayload, parseCardId } from "./qr.js";
+export { decodeCardPayload, decodeCardTag, encodeCardPayload, encodeCardTag, parseCardId } from "./qr.js";
 export {
   TESTNET_PASSPHRASE,
   TESTNET_RPC_URL,
@@ -61,12 +61,15 @@ export {
   submitTopUp,
   submitWithdraw,
   submitWithdrawAmount,
+  WITHDRAW_AMOUNT_MISSING,
+  isMissingFunction,
+  settlementSupportsWithdrawAmount,
   tapEventForTx,
   tripHashHex,
 } from "./chain.js";
 export type { OnChainSplit, OnChainTariff, OnChainValidator, TapBatchInput, TapBatchOutput } from "./chain.js";
-export { loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
-export type { HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
+export { MAX_HISTORY_DAYS, utcMidnightMs, dayIndex, driverEarningsByDay, revenueByDay, loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
+export type { DayEarnings, HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
 export {
   MAX_BATCH,
   TAP_STATUS,
@@ -86,3 +89,13 @@ export type {
   OfflineSnapshot,
   OutboxRecord,
 } from "./offline.js";
+export {
+  AUTH_TTL_LEDGERS,
+  authEntryAddress,
+  keypairAuthSigner,
+  prepareSponsoredCall,
+  signSponsoredCall,
+  sponsoredInvoke,
+  submitToRelay,
+} from "./sponsored.js";
+export type { AuthSigner, RelayResult, SponsoredCall } from "./sponsored.js";

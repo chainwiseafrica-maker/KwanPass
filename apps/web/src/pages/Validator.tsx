@@ -50,6 +50,9 @@ import { connectWallet, walletSigner } from "../wallet";
 import { Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
+import { NfcTapPanel } from "./NfcTapPanel";
+import { Volume2, VolumeX } from "lucide-react";
+import { primeAudio, setSoundOn, signal, soundOn } from "../signal";
 
 interface Receipt {
   ok: boolean;
@@ -86,6 +89,7 @@ export function ValidatorPage() {
   const wasOffline = useRef(false);
   const syncing = useRef(false);
   const [sheet, setSheet] = useState(false);
+  const [sound, setSound] = useState(soundOn);
   const chargingSlow = useWake(busy, 1500);
 
   const validatorKey = demo ? "demo-validator" : address ?? "wallet";
@@ -434,14 +438,27 @@ export function ValidatorPage() {
   const fetched = snapshot ? new Date(snapshot.fetchedAt) : null;
 
   useEffect(() => {
-    if (receipt) setSheet(true);
+    if (!receipt) return;
+    setSheet(true);
+    signal(!receipt.ok ? "bad" : receipt.queued ? "queued" : "ok");
   }, [receipt]);
+
+  function toggleSound() {
+    setSoundOn(!sound);
+    setSound(!sound);
+    if (!sound) primeAudio();
+  }
 
   return (
     <Shell
       role="Validator"
       title={mode === 1 ? "Bus tap" : "Train tap"}
       lede="Charge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns."
+      actions={
+        <button className="icon-button" type="button" aria-pressed={sound} aria-label={sound ? "Turn tap sound off" : "Turn tap sound on"} onClick={toggleSound}>
+          {sound ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}
+        </button>
+      }
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <div className={`split-2 mode-${mode === 1 ? "bus" : "train"}`}>
@@ -468,7 +485,7 @@ export function ValidatorPage() {
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
           </label>
           <div className="action-bar">
-            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => void tap()}>
+            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => { primeAudio(); void tap(); }}>
               {capGate === "checking" && demo
                 ? "Checking today's cap…"
                 : capGate === "exhausted" && demo
@@ -500,7 +517,7 @@ export function ValidatorPage() {
           </details>
           {receipt ? (
             <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
-              <article className={`receipt ${receipt.ok ? "ok" : "bad"}`} data-testid="receipt">
+              <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : "bad"}`} data-testid="receipt">
                 <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
                   {receipt.ok ? (
                     <svg className="check-svg" viewBox="0 0 72 72">
@@ -510,6 +527,9 @@ export function ValidatorPage() {
                   ) : "!"}
                 </div>
                 <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
+                {receipt.ok ? (
+                  <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
+                ) : null}
                 {receipt.ok ? (
                   <dl>
                     <dt>Fare</dt>
@@ -590,6 +610,9 @@ export function ValidatorPage() {
           </section>
         </div>
       </div>
+      {clients?.config.gateway ? (
+        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} onCard={setCardText} />
+      ) : null}
       <details className="fold">
         <summary>Advanced</summary>
         <label className="check">

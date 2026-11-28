@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token::TokenClient, Address, Env, MuxedAddress, Vec,
+    panic_with_error, token::TokenClient, Address, BytesN, Env, MuxedAddress, Vec,
 };
 
 pub const MODE_BUS: u32 = 1;
@@ -40,6 +40,7 @@ pub enum Error {
     NotRegistered = 9,
     InactiveValidator = 10,
     BatchTooLarge = 11,
+    NotOwner = 12,
 }
 
 #[contracttype]
@@ -117,6 +118,8 @@ enum DataKey {
     Validator(Address),
     LastBus(u64),
     TapSeen(Address, u64),
+    Owner(u64),
+    PayRef(BytesN<32>),
 }
 
 #[contractevent]
@@ -146,6 +149,23 @@ pub struct TapBatch {
     pub count: u32,
     pub accepted: u32,
     pub charged: i128,
+}
+
+/// A card was bound to a self-custody owner (passkey smart wallet C... or G...).
+#[contractevent]
+pub struct CardBound {
+    #[topic]
+    pub card: u64,
+    pub owner: Address,
+}
+
+/// The card owner moved stored value out of the pool (refund / cash-out leg).
+#[contractevent]
+pub struct CardWithdraw {
+    #[topic]
+    pub card: u64,
+    pub to: Address,
+    pub amount: i128,
 }
 
 #[allow(dead_code)]
@@ -187,7 +207,8 @@ fn cfg_of(env: &Env) -> FareCfg {
 }
 
 fn validate_cfg(env: &Env, cfg: &FareCfg) {
-    if cfg.daily_cap <= 0 || cfg.bus_fare <= 0 || cfg.train_fare <= 0 || cfg.discount_bps > 10_000 {
+    if cfg.daily_cap <= 0 || cfg.bus_fare <= 0 || cfg.train_fare <= 0 || cfg.discount_bps >= 10_000
+    {
         fail(env, Error::InvalidCfg);
     }
 }
@@ -410,6 +431,45 @@ fn transfer_to_settlement(env: &Env, amount: i128) {
     token.transfer(&env.current_contract_address(), &dest, &amount);
 }
 
+fn owner_of_card(env: &Env, card: u64) -> Option<Address> {
+    let key = DataKey::Owner(card);
+    let owner: Option<Address> = env.storage().persistent().get(&key);
+    if owner.is_some() {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+    owner
+}
+
+fn require_owner(env: &Env, owner: &Address, card: u64) {
+    owner.require_auth();
+    match owner_of_card(env, card) {
+        Some(stored) if &stored == owner => {}
+        _ => fail(env, Error::NotOwner),
+    }
+}
+
+fn credit_card(env: &Env, payer: &Address, card: u64, amount: i128) {
+    if amount <= 0 {
+        fail(env, Error::InvalidAmount);
+    }
+    let sac: Address = env.storage().instance().get(&DataKey::Sac).unwrap();
+    let token = TokenClient::new(env, &sac);
+    let dest = MuxedAddress::from(env.current_contract_address());
+    token.transfer(payer, &dest, &amount);
+    let next = read_bal(env, card)
+        .checked_add(amount)
+        .unwrap_or_else(|| fail(env, Error::Overflow));
+    write_bal(env, card, next);
+    TopUp {
+        card,
+        payer: payer.clone(),
+        amount,
+    }
+    .publish(env);
+}
+
 #[contractimpl]
 impl FareEngine {
     pub fn __constructor(
@@ -474,23 +534,135 @@ impl FareEngine {
     pub fn top_up(env: Env, admin_or_relayer: Address, card: u64, amount: i128) {
         admin_or_relayer.require_auth();
         bump_instance(&env);
+        credit_card(&env, &admin_or_relayer, card, amount);
+    }
+
+    /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
+    /// receipt id. A second call with the same ref moves nothing and returns
+    /// false, so a replayed webhook can never credit twice, even if the API's
+    /// own database is wiped.
+    pub fn top_up_ref(
+        env: Env,
+        payer: Address,
+        card: u64,
+        amount: i128,
+        payment_ref: BytesN<32>,
+    ) -> bool {
+        payer.require_auth();
+        bump_instance(&env);
+        let key = DataKey::PayRef(payment_ref);
+        if env.storage().persistent().has(&key) {
+            return false;
+        }
+        credit_card(&env, &payer, card, amount);
+        env.storage().persistent().set(&key, &card);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        true
+    }
+
+    /// Bind a card to its holder's own wallet (Smart Account Kit passkey
+    /// wallet or any G... account). Admin only, so a stolen card number cannot
+    /// be claimed; rebinding is the recovery path for a lost phone.
+    pub fn bind_card(env: Env, admin: Address, card: u64, owner: Address) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        let key = DataKey::Owner(card);
+        env.storage().persistent().set(&key, &owner);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        CardBound { card, owner }.publish(&env);
+    }
+
+    pub fn owner_of(env: Env, card: u64) -> Option<Address> {
+        bump_instance(&env);
+        owner_of_card(&env, card)
+    }
+
+    /// The holder can freeze a lost card from their phone. Only the admin
+    /// unblocks (`set_card_blocked`), so a thief with the phone cannot undo an
+    /// operator fraud block.
+    pub fn owner_block_card(env: Env, owner: Address, card: u64) {
+        require_owner(&env, &owner, card);
+        bump_instance(&env);
+        let key = DataKey::Blocked(card);
+        env.storage().persistent().set(&key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+
+    /// The holder moves stored value back to a wallet (refund, or the first
+    /// leg of a SEP-24 cash-out). Works on a blocked card on purpose: a lost
+    /// card's balance must be recoverable.
+    pub fn owner_withdraw(env: Env, owner: Address, card: u64, to: Address, amount: i128) {
+        require_owner(&env, &owner, card);
+        bump_instance(&env);
         if amount <= 0 {
             fail(&env, Error::InvalidAmount);
         }
+        take_balance(&env, card, amount);
         let sac: Address = env.storage().instance().get(&DataKey::Sac).unwrap();
-        let token = TokenClient::new(&env, &sac);
-        let dest = MuxedAddress::from(env.current_contract_address());
-        token.transfer(&admin_or_relayer, &dest, &amount);
-        let next = read_bal(&env, card)
-            .checked_add(amount)
-            .unwrap_or_else(|| fail(&env, Error::Overflow));
-        write_bal(&env, card, next);
-        TopUp {
+        TokenClient::new(&env, &sac).transfer(
+            &env.current_contract_address(),
+            &MuxedAddress::from(to.clone()),
+            &amount,
+        );
+        CardWithdraw { card, to, amount }.publish(&env);
+    }
+
+    /// One online tap with the validator's idempotency key. A lost HTTP
+    /// response followed by a retry returns `Duplicate` and charges nothing.
+    /// A failed tap reverts, so its `client_seq` is not burned.
+    pub fn tap_seq(
+        env: Env,
+        validator: Address,
+        card: u64,
+        mode: u32,
+        km: u32,
+        client_seq: u64,
+    ) -> TapResult {
+        validator.require_auth();
+        bump_instance(&env);
+        let reg = active_validator(&env, &validator);
+        if tap_was_seen(&env, &validator, client_seq) {
+            return TapResult {
+                client_seq,
+                card,
+                status: TapStatus::Duplicate,
+                charged: 0,
+                discounted: false,
+            };
+        }
+        let (charged, discounted) = match charge_tap(&env, card, mode) {
+            Ok(priced) => priced,
+            Err(status) => fail(&env, status_error(status)),
+        };
+        remember_tap(&env, &validator, client_seq);
+        push_to_settlement(&env, &reg.operator, charged);
+        Tap {
             card,
-            payer: admin_or_relayer,
-            amount,
+            mode,
+            km,
+            charged,
+            discounted,
         }
         .publish(&env);
+        TapResult {
+            client_seq,
+            card,
+            status: TapStatus::Ok,
+            charged,
+            discounted,
+        }
+    }
+
+    pub fn upgrade(env: Env, admin: Address, new_wasm_hash: BytesN<32>) {
+        require_admin(&env, &admin);
+        env.deployer()
+            .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash));
     }
 
     pub fn tap(env: Env, validator: Address, card: u64, mode: u32, km: u32) -> i128 {

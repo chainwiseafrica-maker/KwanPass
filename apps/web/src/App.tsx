@@ -10,6 +10,7 @@ const DemoControl = lazy(() => import("./pages/DemoControl").then((mod) => ({ de
 const CommuterPage = lazy(() => import("./pages/Commuter").then((mod) => ({ default: mod.CommuterPage })));
 const DriverPage = lazy(() => import("./pages/Driver").then((mod) => ({ default: mod.DriverPage })));
 const OpsPage = lazy(() => import("./pages/Ops").then((mod) => ({ default: mod.OpsPage })));
+const WalletPage = lazy(() => import("./pages/Wallet").then((mod) => ({ default: mod.WalletPage })));
 const ValidatorPage = lazy(() => import("./pages/Validator").then((mod) => ({ default: mod.ValidatorPage })));
 
 function Mark() {
@@ -52,9 +53,11 @@ export function App() {
           )}
           <div className="mast">
             <FreshCardBanner />
-            <Suspense fallback={null}>
-              <DemoControl />
-            </Suspense>
+            {marketing ? null : (
+              <Suspense fallback={null}>
+                <DemoControl />
+              </Suspense>
+            )}
           </div>
           <div key={pathname} className="page">
             <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
@@ -64,6 +67,7 @@ export function App() {
                 <Route path="/validator" element={<ValidatorPage />} />
                 <Route path="/driver" element={<DriverPage />} />
                 <Route path="/ops" element={<OpsPage />} />
+                <Route path="/wallet" element={<WalletPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
