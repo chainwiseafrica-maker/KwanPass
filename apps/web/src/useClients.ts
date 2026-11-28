@@ -8,7 +8,7 @@ export function useClients(): { clients: KwanpassClients | null; error: string |
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${import.meta.env.BASE_URL}kwanpass.config.json`)
+    fetch(`${import.meta.env.BASE_URL}${import.meta.env.VITE_KWANPASS_CONFIG || "kwanpass.config.json"}`)
       .then((response) => {
         if (!response.ok) throw new Error("missing");
         return response.json();

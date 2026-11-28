@@ -50,6 +50,7 @@ import { connectWallet, walletSigner } from "../wallet";
 import { Glyph } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
+import { NfcTapPanel } from "./NfcTapPanel";
 import { Volume2, VolumeX } from "lucide-react";
 import { primeAudio, setSoundOn, signal, soundOn } from "../signal";
 
@@ -609,6 +610,9 @@ export function ValidatorPage() {
           </section>
         </div>
       </div>
+      {clients?.config.gateway ? (
+        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} onCard={setCardText} />
+      ) : null}
       <details className="fold">
         <summary>Advanced</summary>
         <label className="check">

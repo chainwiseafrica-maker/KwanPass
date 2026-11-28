@@ -24,6 +24,10 @@ export interface PublicConfig {
   };
   tariff: { version: number; mode: number };
   modes: { bus: number; train: number };
+  /** KwanPass gateway (fee-sponsored relay, card binding, SEP-24). Absent = Stellar-native flows off. */
+  gateway?: { url: string; simSource: string };
+  /** Smart Account Kit (passkey wallets) testnet deployment. */
+  smartAccount?: { accountWasmHash: string; webauthnVerifier: string; nativeTokenContract: string };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,7 +91,23 @@ export function parsePublicConfig(value: unknown): PublicConfig {
       mode: Number(value.tariff.mode),
     },
     modes: { bus: 1, train: 2 },
+    ...optionalStellar(value),
   };
+}
+
+function optionalStellar(value: Record<string, unknown>): Pick<PublicConfig, "gateway" | "smartAccount"> {
+  const out: Pick<PublicConfig, "gateway" | "smartAccount"> = {};
+  if (isRecord(value.gateway)) {
+    out.gateway = { url: requiredString(value.gateway, "url"), simSource: requiredAddress(value.gateway, "simSource", "G") };
+  }
+  if (isRecord(value.smartAccount)) {
+    out.smartAccount = {
+      accountWasmHash: requiredString(value.smartAccount, "accountWasmHash"),
+      webauthnVerifier: requiredAddress(value.smartAccount, "webauthnVerifier", "C"),
+      nativeTokenContract: requiredAddress(value.smartAccount, "nativeTokenContract", "C"),
+    };
+  }
+  return out;
 }
 
 export const defaultNetwork = parsePublicConfig(raw);
