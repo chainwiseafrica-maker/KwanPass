@@ -28,7 +28,8 @@ export const Error = {
   8 : { message: "Overflow" },
   9 : { message: "NotRegistered" },
   10 : { message: "InactiveValidator" },
-  11 : { message: "BatchTooLarge" }
+  11 : { message: "BatchTooLarge" },
+  12 : { message: "NotOwner" }
 }
 
 /**
@@ -119,11 +120,34 @@ export enum TapStatus {
 }
 
 /**
+ * A card was bound to a self-custody owner (passkey smart wallet C... or G...).
+ */
+export interface CardBoundEvent {
+  name: "CardBound";
+  data: {
+    card: bigint;
+    owner?: string;
+  };
+}
+
+/**
  * Struct: ValidatorReg
  */
 export interface ValidatorReg {
   active: boolean;
   operator: string;
 }
-    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent;
+
+/**
+ * The card owner moved stored value out of the pool (refund / cash-out leg).
+ */
+export interface CardWithdrawEvent {
+  name: "CardWithdraw";
+  data: {
+    card: bigint;
+    to?: string;
+    amount?: bigint;
+  };
+}
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | CardWithdrawEvent;
     
