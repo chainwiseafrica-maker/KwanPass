@@ -4,7 +4,7 @@ import { loadEnv, required } from "./env.js";
 import { Paystack } from "./paystack.js";
 import { PlatformClient } from "./platform.js";
 import { createAnchorServer } from "./server.js";
-import { horizonPayer } from "./stellar.js";
+import { horizonPayer, horizonReceivable } from "./stellar.js";
 import { DepositStore } from "./store.js";
 
 const env = loadEnv();
@@ -22,6 +22,7 @@ const server = createAnchorServer({
     distributionSecret: required(env, "DISTRIBUTION_SECRET"),
     asset: new Asset("KGHS", issuer),
   }),
+  canReceive: horizonReceivable({ horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org", asset: new Asset("KGHS", issuer) }),
   assetId: `stellar:KGHS:${issuer}`,
   log,
   publicUrl: (env.BUSINESS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ""),

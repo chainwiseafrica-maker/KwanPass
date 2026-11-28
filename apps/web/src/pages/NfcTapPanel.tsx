@@ -22,9 +22,12 @@ interface TapOutcome {
  * NFC on Android Chrome; the QR scanner or typed number is the fallback.
  * A retry after a lost response reuses the same client_seq, so it can never charge twice.
  */
-export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; onCard: (card: string) => void }) {
+export function NfcTapPanel({ clients, mode, km, cardText, onCard, ready = null }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; onCard: (card: string) => void; ready?: boolean | null }) {
   const [device, setDevice] = useState<DeviceKey | null>(null);
-  const [registered, setRegistered] = useState<"checking" | "yes" | "no">("checking");
+  const [checked, setChecked] = useState<"checking" | "yes" | "no">("checking");
+  // The Validate page checks the device (registered + ledger account) and passes the answer down.
+  const registered: "checking" | "yes" | "no" = ready === null ? checked : ready ? "yes" : "no";
+  const setRegistered = setChecked;
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<TapOutcome | null>(null);
@@ -130,7 +133,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: 
       </p>
       {registered === "no" && device ? (
         <Banner kind="warn">
-          This device is not registered yet. Operations enrols it once (creates the account at the base reserve and calls <code>register_validator</code>) for address {device.address}.
+          This phone isn&apos;t a registered validator yet. Use Register this phone at the top of this page, then NFC and taps switch on.
         </Banner>
       ) : null}
       {nfcSupported() ? (
@@ -146,7 +149,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: 
       </button>
       {outcome?.ok ? (
         <Banner kind="ok">
-          {outcome.duplicate ? "Already charged for this tap, nothing taken twice." : `Charged GH₵${outcome.charged}${outcome.discounted ? " with the bus→train discount" : ""} on card ${outcome.card}.`}{" "}
+          {outcome.duplicate ? "Already charged for this tap, nothing taken twice." : `Charged GHS ${outcome.charged}${outcome.discounted ? " with the bus→train discount" : ""} on card ${outcome.card}.`}{" "}
           {outcome.hash ? <TxLink hash={outcome.hash} /> : null}
         </Banner>
       ) : null}

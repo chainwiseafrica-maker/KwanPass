@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { TabBar } from "./nav";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 const DemoControl = lazy(() => import("./pages/DemoControl").then((mod) => ({ default: mod.DemoControl })));
 
@@ -59,6 +60,7 @@ export function App() {
             )}
           </div>
           <div key={pathname} className="page">
+            <ErrorBoundary>
             <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
@@ -71,6 +73,7 @@ export function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
+            </ErrorBoundary>
           </div>
         </div>
       </div>

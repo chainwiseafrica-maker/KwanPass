@@ -15,6 +15,8 @@ export interface AnchorServerDeps extends DepositDeps {
   testMode: boolean;
   /** stellar.expert base for the success link, e.g. https://stellar.expert/explorer/testnet (default) */
   explorerBase?: string;
+  /** Checked before any money is requested from the rider. Unset = no check (tests). */
+  canReceive?: (account: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Badge label for the Stellar network, e.g. "Testnet". Leave unset on mainnet. */
   networkLabel?: string;
 }
@@ -96,7 +98,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const txId = txOfSession(body.session);
     const tx = await deps.platform.getTransaction(txId);
     const amount = Number(body.amount).toFixed(2);
-    if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GH₵1 and GH₵1,000"), { status: 400 });
+    if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GHS 1 and GHS 1,000"), { status: 400 });
+    if (deps.canReceive && (tx.status === "incomplete" || tx.status === "pending_user_transfer_start")) {
+      // Never charge before we know the KGHS can land: a refund on mobile money is slow and manual.
+      const receivable = tx.destination_account ? await deps.canReceive(tx.destination_account) : { ok: false as const, reason: "This top-up has no destination account." };
+      if (!receivable.ok) throw Object.assign(new Error(`${receivable.reason} Nothing was charged.`), { status: 409 });
+    }
     if (tx.status === "incomplete") {
       await deps.platform.rpc("request_offchain_funds", {
         transaction_id: txId,
@@ -107,7 +114,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         amount_expected: { amount },
       });
     } else if (tx.status === "pending_user_transfer_start") {
-      if (tx.amount_in && Number(tx.amount_in.amount) !== Number(amount)) throw Object.assign(new Error(`Pay exactly GH₵${tx.amount_in.amount} for this top-up`), { status: 400 });
+      if (tx.amount_in && Number(tx.amount_in.amount) !== Number(amount)) throw Object.assign(new Error(`Pay exactly GHS ${tx.amount_in.amount} for this top-up`), { status: 400 });
     } else {
       throw Object.assign(new Error(`This top-up is ${tx.status}`), { status: 409 });
     }

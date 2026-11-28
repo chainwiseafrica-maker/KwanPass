@@ -76,9 +76,9 @@ export function LandingPage() {
               <span>KwanPass</span>
               <span className="chip" />
             </span>
-            <p className="eyebrow">Balance</p>
+            <p className="eyebrow">Example balance</p>
             <p className="balance">42.50 <small>GHS</small></p>
-            <p className="number">1001</p>
+            <p className="number">Sample card</p>
             <p className="hint">Bus and train share GHS 20.00 today</p>
             <span className="kente-mini" />
           </div>

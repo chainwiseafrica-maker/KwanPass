@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayHeading, formatClock, formatHero, formatMoney, formatWhen, groupByDay } from "./display";
+import { dayHeading, formatClock, formatHero, formatMoney, formatMoneyShort, formatWhen, groupByDay } from "./display";
 
 describe("formatHero", () => {
   it("rounds the card balance to two decimals", () => {
@@ -35,5 +35,14 @@ describe("day grouping", () => {
   });
   it("shows the ledger clock in UTC", () => {
     expect(formatClock("2026-11-28T09:05:00Z")).toBe("09:05");
+  });
+});
+
+describe("formatMoneyShort", () => {
+  it("shows dashboard amounts to two decimals", () => {
+    expect(formatMoneyShort(303_225_000n)).toBe("GHS 30.32");
+    expect(formatMoneyShort(17_505_000n)).toBe("GHS 1.75");
+    expect(formatMoneyShort(11_670_000n)).toBe("GHS 1.17");
+    expect(formatMoneyShort(0n)).toBe("GHS 0.00");
   });
 });

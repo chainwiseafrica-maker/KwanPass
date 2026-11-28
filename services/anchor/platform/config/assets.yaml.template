@@ -12,8 +12,9 @@ items:
         methods:
           - mobile_money
           - card
+      # Cash-out through the anchor is not built (the interactive page only handles deposits), so it is not advertised.
       withdraw:
-        enabled: true
+        enabled: false
         min_amount: 1
         max_amount: 1000
         methods:

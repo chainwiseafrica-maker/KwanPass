@@ -611,6 +611,7 @@ input:focus-visible, select:focus-visible { outline: none; border-color: var(--f
 .balance-skel { width: 9rem; height: 2.4rem; }
 
 .banner {
+  overflow-wrap: anywhere;
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -1368,6 +1369,8 @@ details.fold[open] > summary::after { transform: rotate(-135deg) translate(-2px,
 .surface-validator .sheet:has(.tap-result.ok) { background: var(--forest); color: #fff; }
 .surface-validator .sheet:has(.tap-result.queued) { background: var(--kente); color: var(--ink); }
 .surface-validator .sheet:has(.tap-result.bad) { background: var(--kola); color: #fff; }
+.surface-validator .sheet:has(.tap-result.capped) { background: var(--kente); color: var(--ink); }
+.receipt.capped { border-color: var(--kente); background: var(--warn-bg); color: var(--warn-ink); }
 .surface-validator .sheet .tap-result {
   background: transparent;
   color: inherit;

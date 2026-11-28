@@ -14,7 +14,7 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
-import { formatClock, formatMoney, formatWhen } from "../display";
+import { formatClock, formatMoney, formatMoneyShort, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { useSignIn } from "../signin";
@@ -216,14 +216,14 @@ export function OpsPage() {
         </div>
         {waiting ? <WakeNotice show={slow} kind="ledger" /> : null}
         <div className="metrics" aria-busy={waiting}>
-          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoney(summary.revenue))}</strong></article>
+          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoneyShort(summary.revenue))}</strong></article>
           <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
           <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
           <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
-          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoney(summary.discountValue)}`)}</strong></article>
-          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoney(summary.operator))}</strong></article>
-          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoney(summary.driver))}</strong></article>
-          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoney(summary.union + summary.platform))}</strong></article>
+          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoneyShort(summary.discountValue)}`)}</strong></article>
+          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoneyShort(summary.operator))}</strong></article>
+          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoneyShort(summary.driver))}</strong></article>
+          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoneyShort(summary.union + summary.platform))}</strong></article>
         </div>
         <section className="panel stack" aria-label="Revenue this week">
           <h2>Last 7 days</h2>
@@ -257,7 +257,7 @@ export function OpsPage() {
                         {event.discounted ? <span className="badge">Discount</span> : null}
                       </span>
                     </button>
-                    <strong>{formatMoney(event.amount)}</strong>
+                    <strong>{formatMoneyShort(event.amount)}</strong>
                     <TxLink hash={event.txHash} />
                   </li>
                 );
@@ -285,10 +285,10 @@ export function OpsPage() {
             <table className="data-table">
               <caption className="visually-hidden">Pending settlement</caption>
               <tbody>
-                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{figure(updated, bad, formatMoney(pending.operator))}</td></tr>
-                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoney(pending.driver))}</td></tr>
-                <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoney(pending.union))}</td></tr>
-                <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoney(pending.platform))}</td></tr>
+                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{figure(updated, bad, formatMoneyShort(pending.operator))}</td></tr>
+                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoneyShort(pending.driver))}</td></tr>
+                <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.union))}</td></tr>
+                <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.platform))}</td></tr>
               </tbody>
             </table>
           </section>
