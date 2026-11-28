@@ -1,0 +1,22 @@
+{
+  "gateway": "https://kwanpass-gateway-qns7.onrender.com",
+  "card": "7372102",
+  "amount": "20",
+  "axe": {
+    "desktop form": [],
+    "mobile form": [],
+    "mobile validation": [],
+    "mobile success": []
+  },
+  "sep24Id": "1c1d26a2-f886-4e32-8a55-796c50600074",
+  "title": "Top up card 7372102 \u00b7 KwanPass",
+  "stellarTx": "b37cce9e02c91f5f9fb1285005db8220b2b9cb6278fc6ca757587a107991f59e",
+  "horizon": {
+    "successful": true,
+    "memo": "7372102",
+    "ledger": 5969079,
+    "created_at": "2026-11-28T12:30:39Z"
+  },
+  "csp": [],
+  "page": "https://kwanpass-anchor-biz-qns7.onrender.com/sep24/interactive (deployed from feat/render-deploy)"
+}

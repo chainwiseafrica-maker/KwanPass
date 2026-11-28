@@ -185,3 +185,98 @@ describe("crypto helpers", () => {
     expect(toPesewas("12")).toBe(1200);
   });
 });
+
+describe("SEP-24 interactive page", () => {
+  const SECRET = "s".repeat(32);
+  async function boot(over: Partial<{ status: string; memo: string }> = {}) {
+    const { signJwt } = await import("./jwt.js");
+    const { createAnchorServer } = await import("./server.js");
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "deposit", status: over.status ?? "incomplete", memo: over.memo ?? "7372102", memo_type: "id", amount_expected: { amount: "20.00", asset: "x" }, amount_in: { amount: "20.00", asset: "x" } }),
+        rpc: async () => ({}),
+      } as never,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+      explorerBase: "https://stellar.expert/explorer/testnet",
+      networkLabel: "Testnet",
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const token = signJwt(SECRET, { aud: "sep24_interactive", jti: "t1" }, 60);
+    return { server, base, token };
+  }
+
+  it("serves the branded page with a strict CSP and no external requests", async () => {
+    const { server, base, token } = await boot();
+    try {
+      const res = await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`);
+      const html = await res.text();
+      expect(res.status).toBe(200);
+      const csp = res.headers.get("content-security-policy") ?? "";
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("font-src 'self'");
+      expect(csp).toContain("connect-src 'self'");
+      expect(html).toContain("Top up card");
+      expect(html).toContain("7372102");
+      expect(html).toContain("Testnet · Paystack test mode");
+      // selectors the e2e scripts drive
+      for (const id of ['id="go"', 'id="phone"', 'id="email"', 'id="amount"']) expect(html).toContain(id);
+      // no third-party hosts: only same-origin assets, the SVG namespace and the explorer link in the JSON config
+      const hosts = [...html.matchAll(/https?:\/\/[^"'\s<)\\]+/g)].map((m) => m[0]);
+      expect(hosts.every((h) => h.startsWith("https://stellar.expert/") || h.startsWith("http://www.w3.org/"))).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("escapes the card number from the Anchor Platform", async () => {
+    const { server, base, token } = await boot({ memo: '"><script>alert(1)</script>' });
+    try {
+      const html = await (await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`)).text();
+      expect(html).not.toContain("<script>alert(1)");
+      expect(html).toContain("&lt;script&gt;");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("serves Archivo from this origin, immutable and as woff2", async () => {
+    const { server, base } = await boot();
+    try {
+      const res = await fetch(`${base}/sep24/assets/archivo.woff2`);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("font/woff2");
+      expect(res.headers.get("cache-control")).toContain("immutable");
+      expect(bytes.subarray(0, 4).toString()).toBe("wOF2");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("the client script is valid JavaScript and uses no template literals", async () => {
+    const { PAGE_JS } = await import("./page-script.js");
+    expect(() => new Function(PAGE_JS)).not.toThrow();
+    expect(PAGE_JS).not.toContain("`");
+  });
+
+  it("the return page from Paystack's card checkout shows the card and amount again", async () => {
+    const { server, base } = await boot({ status: "pending_user_transfer_start" });
+    try {
+      const { signJwt } = await import("./jwt.js");
+      const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+      const html = await (await fetch(`${base}/sep24/resume?session=${encodeURIComponent(session)}&reference=kpa_x`)).text();
+      expect(html).toContain("7372102");
+      expect(html).toContain('"resume":true');
+      expect(html).toContain('"amount":"20.00"');
+    } finally {
+      server.close();
+    }
+  });
+});

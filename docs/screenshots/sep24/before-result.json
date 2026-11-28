@@ -1,0 +1,15 @@
+{
+  "gateway": "http://localhost:8795",
+  "card": "7372102",
+  "amount": "10",
+  "axe": {
+    "desktop form": [],
+    "mobile form": [],
+    "mobile success": []
+  },
+  "sep24Id": "7e725d4a-b84d-41bd-9f13-07f0eb958243",
+  "title": "Top up KwanPass",
+  "stellarTx": "8f008d06a552e9b7815b3a767036f2abff9f8f04caaccaf4bd67fe72733c6579",
+  "csp": [],
+  "note": "old page (main before this PR) served by a local anchor on testnet; stellarTx is a real testnet payment"
+}

@@ -238,6 +238,21 @@ Ops page:
 - **Fraud desk.** A passkey operator gets the **Fraud desk**: block or unblock a card, and switch a registered validator on or off. The FareEngine checks the scoped on-chain ops role. If the wallet doesn't hold the role, the desk offers an invite code and the box command an admin runs.
 - **Admin controls.** Fares, tariffs, splits, and registering validators stay in the admin controls, signed by an external admin wallet.
 
+### 5.10 Anchor top-up page [built], `/sep24/interactive`
+
+The SEP-24 window that opens from the app (a 440px popup, also fine as a full tab). Served by the anchor business server (`services/anchor/src/page*.ts`), so it carries its own copy of the tokens.
+
+1. **Header.** Kente weave strip, KwanPass mark, and one badge: "Testnet · Paystack test mode". The forest pass shows the card number big (tabular), with "1 KGHS = GH₵1".
+2. **Amount.** Chips for 10/20/50/100, plus a free amount (GH₵1 to GH₵1,000). The summary reads You pay, Fee GH₵0.00 (the anchor's `fee_details` is 0), You get N KGHS. Nothing here is estimated.
+3. **Method.** Mobile money or Card, as radio cards. MoMo: network tiles (MTN, Telecel, AirtelTigo) and a number field that formats as `055 123 4987`, accepts `+233`/`233`, and switches the network from the prefix. Card: a note that checkout continues on Paystack.
+4. **Validation.** Inline, on submit (never on blur: an error shifting the button between mousedown and mouseup would swallow the tap), then live once an error shows.
+5. **Pay.** "Pay GH₵20.00" with a lock; while the request runs it spins and is `aria-busy`.
+6. **Status timeline.** Payment requested, Approve on your phone (or Enter the code, or Paystack checkout), Payment received, KGHS sent on Stellar, Card credited. Steps follow the anchor's real states (`awaiting_payment`, `paid`/`sending`, `completed`). "Card credited" is done by the pool watcher after the anchor's payment, which this page cannot see, so it stays open and says it is automatic.
+7. **Success.** Amount, KGHS, short hash with a copy button and a Stellar Expert link, and "Back to KwanPass" (posts `kwanpass:sep24` to the opener, then closes).
+8. **Errors.** Declined or abandoned payments say so and tell the rider that nothing was sent; the form keeps its values on a request error.
+
+Accessibility: WCAG 2.2 AA (axe clean in every state), 48px targets, radio groups with real inputs, `role=alert` errors, a polite live region for step changes, focus moved to the result heading, skip link, reduced motion, forced-colors outlines. No external requests: Archivo is served by the anchor at `/sep24/assets/archivo.woff2`.
+
 ## 6. Accessibility and performance
 
 Accessibility:

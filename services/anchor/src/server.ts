@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
 import { newReference, settle, toPesewas, type DepositDeps } from "./deposits.js";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
-import { depositPage, simplePage } from "./page.js";
+import { depositPage, ICON_SVG, simplePage } from "./page.js";
 import { verifyPaystackSignature } from "./paystack.js";
 
 export interface AnchorServerDeps extends DepositDeps {
@@ -12,6 +13,10 @@ export interface AnchorServerDeps extends DepositDeps {
   sessionSecret: string;
   paystackSecret: string;
   testMode: boolean;
+  /** stellar.expert base for the success link, e.g. https://stellar.expert/explorer/testnet (default) */
+  explorerBase?: string;
+  /** Badge label for the Stellar network, e.g. "Testnet". Leave unset on mainnet. */
+  networkLabel?: string;
 }
 
 const payBody = z.object({
@@ -36,6 +41,12 @@ async function raw(req: IncomingMessage, limit = 256 * 1024): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+let archivo: Buffer | undefined;
+/** Archivo (variable, latin), served from this origin so the page loads no external font. SIL OFL 1.1. */
+function archivoFont(): Buffer {
+  return (archivo ??= readFileSync(new URL("./assets/archivo-latin-wght.woff2", import.meta.url)));
+}
+
 function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -44,7 +55,7 @@ function html(res: ServerResponse, status: number, body: string) {
   res.writeHead(status, {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors *",
+    "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors *",
   });
   res.end(body);
 }
@@ -55,6 +66,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const c = verifyJwt(deps.sessionSecret, s);
     if (c.aud !== "kwanpass-sep24-session" || typeof c.sub !== "string") throw Object.assign(new Error("Invalid session"), { status: 401 });
     return c.sub;
+  };
+
+  const pageBase = {
+    testMode: deps.testMode,
+    explorer: deps.explorerBase ?? "https://stellar.expert/explorer/testnet",
+    network: deps.networkLabel,
   };
 
   async function interactive(url: URL, res: ServerResponse) {
@@ -72,7 +89,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
       return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
     }
-    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", testMode: deps.testMode }));
+    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", ...pageBase }));
   }
 
   async function pay(body: z.infer<typeof payBody>) {
@@ -137,11 +154,21 @@ export function createAnchorServer(deps: AnchorServerDeps) {
       const url = new URL(req.url ?? "/", deps.publicUrl);
       const p = url.pathname;
       if (req.method === "GET" && p === "/health") return json(res, 200, { ok: true });
+      if (req.method === "GET" && p === "/sep24/assets/archivo.woff2") {
+        res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+        return void res.end(archivoFont());
+      }
+      if (req.method === "GET" && p === "/sep24/assets/icon.svg") {
+        res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" });
+        return void res.end(ICON_SVG);
+      }
       if (req.method === "GET" && p === "/sep24/interactive") return await interactive(url, res);
       if (req.method === "GET" && p === "/sep24/resume") {
         const session = url.searchParams.get("session") ?? "";
-        txOfSession(session);
-        return html(res, 200, depositPage({ session, amount: "", card: "", testMode: deps.testMode }));
+        const txId = txOfSession(session);
+        // Read-only: show the card and amount again when Paystack's hosted checkout sends the rider back.
+        const tx = await deps.platform.getTransaction(txId).catch(() => undefined);
+        return html(res, 200, depositPage({ session, amount: tx?.amount_in?.amount ?? tx?.amount_expected?.amount ?? "", card: tx?.memo ?? "", resume: true, ...pageBase }));
       }
       if (req.method === "POST" && p === "/sep24/pay") return json(res, 200, await pay(payBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
       if (req.method === "POST" && p === "/sep24/otp") {

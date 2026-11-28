@@ -12,7 +12,7 @@
 	}
 
 	# Our business server: SEP-24 interactive page, Paystack checkout steps, webhook.
-	@biz path /sep24/interactive /sep24/resume /sep24/pay /sep24/otp /sep24/status /sep24/more_info /paystack/webhook
+	@biz path /sep24/interactive /sep24/assets/archivo.woff2 /sep24/assets/icon.svg /sep24/resume /sep24/pay /sep24/otp /sep24/status /sep24/more_info /paystack/webhook
 	handle @biz {
 		reverse_proxy anchor:8092
 	}
