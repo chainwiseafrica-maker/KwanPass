@@ -156,7 +156,7 @@ services:
         - pnpm-lock.yaml
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: ANCHOR_DB
         value: /var/data/anchor.sqlite
       - key: HORIZON_URL
@@ -202,9 +202,11 @@ services:
         - pnpm-lock.yaml
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: WATCHER_STATE
         value: /var/data/pool-watcher.json
+      - key: ISSUED_CARDS
+        value: /var/data/issued-cards.json
       - key: RPC_URL
         value: https://soroban-testnet.stellar.org
       - key: HORIZON_URL
@@ -244,6 +246,8 @@ services:
       - key: POOL_SECRET
         sync: false
       - key: CARD_PROOF_SECRET
+        sync: false
+      - key: OPS_INVITE_CODE
         sync: false
 
   - type: web
