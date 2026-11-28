@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
 members = ["contracts/*"]
-# kwanpass pins soroban-sdk 30.0.0. The Testnet pin is 30.0.0-rc.1, and
-# Cargo will not resolve both in one workspace. The crate stays on disk.
+# contracts/kwanpass is the superseded single-contract draft. It stays on disk,
+# outside the workspace, so it is never built or deployed by accident.
 exclude = ["contracts/kwanpass"]
 
 [workspace.dependencies]
-soroban-sdk = "=30.0.0-rc.1"
+soroban-sdk = "=30.0.0"
 
 [profile.release]
 opt-level = "z"
