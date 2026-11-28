@@ -20,7 +20,7 @@ export {
   wholeSeconds,
 } from "./geo.js";
 export type { GeoPoint, MeterSample, MeterTotals } from "./geo.js";
-export { decodeCardPayload, encodeCardPayload, parseCardId } from "./qr.js";
+export { decodeCardPayload, decodeCardTag, encodeCardPayload, encodeCardTag, parseCardId } from "./qr.js";
 export {
   TESTNET_PASSPHRASE,
   TESTNET_RPC_URL,
@@ -61,6 +61,9 @@ export {
   submitTopUp,
   submitWithdraw,
   submitWithdrawAmount,
+  WITHDRAW_AMOUNT_MISSING,
+  isMissingFunction,
+  settlementSupportsWithdrawAmount,
   tapEventForTx,
   tripHashHex,
 } from "./chain.js";
@@ -86,3 +89,13 @@ export type {
   OfflineSnapshot,
   OutboxRecord,
 } from "./offline.js";
+export {
+  AUTH_TTL_LEDGERS,
+  authEntryAddress,
+  keypairAuthSigner,
+  prepareSponsoredCall,
+  signSponsoredCall,
+  sponsoredInvoke,
+  submitToRelay,
+} from "./sponsored.js";
+export type { AuthSigner, RelayResult, SponsoredCall } from "./sponsored.js";

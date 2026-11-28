@@ -1,0 +1,22 @@
+# Override for hosts where docker bridge networking is unavailable (e.g. the
+# dev box, whose legacy iptables FORWARD policy drops bridge traffic).
+#   docker compose -f docker-compose.yaml -f docker-compose.hostnet.yaml up -d
+services:
+  platform:
+    network_mode: host
+    ports: !reset []
+    extra_hosts: !reset []
+    environment:
+      DATA_SERVER: 127.0.0.1:5432
+      EVENTS_QUEUE_KAFKA_BOOTSTRAP_SERVER: 127.0.0.1:29092
+      PLATFORM_API_BASE_URL: http://127.0.0.1:8085
+      CALLBACK_API_BASE_URL: http://127.0.0.1:8092/callbacks
+  kafka:
+    network_mode: host
+    environment:
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:29096
+      KAFKA_LISTENERS: PLAINTEXT://127.0.0.1:29092,CONTROLLER://127.0.0.1:29096
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:29092
+  db:
+    network_mode: host
+    command: -c listen_addresses=127.0.0.1

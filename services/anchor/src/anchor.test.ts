@@ -1,0 +1,187 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { settle, toPesewas, EXPIRY_GRACE_SECONDS, type DepositDeps } from "./deposits.js";
+import type { Lookup, Payer, PreparedPayment } from "./stellar.js";
+import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
+import { verifyPaystackSignature, type Paystack } from "./paystack.js";
+import type { PlatformClient } from "./platform.js";
+import { DepositStore } from "./store.js";
+
+/** A fake ledger: one account, one sequence number. An envelope applies at most once, and only before its maxTime. */
+export function fakeNetwork(opts: { dropReplies?: number } = {}) {
+  let seq = 100;
+  let drops = opts.dropReplies ?? 0;
+  const envelopes = new Map<string, PreparedPayment & { seq: number }>();
+  const applied = new Map<string, number>(); // hash -> seq
+  const usedSeq = new Set<number>();
+  let paidOut = 0;
+  let nowSec = Math.floor(Date.now() / 1000);
+  const payer: Payer = {
+    async prepare() {
+      seq += 1;
+      const p = { hash: "h" + seq, xdr: "x" + seq, maxTime: nowSec + 120, seq };
+      envelopes.set(p.xdr, p);
+      return p;
+    },
+    async submit(xdr) {
+      const env = envelopes.get(xdr)!;
+      // The network applies a given sequence number once; a repeat is rejected (tx_bad_seq), never paid again.
+      if (!applied.has(env.hash) && !usedSeq.has(env.seq) && nowSec <= env.maxTime) {
+        applied.set(env.hash, env.seq);
+        usedSeq.add(env.seq);
+        paidOut += 1;
+      }
+      if (drops > 0) {
+        drops -= 1;
+        throw new Error("timeout: no reply from Horizon"); // applied (or not), but we never heard
+      }
+    },
+    async lookup(hash): Promise<Lookup> {
+      return applied.has(hash) ? "success" : "notfound";
+    },
+  };
+  return { payer, paidOut: () => paidOut, advance: (s: number) => (nowSec += s), dropNext: (n: number) => (drops = n), envelopes: () => envelopes.size };
+}
+
+function deps(verify: { status: string; amount: number; currency?: string }, net = fakeNetwork()) {
+  const calls: string[] = [];
+  const d: DepositDeps = {
+    store: new DepositStore(":memory:"),
+    platform: {
+      rpc: async (m: string) => {
+        calls.push(m);
+        return {} as never;
+      },
+      getTransaction: async () => ({ id: "t1", sep: "24", kind: "deposit", status: "pending_anchor", destination_account: "GPOOL", memo: "5002", memo_type: "id", amount_out: { amount: "10.00", asset: "x" } }),
+    } as unknown as PlatformClient,
+    paystack: { verify: async () => ({ status: true, message: "", data: { reference: "r", channel: "mobile_money", gateway_response: "Approved", id: 1, currency: "GHS", ...verify } }) } as unknown as Paystack,
+    payer: net.payer,
+    assetId: "stellar:KGHS:G",
+    log: () => undefined,
+  };
+  return { d, calls, paid: () => net.paidOut(), net };
+}
+
+describe("settle", () => {
+  it("verifies with Paystack, sends KGHS once even under concurrent callers", async () => {
+    const { d, calls, paid } = deps({ status: "success", amount: 1000 });
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const results = await Promise.all([settle(d, "r"), settle(d, "r"), settle(d, "r")]);
+    const final = await settle(d, "r");
+    expect(paid()).toBe(1);
+    expect(final?.state).toBe("completed");
+    expect(final?.stellar_tx).toBe("h101");
+    expect(calls.filter((c) => c === "notify_offchain_funds_received")).toHaveLength(1);
+    expect(calls.filter((c) => c === "notify_onchain_funds_sent")).toHaveLength(1);
+    expect(results.length).toBe(3);
+  });
+  it("refuses amount mismatches", async () => {
+    const { d, paid } = deps({ status: "success", amount: 999 });
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    expect((await settle(d, "r"))?.state).toBe("failed");
+    expect(paid()).toBe(0);
+  });
+  it("waits while Paystack is pending", async () => {
+    const { d, paid } = deps({ status: "ongoing", amount: 1000 });
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    expect((await settle(d, "r"))?.state).toBe("awaiting_payment");
+    expect(paid()).toBe(0);
+  });
+});
+
+describe("exactly-once KGHS payment when Horizon gives no reply", () => {
+  it("applied-but-no-reply: retry finds the SAME envelope on the ledger and does not pay again", async () => {
+    const net = fakeNetwork({ dropReplies: 1 });
+    const { d, calls, paid } = deps({ status: "success", amount: 1000 }, net);
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const first = await settle(d, "r"); // submit applied on-chain but the reply was lost
+    expect(first?.state).toBe("paid");
+    expect(first?.pay_hash).toBeTruthy();
+    expect(paid()).toBe(1);
+    const hash = first!.pay_hash;
+    const second = await settle(d, "r");
+    expect(second?.state).toBe("completed");
+    expect(second?.stellar_tx).toBe(hash);
+    expect(net.envelopes()).toBe(1); // never built a second payment
+    expect(paid()).toBe(1);
+    expect(calls.filter((c) => c === "notify_onchain_funds_sent")).toHaveLength(1);
+  });
+  it("lost-before-apply: retry resubmits the identical envelope and pays once", async () => {
+    const net = fakeNetwork();
+    const { d, paid } = deps({ status: "success", amount: 1000 }, net);
+    // First submit never reaches the network; reply lost.
+    const real = net.payer.submit;
+    let first = true;
+    net.payer.submit = async (x) => {
+      if (first) {
+        first = false;
+        throw new Error("socket hang up");
+      }
+      return real(x);
+    };
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    expect((await settle(d, "r"))?.state).toBe("paid");
+    expect(paid()).toBe(0);
+    const done = await settle(d, "r");
+    expect(done?.state).toBe("completed");
+    expect(net.envelopes()).toBe(1);
+    expect(paid()).toBe(1);
+  });
+  it("only builds a new envelope after the old one expired un-applied", async () => {
+    const net = fakeNetwork();
+    const { d, paid } = deps({ status: "success", amount: 1000 }, net);
+    const real = net.payer.submit;
+    net.payer.submit = async () => {
+      throw new Error("never reached the network");
+    };
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    await settle(d, "r");
+    net.advance(120 + EXPIRY_GRACE_SECONDS + 5);
+    net.payer.submit = real;
+    // The fake clock is not Date.now(); emulate expiry by shrinking the stored deadline.
+    const row = d.store.get("r")!;
+    d.store.savePayment("r", { hash: row.pay_hash!, xdr: row.pay_xdr!, maxTime: Math.floor(Date.now() / 1000) - 60 });
+    const done = await settle(d, "r");
+    expect(done?.state).toBe("completed");
+    expect(net.envelopes()).toBe(2);
+    expect(paid()).toBe(1);
+  });
+  it("a crashed worker's stale 'sending' row resumes from its saved envelope", async () => {
+    const net = fakeNetwork();
+    const { d, paid } = deps({ status: "success", amount: 1000 }, net);
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    d.store.transition("r", ["awaiting_payment"], "sending", {});
+    const env = await net.payer.prepare({ destination: "G", amount: "10.00" });
+    d.store.savePayment("r", env);
+    await net.payer.submit(env.xdr); // applied, then the process died
+    // Force the row to look old.
+    (d.store as unknown as { db: { exec(s: string): void } }).db.exec("UPDATE deposits SET updated_at = 0 WHERE reference = 'r'");
+    // It was already marked paid by Paystack verify in the real flow; emulate that.
+    const after = await settle(d, "r");
+    expect(after?.state).toBe("completed");
+    expect(after?.stellar_tx).toBe(env.hash);
+    expect(paid()).toBe(1);
+  });
+});
+
+describe("crypto helpers", () => {
+  it("round-trips HS256 JWTs and checks audience", () => {
+    const t = signJwt("k".repeat(32), { aud: ["platform_api"], jti: "x" }, 60);
+    const c = verifyJwt("k".repeat(32), t);
+    expect(hasAudience(c, "platform_api")).toBe(true);
+    expect(() => verifyJwt("j".repeat(32), t)).toThrow();
+    expect(() => verifyJwt("k".repeat(32), signJwt("k".repeat(32), {}, -10))).toThrow();
+  });
+  it("verifies Paystack webhook signatures", () => {
+    const body = Buffer.from('{"event":"charge.success"}');
+    const sig = createHmac("sha512", "sk_test_x").update(body).digest("hex");
+    expect(verifyPaystackSignature("sk_test_x", body, sig)).toBe(true);
+    expect(verifyPaystackSignature("sk_test_y", body, sig)).toBe(false);
+    expect(verifyPaystackSignature("sk_test_x", body, undefined)).toBe(false);
+  });
+  it("converts cedis to pesewas exactly", () => {
+    expect(toPesewas("10.00")).toBe(1000);
+    expect(toPesewas("0.5")).toBe(50);
+    expect(toPesewas("12")).toBe(1200);
+  });
+});

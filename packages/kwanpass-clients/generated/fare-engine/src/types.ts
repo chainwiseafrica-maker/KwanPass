@@ -28,7 +28,8 @@ export const Error = {
   8 : { message: "Overflow" },
   9 : { message: "NotRegistered" },
   10 : { message: "InactiveValidator" },
-  11 : { message: "BatchTooLarge" }
+  11 : { message: "BatchTooLarge" },
+  12 : { message: "NotOwner" }
 }
 
 /**
@@ -119,11 +120,69 @@ export enum TapStatus {
 }
 
 /**
+ * A card was bound to a self-custody owner (passkey smart wallet C... or G...).
+ */
+export interface CardBoundEvent {
+  name: "CardBound";
+  data: {
+    card: bigint;
+    owner?: string;
+  };
+}
+
+/**
+ * The admin granted or removed the scoped operations role.
+ */
+export interface OpsRoleSetEvent {
+  name: "OpsRoleSet";
+  data: {
+    who: string;
+    enabled?: boolean;
+  };
+}
+
+/**
  * Struct: ValidatorReg
  */
 export interface ValidatorReg {
   active: boolean;
   operator: string;
 }
-    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent;
+
+/**
+ * The card owner moved stored value out of the pool (refund / cash-out leg).
+ */
+export interface CardWithdrawEvent {
+  name: "CardWithdraw";
+  data: {
+    card: bigint;
+    to?: string;
+    amount?: bigint;
+  };
+}
+
+/**
+ * An operations-role holder blocked or unblocked a card.
+ */
+export interface OpsCardBlockEvent {
+  name: "OpsCardBlock";
+  data: {
+    card: bigint;
+    by?: string;
+    blocked?: boolean;
+  };
+}
+
+/**
+ * An operations-role holder switched a registered validator on or off.
+ */
+export interface OpsValidatorActiveEvent {
+  name: "OpsValidatorActive";
+  data: {
+    validator: string;
+    by?: string;
+    active?: boolean;
+  };
+}
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | OpsRoleSetEvent | CardWithdrawEvent | OpsCardBlockEvent | OpsValidatorActiveEvent;
     

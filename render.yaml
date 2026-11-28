@@ -1,8 +1,7 @@
-# One Render Blueprint: static web app, payment API, and demo signer.
-# Secrets are filled in the Render dashboard (sync: false).
-# fromService envVarKey RENDER_EXTERNAL_HOSTNAME is the public hostname
-# (kwanpass-api.onrender.com), not the private-network host.
-# The app and CORS treat a bare hostname as https:// that host.
+# One Render Blueprint: the static web app only. The Stellar-native backend (gateway + anchor)
+# runs on one Docker VM: see deploy/. There is no hosted signer.
+# The gateway URL lives in apps/web/public/kwanpass.staging.json (gateway.url).
+# connect-src allows sslip.io/nip.io hostnames; add your own domain here if you buy one.
 # See docs/HOSTING.md.
 services:
   - type: web
@@ -38,100 +37,7 @@ services:
         value: geolocation=(self), microphone=(), camera=(self)
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://*.sslip.io https://*.nip.io https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: VITE_API_URL
-        fromService:
-          name: kwanpass-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
-      - key: VITE_SIGNER_URL
-        fromService:
-          name: kwanpass-signer
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
-
-  - type: web
-    name: kwanpass-api
-    runtime: node
-    plan: free
-    region: frankfurt
-    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile
-    startCommand: bash scripts/start-api.sh
-    healthCheckPath: /api/health
-    envVars:
-      - key: NODE_VERSION
-        value: "22"
-      - key: HOST
-        value: 0.0.0.0
-      - key: DEMO_MODE
-        value: "1"
-      - key: DEMO_MAX_TOPUP_GHS
-        value: "100"
-      - key: DEMO_CARD_DAILY_GHS
-        value: "200"
-      - key: DEMO_GLOBAL_DAILY_GHS
-        value: "400"
-      - key: DEMO_POOL_RESERVE_GHS
-        value: "9996640"
-      - key: RATE_LIMIT_PER_MINUTE
-        value: "20"
-      - key: APP_ORIGINS
-        fromService:
-          name: kwanpass-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
-      - key: WEBHOOK_SECRET
-        sync: false
-      - key: POOL_SECRET
-        sync: false
-      - key: DRIVER_SECRET
-        sync: false
-      - key: OPERATOR_SECRET
-        sync: false
-
-  - type: web
-    name: kwanpass-signer
-    runtime: node
-    plan: free
-    region: frankfurt
-    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile
-    startCommand: bash scripts/start-signer.sh
-    healthCheckPath: /api/health
-    envVars:
-      - key: NODE_VERSION
-        value: "22"
-      - key: HOST
-        value: 0.0.0.0
-      - key: DEMO_MODE
-        value: "1"
-      - key: DEMO_MAX_TOPUP_GHS
-        value: "100"
-      - key: DEMO_RATE_LIMIT_PER_MINUTE
-        value: "30"
-      - key: APP_ORIGINS
-        fromService:
-          name: kwanpass-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
-      - key: PAYMENT_API_HOST
-        fromService:
-          name: kwanpass-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
-      - key: WEBHOOK_SECRET
-        sync: false
-      - key: ADMIN_SECRET
-        sync: false
-      - key: ADMIN_TOKEN
-        sync: false
-      - key: POOL_SECRET
-        sync: false
-      - key: VALIDATOR_SECRET
-        sync: false
-      - key: DRIVER_SECRET
-        sync: false
-      - key: OPERATOR_SECRET
-        sync: false

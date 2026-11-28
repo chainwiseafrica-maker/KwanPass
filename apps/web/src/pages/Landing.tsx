@@ -60,8 +60,8 @@ export function LandingPage() {
             One balance for the Aayalolo bus, the train, and a metered taxi. Bus and train share GHS 20 a day, a bus-to-train transfer is half fare, and the driver is paid in the same trip.
           </p>
           <div className="hero-actions">
-            <Link className="button xl" to="/commuter">Open your card</Link>
-            <a className="button secondary xl" href="#how">See how it works</a>
+            <Link className="button xl" to="/start" data-testid="cta-start">Get your card</Link>
+            <Link className="button secondary xl" to="/commuter">Open the demo card</Link>
           </div>
           <ul className="trust-row">
             <li>GHS 20 daily cap</li>

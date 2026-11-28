@@ -1,0 +1,26 @@
+ACCOUNTS = ["${DISTRIBUTION_ACCOUNT}"]
+VERSION = "0.1.0"
+SIGNING_KEY = "${SEP10_ACCOUNT}"
+NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
+
+WEB_AUTH_ENDPOINT = "${ANCHOR_URL}/auth"
+WEB_AUTH_FOR_CONTRACTS_ENDPOINT = "${ANCHOR_URL}/sep45/auth"
+WEB_AUTH_CONTRACT_ID = "CD3LA6RKF5D2FN2R2L57MWXLBRSEWWENE74YBEFZSSGNJRJGICFGQXMX"
+TRANSFER_SERVER_SEP0024 = "${ANCHOR_URL}/sep24"
+
+[[CURRENCIES]]
+code = "KGHS"
+issuer = "${KGHS_ISSUER}"
+status = "test"
+is_asset_anchored = true
+anchor_asset_type = "fiat"
+anchor_asset = "GHS"
+display_decimals = 2
+name = "KwanPass Cedi (test)"
+desc = "Transit stored value, 1 KGHS = GH₵1. Testnet only."
+redemption_instructions = "Withdraw to mobile money through SEP-24."
+
+[DOCUMENTATION]
+ORG_NAME = "KwanPass (test)"
+ORG_URL = "https://kwanpass-web-rpq9.onrender.com"
+ORG_DESCRIPTION = "Tap-to-pay transit card for Accra buses, trains and taxis. Testnet demo anchor."
