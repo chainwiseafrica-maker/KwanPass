@@ -42,3 +42,19 @@ export function topUpStatus(clients: KwanpassClients, id: string) {
 export function relayEndpoint(clients: KwanpassClients): string {
   return `${base(clients)}/api/relay`;
 }
+
+/** A virtual Testnet card, bound on-chain to a new rider's passkey wallet. One per wallet. */
+export function issueCard(clients: KwanpassClients, owner: string) {
+  return call<{ hash?: string; card: string; owner: string; reused?: boolean }>(`${base(clients)}/api/cards/issue`, {
+    method: "POST",
+    body: JSON.stringify({ owner }),
+  });
+}
+
+/** Ask the back office to grant the scoped ops role to this passkey wallet (invite code). */
+export function enrolOps(clients: KwanpassClients, owner: string, code: string) {
+  return call<{ hash: string; owner: string }>(`${base(clients)}/api/ops/enrol`, {
+    method: "POST",
+    body: JSON.stringify({ owner, code }),
+  });
+}

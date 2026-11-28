@@ -21,7 +21,10 @@ export function WithdrawSheet({
   onWithdraw,
   onClose,
   partial = true,
+  passkey = false,
 }: {
+  /** The signer is a passkey wallet: the relay pays the fee and the passkey confirms. */
+  passkey?: boolean;
   /** false on Settlement deployments without withdraw_amount: only "Withdraw all" is offered. */
   partial?: boolean;
   pending: bigint;
@@ -100,9 +103,9 @@ export function WithdrawSheet({
             </p>
             {address === null ? (
               <>
-                <p className="hint">Withdrawing moves KGHS to a wallet you control, so the money is yours the moment it lands. Connect the driver wallet to sign.</p>
+                <p className="hint">Withdrawing moves KGHS to a wallet you control, so the money is yours the moment it lands. Sign in with your passkey to confirm it.</p>
                 <button className="button xl wide" type="button" data-sheet-focus disabled={busy} onClick={() => void connect()}>
-                  {busy ? "Connecting…" : "Connect driver wallet"}
+                  {busy ? "Waiting for your passkey…" : "Sign in with passkey"}
                 </button>
               </>
             ) : pending <= 0n ? (
@@ -126,9 +129,12 @@ export function WithdrawSheet({
                 </label>
                 {typedError ? <p id="withdraw-error" className="field-error" role="alert">{typedError}</p> : null}
                 <button className="button xl wide" type="button" data-sheet-focus data-testid="withdraw-confirm" disabled={busy || typedError !== null} onClick={() => void run(typed === null || typed === pending ? "all" : typed)}>
-                  {busy ? "Waiting for the network…" : typed === null ? `Withdraw all ${formatMoney(pending)}` : `Withdraw ${formatMoney(typed)}`}
+                  {busy ? (passkey ? "Confirm with your passkey…" : "Waiting for the network…") : typed === null ? `Withdraw all ${formatMoney(pending)}` : `Withdraw ${formatMoney(typed)}`}
                 </button>
-                <p className="hint">Sent to {address.slice(0, 4)}…{address.slice(-4)}. The network fee is paid by that wallet.</p>
+                <p className="hint">
+                  Sent to {address.slice(0, 4)}…{address.slice(-4)}.{" "}
+                  {passkey ? "You confirm with your passkey. KwanPass pays the network fee." : "The network fee is paid by that wallet."}
+                </p>
               </>
               )
             )}

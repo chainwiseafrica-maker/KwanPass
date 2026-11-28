@@ -72,7 +72,9 @@ export function policyFromConfig(cfg: {
 }): RelayPolicy {
   return {
     contracts: {
-      [cfg.fareEngine]: new Set(["tap", "tap_seq", "tap_batch", "top_up", "owner_block_card", "owner_withdraw"]),
+      // ops_* need the scoped on-chain ops role (granted by scripts/grant-ops-role.sh); the
+      // contract checks it, the relay only pays the fee.
+      [cfg.fareEngine]: new Set(["tap", "tap_seq", "tap_batch", "top_up", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]),
       [cfg.taxiTariff]: new Set(["pay_trip"]),
       [cfg.settlement]: new Set(["withdraw", "withdraw_amount"]),
       [cfg.kghsSac]: new Set(["transfer"]),

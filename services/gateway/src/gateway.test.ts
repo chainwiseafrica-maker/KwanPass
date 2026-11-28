@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Address, Contract, Keypair, nativeToScVal, StrKey, xdr } from "@stellar/stellar-sdk";
-import { cardProof, verifyCardProof } from "./cards.js";
+import { mkdtempSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { cardProof, IssuedCards, randomVirtualCard, verifyCardProof } from "./cards.js";
+import { createGateway } from "./server.js";
 import { checkHostFunction, policyFromConfig } from "./policy.js";
 import { paymentRef, parsePoolPayments, toStroops } from "./watcher.js";
 
@@ -70,3 +75,49 @@ describe("pool watcher", () => {
   });
 });
 void Address;
+
+describe("ops role relay", () => {
+  it("sponsors the scoped ops calls (the contract checks the role)", async () => {
+    for (const fn of ["ops_set_card_blocked", "ops_set_validator_active"]) {
+      expect(await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).toMatchObject({ ok: true, fn });
+    }
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_ops"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_card_blocked"), [], noWasm)).ok).toBe(false);
+  });
+});
+
+describe("virtual card issuing", () => {
+  it("picks ids in the virtual range", () => {
+    expect(randomVirtualCard(() => 0)).toBe(7_000_000n);
+    expect(randomVirtualCard(() => 0.9999999)).toBe(7_999_999n);
+  });
+  it("remembers one card per wallet across restarts", () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "kp-")), "issued.json");
+    const a = new IssuedCards(file);
+    a.set("CWALLET", 7_000_123n);
+    expect(new IssuedCards(file).get("CWALLET")).toBe(7_000_123n);
+    expect(new IssuedCards(file).get("COTHER")).toBeNull();
+  });
+  async function post(wasm: string | null, owner: string, route = "/api/cards/issue", extra: Record<string, unknown> = {}) {
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9", networkPassphrase: "x", simSource: Keypair.random().publicKey(), fareEngine: cfg.fareEngine,
+      policy, wasmOf: async () => wasm, submitter: { submit: async () => { throw new Error("no submit in tests"); } },
+      allowedOrigins: [], opsInviteCode: "open-sesame", adminSecret: Keypair.random().secret(), cardProofSecret: "s", kghs: { code: "KGHS", issuer: Keypair.random().publicKey() }, log: () => undefined,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}${route}`, { method: "POST", body: JSON.stringify({ owner, ...extra }) });
+    server.close();
+    return { status: res.status, body: (await res.json()) as { error?: string } };
+  }
+  it("issues only to deployed passkey wallets of an approved build", async () => {
+    expect((await post("ab".repeat(32), Keypair.random().publicKey())).status).toBe(400);
+    expect(await post("cd".repeat(32), C())).toMatchObject({ status: 403, body: { error: "NOT_A_WALLET" } });
+    expect(await post(null, C())).toMatchObject({ status: 403, body: { error: "NOT_A_WALLET" } });
+  });
+  it("grants the ops role only with the invite code and only to a passkey wallet", async () => {
+    expect(await post("ab".repeat(32), C(), "/api/ops/enrol", { code: "guess" })).toMatchObject({ status: 403, body: { error: "BAD_CODE" } });
+    expect(await post("cd".repeat(32), C(), "/api/ops/enrol", { code: "open-sesame" })).toMatchObject({ status: 403, body: { error: "NOT_A_WALLET" } });
+    expect((await post("ab".repeat(32), Keypair.random().publicKey(), "/api/ops/enrol", { code: "open-sesame" })).status).toBe(400);
+  });
+});

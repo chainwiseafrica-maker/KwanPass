@@ -71,3 +71,71 @@ Anchor: SEP-10 signing key `GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R
 - **Anchor double-pay race closed.** The KGHS payment is a signed envelope with a fixed sequence number and a 120 s time bound, persisted (hash + XDR) before the first submit. After a timeout or crash the anchor looks the hash up, then resubmits the identical envelope (same sequence: the network applies it at most once). It builds a new envelope only after the old one has expired without landing. Tests: applied-but-no-reply, lost-before-apply, expired envelope, crashed worker.
 - **Paystack test card** payment completed end to end through the anchor (`services/anchor/scripts/sep24-drive.sh <card> <amount> test_card`, test-mode only, via the Charge API because the hosted checkout needs a browser).
 - **Deploy kit:** `deploy/` (compose, Caddy HTTPS, bootstrap, `.env.example`). See `deploy/README.md`.
+
+## Update: first-run onboarding, passkey sign-in for Driver and Ops, scoped ops role
+Branch `feat/onboarding-passkey`.
+
+**Rider onboarding (`/start`).** A new rider goes from zero to riding with three real transactions:
+1. A passkey smart wallet (Smart Account Kit), deployed through the relay.
+2. A virtual card bound to that wallet. `POST /api/cards/issue {owner}` on the gateway does this:
+   - It only issues to a deployed smart account of an approved wasm build.
+   - It picks a free id in 7,000,000–7,999,999 (no owner, zero balance).
+   - The back office signs `bind_card`.
+   - One card per wallet (`data/issued-cards.json`), 5 per IP per hour.
+   - The card's possession proof is **not** returned: taps need only the id, and a QR shown at a validator must not let the scanner re-link the card.
+3. A first SEP-24 top-up through the KwanPass anchor with Paystack test mode.
+
+**Driver page.** "Sign in with passkey" (or create a passkey wallet) replaces the need for an external wallet; the wallet kit stays as an alternative.
+- `TaxiTariff.pay_trip` only requires the driver's own auth, so any smart account can drive.
+- `Settlement.withdraw` / `withdraw_amount` pay KGHS to the passkey wallet.
+- Both are signed by the passkey and fee-sponsored by the relay. Both were already on the relay allow-list.
+
+**Ops role.** FareEngine had a single admin, so a passkey operator could not do anything. Instead of shipping an admin key to the client, the FareEngine has a scoped role:
+
+| Function | Who |
+|---|---|
+| `set_ops(admin, who, enabled)` | admin only; emits `OpsRoleSet` |
+| `is_ops(who)` | read |
+| `ops_set_card_blocked(ops, card, blocked)` | ops role; emits `OpsCardBlock` (fraud desk: block a reported card, lift a holder's freeze after checks) |
+| `ops_set_validator_active(ops, validator, active)` | ops role; emits `OpsValidatorActive`. It only flips `active` on an existing registration. The operator it pays can't change, so the role can't redirect revenue. |
+
+The role **cannot** change fares, tariffs or splits, register new validators, bind cards, credit balances, or upgrade contracts. Those stay with the admin key, which lives only on the server (gateway env / box CLI identity).
+
+How the role is granted (both paths run on the server, never in a browser):
+- **Box script:** `FARE_ENGINE=C… scripts/grant-ops-role.sh <C-address> [true|false]`. It signs `set_ops` with the local `admin` identity, and `false` revokes the role.
+- **Invite code:** `POST /api/ops/enrol {owner, code}`, only when `OPS_INVITE_CODE` is set in the gateway env.
+  - The code is compared in constant time.
+  - The owner must be an approved smart-account build.
+  - Attempts are rate limited.
+  - The gateway signs `set_ops` with the admin key it already holds for `bind_card`.
+  - Leave `OPS_INVITE_CODE` unset to close self-service.
+
+The relay sponsors `ops_set_card_blocked` and `ops_set_validator_active`. It never sponsors `set_ops`, `set_card_blocked`, or the other admin entry points.
+
+**Contract upgrade.** The staging FareEngine `CD4S42QG…O3675` was upgraded in place with `scripts/upgrade-fare-engine.sh`, which runs `upgrade` signed by the admin key on the box.
+- New wasm hash: `31e81bb0be870da0bc07511d46d3484ced0f51eccb82623ecd2d8cc608822a98`. The previous one, `77fa5710…41e32f` (soroban-sdk 30.0.0-rc.1), is the rollback target.
+- The new `DataKey::Ops` variant is appended, so existing storage keeps its encoding. Config, balances, owners and validators read back the same after the upgrade.
+- Contract tests: 47, up from 45. Two new tests cover role grant, revoke and scope, and switching a validator without moving its revenue.
+
+### Testnet evidence, browser e2e (2026-11-28, virtual WebAuthn authenticator)
+Scripts: `apps/web/scripts/e2e-onboarding.mjs`, `e2e-driver-passkey.mjs`, `e2e-ops-passkey.mjs`. With `AXE=…/axe.min.js` they also run axe-core (WCAG 2.2 AA) at each state.
+
+| Flow | Tx |
+|---|---|
+| FareEngine upload / `upgrade` (ops role) | `d074061d470654886f6e657860ada86094d89edf2b0e2729ee8a215284068e95` / `06467015b175eade98e1a0d1e2129ab8052b3f38d4c329c757ea99166bb044d0` |
+| Onboarding: passkey wallet deploy (`CC6LDDJO…7I4V`) | `425b78e6d689fd138b43ffc36ba45f6b95a9720b00ce8723dd2e62752fbaa855` |
+| Onboarding: virtual card 7372102 `bind_card` | `3e0f684d410370b185977e845c2a6c0745d4bbf869fac7ade55d30fb2a9625a7` |
+| Onboarding: SEP-24 GHS 50 (Paystack test MoMo) → anchor KGHS payment | `c996a81f0c359d853c7a5319f1098b7b2f94768ab04a104c4ddc1502ad08bab2` |
+| → pool watcher `top_up_ref` (card 7372102 +50) | `4c267d13b38c23f50be08360ce38b62f814a04ea5290695f51a9cdf6bcc1d296` |
+| Driver: passkey wallet deploy (`CC6H5MIG…WKCJ`) | `09758633194b135ec08f19b5e28b6d881b4a33212df0ffc68962b7ffd1a25768` |
+| Driver: `pay_trip` 3.2 km, passkey-signed | `31b59565306a279a56a20f0effa663efcaf8571f1b81175d4342779a1d39fad2` |
+| Driver: `withdraw` GHS 19.11, passkey-signed | `12d8aadf3e4209a98b9b9df7f0a335770f4023c1c032943c7d6f4087e71fc8fa` |
+| Ops: passkey wallet deploy (`CD4CHTG3…WSKV`) | `8438d497ce1864be1b57e9bbdd63aa6ce228c602305cd95656ef8f349814d08b` |
+| Ops: `set_ops` by invite (back office) | `959d74708d90203fd2bab18e0f420112f348480281bb9c8263208d33e1506a88` |
+| Ops: `ops_set_card_blocked` true / false, passkey | `796a63cdc03248c8649720d1382f6ebd0484e0ead3284dfc1169c970ddf0bb2a` / `4110dad4c53e2c9e0e96eb9c334e6fbf3d2675a7f6f115156a17b6cef85f9c4e` |
+| Ops: `ops_set_validator_active` off / on, passkey | `9199b0081c255725924d60c97a54d25b5b8dca697c258a48f15efe0a9932e3f8` / `d6e640fd07d0e2995620797b598b3a4dbfcc17e7a5e8e888a4a689f7b56e9774` |
+| Box script `grant-ops-role.sh` grant / revoke | `c94de68c25576b00d75e292eb2db6e028f7522fe30975d42197a47e8e1200026` / `3d71f94272e596793416baacbfa2aface064c7e65110aa25227869ce8ce5f613` |
+
+An earlier full run (wallet `CAVWBYQP…T6RZ`, card 7794266, GHS 20) is also on-chain: deploy `7c44e251…`, bind `19f70914…`, KGHS `1cfa3e43…`, `top_up_ref` `8025f2e0…`, `pay_trip` `db788c65…`, `withdraw` `c714e425…`.
+
+Screenshots: `docs/screenshots/onboarding-passkey/`.

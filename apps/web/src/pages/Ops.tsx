@@ -17,7 +17,8 @@ import {
 import { formatClock, formatMoney, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
-import { connectWallet } from "../wallet";
+import { useSignIn } from "../signin";
+import { SignInPanel } from "./SignInPanel";
 import { Glyph, type GlyphKind } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
@@ -33,6 +34,7 @@ const revenueCopy: ChartCopy = {
 
 const feedKey = (event: LedgerActivity, index: number) => `${event.txHash}-${event.name}-${event.at}-${event.card ?? ""}-${index}`;
 
+const OpsDesk = lazy(() => import("./OpsDesk").then((mod) => ({ default: mod.OpsDesk })));
 const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
 
 const empty: TodaySummary = {
@@ -129,7 +131,9 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
 
 export function OpsPage() {
   const { clients, error: configError } = useClients();
-  const [address, setAddress] = useState<string | null>(null);
+  const auth = useSignIn(clients, "ops");
+  // OpsAdmin signs admin calls with an external wallet; a passkey operator uses the fraud desk.
+  const address = auth.signer?.kind === "wallet" ? auth.signer.address : null;
   const [summary, setSummary] = useState<TodaySummary>(empty);
   const [pending, setPending] = useState({ operator: 0n, driver: 0n, union: 0n, platform: 0n });
   const [feed, setFeed] = useState<LedgerActivity[]>([]);
@@ -193,14 +197,6 @@ export function OpsPage() {
       window.clearInterval(timer);
     };
   }, [clients]);
-
-  async function connect() {
-    try {
-      setAddress(await connectWallet());
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "The wallet did not connect.");
-    }
-  }
 
   const waiting = !updated && !bad;
   const slow = useWake(waiting);
@@ -299,21 +295,18 @@ export function OpsPage() {
           <section className="panel stack">
             <h2>Operator cash out</h2>
             <p className="hint" data-testid="ops-cashout">
-              The operator withdraws KGHS on-chain to its own wallet (connect it below). Turning KGHS into cedis needs a
+              The operator withdraws KGHS on-chain to its own wallet (sign in with that wallet below). Turning KGHS into cedis needs a
               licensed off-ramp partner, which is not available on Testnet.
             </p>
           </section>
-          <details className="fold">
-            <summary>Advanced</summary>
-            <p className="ops-lock" data-testid="ops-locked">
-              These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
-            </p>
-            <button className="button secondary" type="button" onClick={() => void connect()}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect operator wallet"}
-            </button>
-          </details>
+          <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
         </div>
         </div>
+        {clients && auth.signer?.kind === "passkey" ? (
+          <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading the fraud desk" />}>
+            <OpsDesk clients={clients} address={auth.signer.address} onDone={() => void refresh()} />
+          </Suspense>
+        ) : null}
         <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
           <SettlementBoard feed={feed} />
         </Suspense>

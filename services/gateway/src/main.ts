@@ -47,6 +47,9 @@ const gateway = createGateway({
   anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
   kghs,
   relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
+  issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
+  issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
+  opsInviteCode: env.OPS_INVITE_CODE || undefined,
   log,
 });
 
