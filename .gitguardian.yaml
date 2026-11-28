@@ -8,5 +8,6 @@ secret:
     - "apps/web/public/kwanpass.staging.json"
     - "apps/web/public/kwanpass.config.json"
     - "contracts/*/test_snapshots/**"
+    - "deploy/.env.example"
     - "Cargo.lock"
     - "pnpm-lock.yaml"
