@@ -203,6 +203,11 @@ describe("client IP for rate limits (G-01)", () => {
     expect(clientIp(req("1.1.1.1, 2.2.2.2, 203.0.113.7"), 1)).toBe("203.0.113.7");
     expect(clientIp(req("6.6.6.6, 203.0.113.7, 198.51.100.1"), 2)).toBe("203.0.113.7");
   });
+  it("on Render (Cloudflare edge last) the real client is the 2nd entry from the right", () => {
+    expect(clientIp(req("66.66.66.66, 41.66.1.2, 172.70.242.36"), 2)).toBe("41.66.1.2");
+    expect(clientIp(req("41.66.1.2, 172.70.242.36"), 2)).toBe("41.66.1.2");
+    expect(clientIp(req("172.70.242.36"), 2)).toBe("10.0.0.9");
+  });
   it("falls back to the socket when there is no proxy header or hops is 0", () => {
     expect(clientIp(req(undefined), 1)).toBe("10.0.0.9");
     expect(clientIp(req("6.6.6.6"), 0)).toBe("10.0.0.9");

@@ -26,7 +26,7 @@ export interface GatewayDeps {
   kghs: { code: string; issuer: string };
   relayPerMinute?: number;
   /**
-   * Reverse-proxy hops in front of this process that append to X-Forwarded-For (Render's edge = 1).
+   * Reverse-proxy hops in front of this process that append to X-Forwarded-For (Render = 2: Cloudflare edge + the client it saw).
    * The client IP is the entry that many places from the RIGHT, so a client cannot choose its own key
    * by sending its own header. 0 = ignore X-Forwarded-For and use the socket address.
    */
@@ -102,7 +102,7 @@ function send(res: ServerResponse, status: number, body: unknown, origin?: strin
  * Client IP for rate limiting. Equivalent of Express `trust proxy = hops`: proxies append the address
  * they saw, so the left-most entries are client-controlled and only the last `hops` entries can be trusted.
  */
-export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, hops = 1): string {
+export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, hops = 2): string {
   const socketIp = req.socket.remoteAddress ?? "?";
   if (hops <= 0) return socketIp;
   const raw = req.headers["x-forwarded-for"];
@@ -187,7 +187,7 @@ export function createGateway(deps: GatewayDeps): Server {
   }
 
   async function route(req: IncomingMessage, url: URL): Promise<[number, unknown]> {
-    const ip = clientIp(req, deps.trustProxyHops ?? 1);
+    const ip = clientIp(req, deps.trustProxyHops ?? 2);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
       return [200, { ok: true, relay: true, bind: Boolean(deps.adminSecret && deps.cardProofSecret), issue: Boolean(deps.adminSecret && deps.cardProofSecret), opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode), sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret), simSource: deps.simSource }];
