@@ -735,9 +735,167 @@ fn balance_spent_and_tap_seen_live_for_thirty_days() {
     env.as_contract(&world.fare.address, || {
         let bal_ttl = env.storage().persistent().get_ttl(&DataKey::Bal(42));
         let spent_ttl = env.storage().persistent().get_ttl(&DataKey::Spent(42, day));
-        let seen_ttl = env.storage().persistent().get_ttl(&DataKey::TapSeen(validator, 9));
+        let seen_ttl = env
+            .storage()
+            .persistent()
+            .get_ttl(&DataKey::TapSeen(validator, 9));
         assert!(bal_ttl >= PERSISTENT_THRESHOLD);
         assert!(spent_ttl >= PERSISTENT_THRESHOLD);
         assert!(seen_ttl >= PERSISTENT_THRESHOLD);
     });
+}
+
+// ---------------------------------------------------------------------------
+// v2: idempotent top-up, card ownership, self-service block/withdraw, tap_seq
+// ---------------------------------------------------------------------------
+
+fn pref(env: &Env, n: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[n; 32])
+}
+
+#[test]
+fn top_up_ref_credits_once_per_payment_ref() {
+    let env = Env::default();
+    let world = world(&env);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &7, &100_000_000, &pref(&env, 1)));
+    // Replayed webhook: same ref, nothing moves, no panic.
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &7, &100_000_000, &pref(&env, 1)));
+    assert_eq!(world.fare.balance(&7), 100_000_000);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &7, &50_000_000, &pref(&env, 2)));
+    assert_eq!(world.fare.balance(&7), 150_000_000);
+}
+
+#[test]
+fn top_up_ref_rejects_non_positive_amounts() {
+    let env = Env::default();
+    let world = world(&env);
+    assert_contract_err(
+        world
+            .fare
+            .try_top_up_ref(&world.payer, &7, &0, &pref(&env, 3)),
+        Error::InvalidAmount,
+    );
+    // The failed call did not burn the ref.
+    assert!(world.fare.top_up_ref(&world.payer, &7, &1, &pref(&env, 3)));
+}
+
+#[test]
+fn only_the_bound_owner_can_block_or_withdraw() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    fund(&world, 9, 100_000_000);
+    assert_eq!(world.fare.owner_of(&9), None);
+    assert_contract_err(world.fare.try_owner_block_card(&owner, &9), Error::NotOwner);
+    world.fare.bind_card(&world.admin, &9, &owner);
+    assert_eq!(world.fare.owner_of(&9), Some(owner.clone()));
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&world.stranger, &9, &world.stranger, &1),
+        Error::NotOwner,
+    );
+    assert_contract_err(
+        world
+            .fare
+            .try_bind_card(&world.stranger, &9, &world.stranger),
+        Error::Unauthorized,
+    );
+}
+
+#[test]
+fn owner_blocks_a_lost_card_and_recovers_the_balance() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    fund(&world, 11, 100_000_000);
+    world.fare.bind_card(&world.admin, &11, &owner);
+    world.fare.owner_block_card(&owner, &11);
+    assert!(world.fare.card_blocked(&11));
+    assert_contract_err(
+        world.fare.try_tap(&world.validator, &11, &MODE_BUS, &1),
+        Error::CardBlocked,
+    );
+    // Balance is still recoverable from a blocked card.
+    world.fare.owner_withdraw(&owner, &11, &owner, &60_000_000);
+    assert_eq!(world.fare.balance(&11), 40_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 60_000_000);
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&owner, &11, &owner, &50_000_000),
+        Error::InsufficientBalance,
+    );
+}
+
+fn settlement_token(world: &World) -> Address {
+    // The pool token is whatever FareEngine was constructed with; read it via
+    // a top-up event-free path: the payer's token is the only token minted.
+    world.env.as_contract(&world.fare.address, || {
+        world
+            .env
+            .storage()
+            .instance()
+            .get::<_, Address>(&DataKey::Sac)
+            .unwrap()
+    })
+}
+
+#[test]
+fn tap_seq_retry_is_duplicate_and_failures_do_not_burn_the_seq() {
+    let env = Env::default();
+    let world = world(&env);
+    // No balance: the tap fails and reverts, seq 1 stays usable.
+    assert_contract_err(
+        world
+            .fare
+            .try_tap_seq(&world.validator, &21, &MODE_BUS, &2, &1),
+        Error::InsufficientBalance,
+    );
+    fund(&world, 21, 100_000_000);
+    let first = world.fare.tap_seq(&world.validator, &21, &MODE_BUS, &2, &1);
+    assert_eq!(first.status, TapStatus::Ok);
+    assert_eq!(first.charged, 50_000_000);
+    // Lost HTTP response, same seq again: no second charge.
+    let again = world.fare.tap_seq(&world.validator, &21, &MODE_BUS, &2, &1);
+    assert_eq!(again.status, TapStatus::Duplicate);
+    assert_eq!(again.charged, 0);
+    assert_eq!(world.fare.balance(&21), 50_000_000);
+    // A train inside the window on a new seq is discounted.
+    let train = world
+        .fare
+        .tap_seq(&world.validator, &21, &MODE_TRAIN, &6, &2);
+    assert!(train.discounted);
+    assert_eq!(train.charged, 40_000_000);
+    assert_eq!(owed(&world), 90_000_000);
+}
+
+#[test]
+fn full_discount_config_is_rejected() {
+    let env = Env::default();
+    let world = world(&env);
+    let mut cfg = FareCfg::defaults();
+    cfg.discount_bps = 10_000;
+    assert_contract_err(
+        world.fare.try_set_cfg(&world.admin, &cfg),
+        Error::InvalidCfg,
+    );
+}
+
+#[test]
+fn upgrade_is_admin_only() {
+    let env = Env::default();
+    let world = world(&env);
+    let fake = BytesN::from_array(&env, &[9; 32]);
+    assert_contract_err(
+        world.fare.try_upgrade(&world.stranger, &fake),
+        Error::Unauthorized,
+    );
 }

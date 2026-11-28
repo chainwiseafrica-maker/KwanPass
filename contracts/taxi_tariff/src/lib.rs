@@ -132,6 +132,14 @@ fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) ->
 
 #[contractimpl]
 impl TaxiTariff {
+    /// Admin-guarded upgrade path (guide security checklist). Keeps contract
+    /// ids, storage and balances when a fix ships.
+    pub fn upgrade(env: Env, admin: Address, new_wasm_hash: BytesN<32>) {
+        require_admin(&env, &admin);
+        env.deployer()
+            .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash));
+    }
+
     pub fn __constructor(env: Env, admin: Address, fare_engine: Address, settlement: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage()

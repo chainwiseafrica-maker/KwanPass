@@ -228,6 +228,14 @@ fn apply_shares(env: &Env, operator: &Address, driver: &Address, shares: &Shares
 
 #[contractimpl]
 impl Settlement {
+    /// Admin-guarded upgrade path (guide security checklist). Keeps contract
+    /// ids, storage and balances when a fix ships.
+    pub fn upgrade(env: Env, admin: Address, new_wasm_hash: BytesN<32>) {
+        require_admin(&env, &admin);
+        env.deployer()
+            .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash));
+    }
+
     pub fn __constructor(env: Env, admin: Address, kghs_sac: Address, platform_addr: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Sac, &kghs_sac);
