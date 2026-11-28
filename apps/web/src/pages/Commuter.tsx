@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   ECONOMICS,
+  MAX_HISTORY_DAYS,
+  utcMidnightMs,
   encodeCardPayload,
   loadHistory,
   parseCardId,
@@ -9,7 +11,6 @@ import {
   readCfg,
   readSpentToday,
   type HistoryEntry,
-  type HistoryKind,
 } from "@kwanpass/clients";
 import { initiateTopUp, paymentStatus } from "../api";
 import { apiPath } from "../endpoints";
@@ -19,8 +20,10 @@ import { useClients } from "../useClients";
 import { formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
-import { CapMeter, Glyph } from "../ui";
+import { CapMeter } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
+import { TripHistory, entryLabel } from "./TripHistory";
+import { signal } from "../signal";
 
 const amounts = ["20", "50", "100"];
 
@@ -39,7 +42,9 @@ export function CommuterPage() {
   const [spent, setSpent] = useState<bigint | null>(null);
   const [dailyCap, setDailyCap] = useState<bigint>(ECONOMICS.dailyCap);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [past, setPast] = useState<HistoryEntry[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
+  const [earlierLoading, setEarlierLoading] = useState(false);
   const tiltRef = useTilt();
   const [pressed, setPressed] = useState(false);
   const [pulse, setPulse] = useState(0);
@@ -105,6 +110,25 @@ export function CommuterPage() {
     };
   }, [clients, card]);
 
+  // Earlier days are read once per card, not on the 12 s poll. The poll keeps today fresh.
+  useEffect(() => {
+    if (!clients) return;
+    let cancelled = false;
+    setPast([]);
+    setEarlierLoading(true);
+    const midnight = utcMidnightMs(Date.now());
+    // Wait for first paint to settle so the balance and today's trips are not competing with
+    // a few dozen range reads on a slow phone.
+    const start = () => {
+      loadHistory(clients, card, Date.now(), MAX_HISTORY_DAYS)
+        .then((entries) => { if (!cancelled) setPast(entries.filter((entry) => Date.parse(entry.at) < midnight)); })
+        .catch(() => undefined)
+        .finally(() => { if (!cancelled) setEarlierLoading(false); });
+    };
+    const timer = window.setTimeout(start, 1500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [clients, card]);
+
   useEffect(() => {
     if (!clients) return;
     void ensureFreshCard(clients).catch(() => undefined);
@@ -162,6 +186,7 @@ export function CommuterPage() {
         if (stop || status.status === "pending" || status.status === "processing") return;
         if (status.status === "credited" && status.tx_hash) {
           setPhase("confirmed");
+          signal("ok");
           setTopUpSheet(true);
           setCreditedGhs(ghs);
           setCelebrate(true);
@@ -207,7 +232,10 @@ export function CommuterPage() {
     }
   }
 
-  const trips = history.filter((entry) => entry.kind !== "withdraw");
+  const trips = useMemo(
+    () => [...history, ...past].filter((entry) => entry.kind !== "withdraw").sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+    [history, past],
+  );
 
   return (
     <Shell
@@ -224,7 +252,6 @@ export function CommuterPage() {
             type="button"
             className={`pass tap-card${pressed ? " is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
             onClick={presentCard}
-            aria-label={`Present KwanPass card ${card.toString()}`}
           >
             <span className="holo" aria-hidden="true" />
             <span className="pass-top">
@@ -259,6 +286,17 @@ export function CommuterPage() {
             {celebrate ? `Added GHS ${ghs}` : pressed ? "Card presented" : ""}
           </p>
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
+          {balance !== null && balance < ECONOMICS.busFare ? (
+            <p className="banner bad low-balance" role="alert" data-testid="low-balance">
+              <span className="toast-mark" aria-hidden="true">!</span>
+              <span>Not enough for a bus fare ({formatMoney(ECONOMICS.busFare)}). <a href="#top-up">Top up to ride.</a></span>
+            </p>
+          ) : balance !== null && balance < ECONOMICS.trainFare * 2n ? (
+            <p className="banner warn low-balance" role="status" data-testid="low-balance">
+              <span className="toast-mark" aria-hidden="true">i</span>
+              <span>Balance is low: about {(balance / ECONOMICS.busFare).toString()} bus {balance / ECONOMICS.busFare === 1n ? "ride" : "rides"} left. <a href="#top-up">Top up</a></span>
+            </p>
+          ) : null}
           {balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
@@ -341,47 +379,18 @@ export function CommuterPage() {
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
         </div>
       </div>
-          <section className="panel stack trips-panel">
-            <h2>Trips</h2>
-            {!historyReady ? (
-              <div aria-busy="true" aria-label="Loading trips">
-                <div className="skeleton-line" />
-                <div className="skeleton-line" />
-              </div>
-            ) : null}
-            {historyReady && trips.length === 0 ? (
-              <div className="empty">
-                <p className="empty-title">No trips yet</p>
-                <p className="hint">Add money, then show the card code on the bus, the train, or in a taxi. Each fare opens as a receipt.</p>
-              </div>
-            ) : null}
-            <ul className="history trips" data-testid="history">
-              {trips.map((entry) => (
-                <li key={`${entry.txHash}-${entry.kind}`}>
-                  <Glyph kind={glyphFor(entry.kind)} />
-                  <button className="tx-open" type="button" onClick={() => setSelected(entry)}>
-                    <span className="tx-title">{label(entry)}</span>
-                    <span className="tx-meta">
-                      {formatWhen(entry.at)}
-                      {entry.discounted ? <span className="badge">Transfer discount</span> : null}
-                    </span>
-                  </button>
-                  <strong>{entry.kind === "topup" ? "+" : "−"}{formatMoney(entry.amount)}</strong>
-                  <TxLink hash={entry.txHash} />
-                </li>
-              ))}
-            </ul>
-            {selected ? (
-              <Modal open onClose={() => setSelected(null)} labelledBy="trip-title">
-                <TxDetail
-                  id="trip-title"
-                  title={label(selected)}
-                  hash={selected.txHash}
-                  rows={tripRows(selected)}
-                />
-              </Modal>
-            ) : null}
-          </section>
+          <TripHistory trips={trips} ready={historyReady} loadingEarlier={earlierLoading} onSelect={setSelected} />
+          {selected ? (
+            <Modal open onClose={() => setSelected(null)} labelledBy="trip-title">
+              <TxDetail
+                id="trip-title"
+                title={entryLabel(selected)}
+                hash={selected.txHash}
+                rows={tripRows(selected)}
+              />
+            </Modal>
+          ) : null}
+
     </Shell>
   );
 }
@@ -399,19 +408,6 @@ export function TransferCallout({ saved }: { saved: bigint | null }) {
       <p className="hint">Bus and train share a GHS 20 cap. A taxi is charged in full and does not use that cap.</p>
     </aside>
   );
-}
-
-function glyphFor(kind: HistoryKind): "bus" | "train" | "taxi" | "topup" | "withdraw" {
-  if (kind === "bus" || kind === "train" || kind === "taxi" || kind === "topup") return kind;
-  return "withdraw";
-}
-
-function label(entry: HistoryEntry): string {
-  if (entry.kind === "topup") return "Top up";
-  if (entry.kind === "bus") return "Bus";
-  if (entry.kind === "train") return "Train";
-  if (entry.kind === "taxi") return "Taxi";
-  return "Withdraw";
 }
 
 function tripRows(entry: HistoryEntry): Array<[string, string]> {

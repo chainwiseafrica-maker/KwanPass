@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { explorerTx } from "@kwanpass/clients/network";
 
-export function Shell({ role, title, lede, children }: { role: string; title: string; lede: string; children: ReactNode }) {
+export function Shell({ role, title, lede, children, actions }: { role: string; title: string; lede: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <main id="content">
+    <main id="content" className={`surface surface-${role.toLowerCase()}`}>
       <header className="page-head">
         <nav className="crumbs" aria-label="Breadcrumb">
           <ol>
@@ -12,7 +12,10 @@ export function Shell({ role, title, lede, children }: { role: string; title: st
             <li aria-current="page">{role}</li>
           </ol>
         </nav>
-        <h1>{title}</h1>
+        <div className="page-title">
+          <h1>{title}</h1>
+          {actions ? <div className="page-actions">{actions}</div> : null}
+        </div>
         <p className="lede">{lede}</p>
       </header>
       {children}

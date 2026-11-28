@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatHero, formatMoney, formatWhen } from "./display";
+import { dayHeading, formatClock, formatHero, formatMoney, formatWhen, groupByDay } from "./display";
 
 describe("formatHero", () => {
   it("rounds the card balance to two decimals", () => {
@@ -16,5 +16,24 @@ describe("formatHero", () => {
   it("formats a ledger time in UTC", () => {
     expect(formatWhen("2026-11-27T12:02:00.000Z")).toBe("27 Nov, 12:02");
     expect(formatWhen("not-a-date")).toBe("");
+  });
+});
+
+describe("day grouping", () => {
+  const now = Date.parse("2026-11-28T10:00:00Z");
+  it("names today and yesterday and dates the rest", () => {
+    expect(dayHeading(Math.floor(now / 86_400_000), now)).toBe("Today");
+    expect(dayHeading(Math.floor(now / 86_400_000) - 1, now)).toBe("Yesterday");
+    expect(dayHeading(Math.floor(Date.parse("2026-11-25T00:00:00Z") / 86_400_000), now)).toBe("Wed 25 Nov");
+  });
+  it("groups newest-first entries by UTC day and keeps order", () => {
+    const groups = groupByDay(
+      [{ at: "2026-11-28T09:00:00Z" }, { at: "2026-11-28T01:00:00Z" }, { at: "2026-11-27T23:59:00Z" }, { at: "bad" }],
+      now,
+    );
+    expect(groups.map((group) => [group.heading, group.items.length])).toEqual([["Today", 2], ["Yesterday", 1]]);
+  });
+  it("shows the ledger clock in UTC", () => {
+    expect(formatClock("2026-11-28T09:05:00Z")).toBe("09:05");
   });
 });
