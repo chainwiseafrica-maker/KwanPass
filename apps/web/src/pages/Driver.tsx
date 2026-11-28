@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ECONOMICS,
+  MAX_HISTORY_DAYS,
   TESTNET_PASSPHRASE,
   accumulateSample,
   decodeCardPayload,
   explainError,
-  loadHistory,
+  driverEarningsByDay,
+  loadActivity,
   parseCardId,
   quoteTaxiFare,
   readPending,
   readQuote,
   submitPayTrip,
   submitWithdraw,
+  submitWithdrawAmount,
   wholeMetres,
   wholeSeconds,
-  withdrawnTotal,
+  type DayEarnings,
   type MeterSample,
 } from "@kwanpass/clients";
 import { demoPayTrip, demoReady, requestCashout, type CashoutResult } from "../api";
@@ -26,6 +29,8 @@ import { connectWallet, walletSigner } from "../wallet";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
+import { EarningsChart } from "./EarningsChart";
+import { WithdrawSheet, type WithdrawDone } from "./WithdrawSheet";
 
 export function DriverPage() {
   const { clients, error: configError } = useClients();
@@ -48,6 +53,8 @@ export function DriverPage() {
   const [payNote, setPayNote] = useState<{ ok: boolean; text: string; charged?: string; payout?: string; hash?: string } | null>(null);
   const [paySheet, setPaySheet] = useState(false);
   const [cashSheet, setCashSheet] = useState(false);
+  const [earnings, setEarnings] = useState<DayEarnings[] | null>(null);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const chargingSlow = useWake(busy, 1500);
   const totals = useRef({ distanceMetres: 0, waitSeconds: 0 });
 
@@ -90,7 +97,17 @@ export function DriverPage() {
     const who = demo ? clients.config.accounts.driver : address;
     if (who) {
       readPending(clients, who).then(setPending).catch(() => undefined);
-      loadHistory(clients).then((entries) => setWithdrawn(withdrawnTotal(entries, who))).catch(() => undefined);
+      // One read of seven days feeds the chart and the withdrawn total.
+      loadActivity(clients, Date.now(), MAX_HISTORY_DAYS)
+        .then((events) => {
+          setEarnings(driverEarningsByDay(events, who, Date.now()));
+          setWithdrawn(
+            events
+              .filter((event) => event.name === "withdraw" && event.recipient === who)
+              .reduce((sum, event) => sum + event.amount, 0n),
+          );
+        })
+        .catch(() => setEarnings([]));
     }
   }, [clients, address, demo, txHash]);
 
@@ -170,27 +187,26 @@ export function DriverPage() {
     }
   }
 
-  async function withdraw() {
-    setBusy(true);
-    setBad(null);
+  /** Real on-chain withdraw to the connected wallet. "all" calls withdraw; an amount calls withdraw_amount. */
+  async function withdrawTo(amount: bigint | "all"): Promise<WithdrawDone> {
+    if (!clients || !address) throw new Error("Connect the driver wallet first.");
     try {
-      if (demo) {
-        setBad("On-chain withdraw needs the operator wallet.");
-        return;
-      } else if (clients && address) {
-        const signer = walletSigner(address, TESTNET_PASSPHRASE);
-        const sent = await submitWithdraw(clients, signer);
-        setPending(0n);
-        setTxHash(sent.hash);
-        setMessage(`Withdrew ${formatMoney(sent.result)}.`);
-      } else {
-        throw new Error("Connect a wallet, or keep the hosted signer on.");
-      }
+      const signer = walletSigner(address, TESTNET_PASSPHRASE);
+      const sent = amount === "all" ? await submitWithdraw(clients, signer) : await submitWithdrawAmount(clients, signer, amount);
+      const next = await readPending(clients, address);
+      setPending(next);
+      setTxHash(sent.hash);
+      setMessage(`Withdrew ${formatMoney(sent.result)}.`);
+      return { amount: sent.result, hash: sent.hash };
     } catch (error) {
-      setBad(explainError(error, "settlement"));
-    } finally {
-      setBusy(false);
+      throw new Error(explainError(error, "settlement"));
     }
+  }
+
+  async function connectDriverWallet() {
+    const who = await connectWallet();
+    setAddress(who);
+    setDemo(false);
   }
 
   async function cashOut() {
@@ -309,8 +325,8 @@ export function DriverPage() {
         </div>
         <div className="stack">
           <section className="panel stack">
-            <h2>This shift</h2>
-            <p className="hint">The meter quote and the charge use the same fare.</p>
+            <h2>Earnings</h2>
+            <EarningsChart rows={earnings} />
           </section>
           <section className="panel stack">
             <h2>Settlement</h2>
@@ -320,15 +336,26 @@ export function DriverPage() {
                 <strong data-testid="pending">{pending === null ? "…" : formatMoney(pending)}</strong>
               </div>
               <div className="stat">
-                <span className="hint">Withdrawn</span>
+                <span className="hint">Withdrawn, 7 days</span>
                 <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
               </div>
             </div>
+            <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null} onClick={() => setWithdrawOpen(true)}>
+              Withdraw
+            </button>
+            {withdrawOpen && pending !== null ? (
+              <WithdrawSheet
+                pending={pending}
+                address={demo ? null : address}
+                onConnect={connectDriverWallet}
+                onWithdraw={withdrawTo}
+                onClose={() => setWithdrawOpen(false)}
+              />
+            ) : null}
             {demo ? (
               <p className="lock-note" data-testid="withdraw-locked">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
             ) : (
               <>
-                <button className="button secondary wide" type="button" data-testid="withdraw" disabled={busy} onClick={withdraw}>Withdraw the pending balance</button>
                 <label>
                   MoMo number
                   <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />

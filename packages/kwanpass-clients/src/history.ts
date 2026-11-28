@@ -47,51 +47,77 @@ export function utcMidnightMs(nowMs: number): number {
 
 type LedgerEvent = Awaited<ReturnType<KwanpassClients["server"]["getEvents"]>>["events"][number];
 
+/** Soroban RPC keeps about seven days of events. Testnet closes a ledger roughly every five seconds. */
+export const MAX_HISTORY_DAYS = 7;
+const WINDOW = 4_000;
+const PARALLEL = 6;
+
 /**
- * Page backward in short ledger windows. A single start far behind the tip
- * comes back empty, so each window stays within a few thousand ledgers.
+ * Read contract events back to `sinceMs`. A single start far behind the tip comes back
+ * empty, so the range is cut into windows of a few thousand ledgers. Windows are fetched
+ * a few at a time, so a week of history costs a handful of round trips, not dozens.
  */
 async function collectSince(clients: KwanpassClients, contractIds: string[], sinceMs: number): Promise<LedgerEvent[]> {
   const latest = await clients.server.getLatestLedger();
   const filters = [{ type: "contract" as const, contractIds }];
-  const window = 4_000;
-  let end = latest.sequence;
+  // Close time is about 5s; 4s per ledger overshoots on purpose and the timestamp filter trims it.
+  const span = Math.ceil((Date.now() - sinceMs) / 4_000) + WINDOW / 4;
+  let floor = Math.max(1, latest.sequence - span);
+  if (span > 20_000) {
+    // Only long reads need the retention bound. A start before it makes the RPC refuse the request.
+    const health = await clients.server.getHealth().catch(() => null);
+    if (health?.oldestLedger) floor = Math.max(floor, health.oldestLedger);
+  }
+  const windows: Array<[number, number]> = [];
+  for (let end = latest.sequence; end >= floor; end -= WINDOW + 1) {
+    windows.push([Math.max(floor, end - WINDOW), end]);
+  }
   const rows: LedgerEvent[] = [];
   const seen = new Set<string>();
-  for (let hop = 0; hop < 12 && end > 1; hop += 1) {
-    const start = Math.max(1, end - window);
+  const readWindow = async ([start, end]: [number, number]): Promise<LedgerEvent[]> => {
+    const out: LedgerEvent[] = [];
     let cursor: string | undefined;
-    let oldest = Number.POSITIVE_INFINITY;
     for (let page = 0; page < 8; page += 1) {
       const response = await clients.server.getEvents(
         cursor
           ? { cursor, filters, limit: 100 }
           : { startLedger: start, endLedger: end, filters, limit: 100 },
       );
-      for (const event of response.events) {
+      out.push(...response.events);
+      if (response.events.length < 100) break;
+      cursor = response.cursor;
+    }
+    return out;
+  };
+  for (let index = 0; index < windows.length; index += PARALLEL) {
+    const batch = await Promise.all(windows.slice(index, index + PARALLEL).map(readWindow));
+    for (const events of batch) {
+      for (const event of events) {
         const at = Date.parse(event.ledgerClosedAt);
-        if (Number.isFinite(at)) oldest = Math.min(oldest, at);
-        const key = `${event.txHash}:${event.ledgerClosedAt}:${String(event.contractId)}`;
+        const key = `${event.txHash}:${event.ledgerClosedAt}:${String(event.contractId)}:${String(event.id ?? "")}`;
         if (seen.has(key)) continue;
         seen.add(key);
         if (!Number.isFinite(at) || at >= sinceMs) rows.push(event);
       }
-      if (response.events.length < 100) break;
-      cursor = response.cursor;
     }
-    if (oldest < sinceMs || start === 1) break;
-    end = start - 1;
   }
   return rows;
 }
 
-export async function loadHistory(clients: KwanpassClients, card?: bigint, nowMs = Date.now()): Promise<HistoryEntry[]> {
+/** UTC midnight that starts the window of `days` days that ends with the day containing `nowMs`. */
+function sinceFor(nowMs: number, days: number): number {
+  const span = Math.min(MAX_HISTORY_DAYS, Math.max(1, Math.floor(days)));
+  return utcMidnightMs(nowMs) - (span - 1) * 86_400_000;
+}
+
+/** `days` counts today: 1 is since UTC midnight, 7 is the longest window the RPC keeps. */
+export async function loadHistory(clients: KwanpassClients, card?: bigint, nowMs = Date.now(), days = 1): Promise<HistoryEntry[]> {
   const contractIds = [
     clients.config.contracts.fareEngine,
     clients.config.contracts.taxiTariff,
     clients.config.contracts.settlement,
   ];
-  const events = await collectSince(clients, contractIds, utcMidnightMs(nowMs));
+  const events = await collectSince(clients, contractIds, sinceFor(nowMs, days));
   const entries: HistoryEntry[] = [];
   for (const event of events) {
       const id = contractAddress(event.contractId);
@@ -179,6 +205,7 @@ export interface LedgerActivity {
   waitSecs?: number;
   recipient?: string;
   operator?: string;
+  driver?: string;
   instant?: boolean;
   operatorAmount?: bigint;
   driverAmount?: bigint;
@@ -244,13 +271,13 @@ export function summarizeToday(events: LedgerActivity[], dayIndex: number, train
   return summary;
 }
 
-export async function loadActivity(clients: KwanpassClients, nowMs = Date.now()): Promise<LedgerActivity[]> {
+export async function loadActivity(clients: KwanpassClients, nowMs = Date.now(), days = 1): Promise<LedgerActivity[]> {
   const contractIds = [
     clients.config.contracts.fareEngine,
     clients.config.contracts.taxiTariff,
     clients.config.contracts.settlement,
   ];
-  const events = await collectSince(clients, contractIds, utcMidnightMs(nowMs));
+  const events = await collectSince(clients, contractIds, sinceFor(nowMs, days));
   const entries: LedgerActivity[] = [];
   for (const event of events) {
       const id = contractAddress(event.contractId);
@@ -312,6 +339,7 @@ export async function loadActivity(clients: KwanpassClients, nowMs = Date.now())
             at,
             discounted: false,
             operator: parsed.data.operator,
+            driver: parsed.data.driver,
             instant: parsed.data.instant,
             operatorAmount: asBigint(parsed.data.operator_amount),
             driverAmount: asBigint(parsed.data.driver_amount),
@@ -323,4 +351,58 @@ export async function loadActivity(clients: KwanpassClients, nowMs = Date.now())
     }
   entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return entries;
+}
+
+/** UTC day number (days since 1970-01-01). Ghana keeps UTC all year. */
+export function dayIndex(iso: string): number {
+  return Math.floor(Date.parse(iso) / 86_400_000);
+}
+
+export interface DayEarnings {
+  /** UTC day number. */
+  day: number;
+  /** ISO date at 00:00 UTC for the day. */
+  date: string;
+  /** The driver's share of instant (taxi) payouts credited that day. */
+  earned: bigint;
+  trips: number;
+}
+
+/**
+ * Earnings for `driver` over the last `days` UTC days, oldest first, with zero days kept so the
+ * chart axis is honest. Reads the driver's share from each on-chain instant payout event.
+ */
+export function driverEarningsByDay(events: LedgerActivity[], driver: string, nowMs: number, days = MAX_HISTORY_DAYS): DayEarnings[] {
+  const today = Math.floor(nowMs / 86_400_000);
+  const out: DayEarnings[] = [];
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const day = today - offset;
+    out.push({ day, date: new Date(day * 86_400_000).toISOString(), earned: 0n, trips: 0 });
+  }
+  for (const event of events) {
+    if (event.name !== "settle" || !event.instant || event.driver !== driver) continue;
+    const slot = out.find((row) => row.day === dayIndex(event.at));
+    if (!slot) continue;
+    slot.earned += event.driverAmount ?? 0n;
+    slot.trips += 1;
+  }
+  return out;
+}
+
+/** Fare revenue (bus and train taps plus taxi trips) per UTC day, oldest first, with empty days kept. */
+export function revenueByDay(events: LedgerActivity[], nowMs: number, days = MAX_HISTORY_DAYS): DayEarnings[] {
+  const today = Math.floor(nowMs / 86_400_000);
+  const out: DayEarnings[] = [];
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const day = today - offset;
+    out.push({ day, date: new Date(day * 86_400_000).toISOString(), earned: 0n, trips: 0 });
+  }
+  for (const event of events) {
+    if (event.name !== "tap" && event.name !== "taxi") continue;
+    const slot = out.find((row) => row.day === dayIndex(event.at));
+    if (!slot) continue;
+    slot.earned += event.amount;
+    slot.trips += 1;
+  }
+  return out;
 }

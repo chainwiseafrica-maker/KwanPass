@@ -65,8 +65,8 @@ export {
   tripHashHex,
 } from "./chain.js";
 export type { OnChainSplit, OnChainTariff, OnChainValidator, TapBatchInput, TapBatchOutput } from "./chain.js";
-export { loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
-export type { HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
+export { MAX_HISTORY_DAYS, utcMidnightMs, dayIndex, driverEarningsByDay, revenueByDay, loadActivity, loadHistory, spentToday, summarizeToday, withdrawnTotal } from "./history.js";
+export type { DayEarnings, HistoryEntry, HistoryKind, LedgerActivity, TodaySummary } from "./history.js";
 export {
   MAX_BATCH,
   TAP_STATUS,
