@@ -1,0 +1,13 @@
+# Narrow on purpose: only files that hold PUBLIC on-chain identifiers
+# (contract IDs, account public keys, wasm hashes) or generated test ledgers.
+# Nothing that can hold a credential is ignored: start.sh generates every
+# secret into ../kwanpass-secrets (outside git) and compose has no defaults.
+version: 2
+secret:
+  ignored_paths:
+    - "apps/web/public/kwanpass.staging.json"
+    - "apps/web/public/kwanpass.config.json"
+    - "contracts/*/test_snapshots/**"
+    - "deploy/.env.example"
+    - "Cargo.lock"
+    - "pnpm-lock.yaml"

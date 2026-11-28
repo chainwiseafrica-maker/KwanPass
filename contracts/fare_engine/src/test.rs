@@ -899,3 +899,73 @@ fn upgrade_is_admin_only() {
         Error::Unauthorized,
     );
 }
+
+#[test]
+fn ops_role_is_granted_by_admin_and_scoped() {
+    let env = Env::default();
+    let world = world(&env);
+    let ops = Address::generate(&env);
+    assert!(!world.fare.is_ops(&ops));
+    assert_contract_err(
+        world.fare.try_ops_set_card_blocked(&ops, &7, &true),
+        Error::Unauthorized,
+    );
+    assert_contract_err(
+        world.fare.try_set_ops(&world.stranger, &ops, &true),
+        Error::Unauthorized,
+    );
+    world.fare.set_ops(&world.admin, &ops, &true);
+    assert!(world.fare.is_ops(&ops));
+    world.fare.ops_set_card_blocked(&ops, &7, &true);
+    assert!(world.fare.card_blocked(&7));
+    world.fare.ops_set_card_blocked(&ops, &7, &false);
+    assert!(!world.fare.card_blocked(&7));
+    // Scoped: the role does not open admin entry points.
+    assert_contract_err(
+        world.fare.try_set_cfg(&ops, &FareCfg::defaults()),
+        Error::Unauthorized,
+    );
+    assert_contract_err(
+        world.fare.try_bind_card(&ops, &7, &ops),
+        Error::Unauthorized,
+    );
+    assert_contract_err(
+        world.fare.try_register_validator(&ops, &ops, &ops, &true),
+        Error::Unauthorized,
+    );
+    world.fare.set_ops(&world.admin, &ops, &false);
+    assert!(!world.fare.is_ops(&ops));
+    assert_contract_err(
+        world.fare.try_ops_set_card_blocked(&ops, &7, &true),
+        Error::Unauthorized,
+    );
+}
+
+#[test]
+fn ops_role_switches_a_validator_without_moving_its_revenue() {
+    let env = Env::default();
+    let world = world(&env);
+    let ops = Address::generate(&env);
+    world.fare.set_ops(&world.admin, &ops, &true);
+    world
+        .fare
+        .ops_set_validator_active(&ops, &world.validator, &false);
+    let reg = world.fare.validator(&world.validator);
+    assert!(!reg.active);
+    assert_eq!(reg.operator, world.operator);
+    fund(&world, 3, 100_000_000);
+    assert_contract_err(
+        world.fare.try_tap(&world.validator, &3, &MODE_BUS, &0),
+        Error::InactiveValidator,
+    );
+    world
+        .fare
+        .ops_set_validator_active(&ops, &world.validator, &true);
+    world.fare.tap(&world.validator, &3, &MODE_BUS, &0);
+    assert_contract_err(
+        world
+            .fare
+            .try_ops_set_validator_active(&ops, &world.stranger, &true),
+        Error::NotRegistered,
+    );
+}

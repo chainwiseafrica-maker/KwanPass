@@ -4,12 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web \"tsx server/main.ts\" \"vite --host 127.0.0.1 --port 5173\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "start:signer": "node --disable-warning=ExperimentalWarning --import tsx server/main.ts"
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",

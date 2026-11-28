@@ -2,6 +2,7 @@
 # Boots the KwanPass anchor (Stellar Anchor Platform) for KGHS on testnet.
 #  - creates + funds the SEP-10 signing account and the KGHS distribution account
 #  - adds the KGHS trustline and moves a float of KGHS from the issuer
+#  - generates a random DB_PASSWORD (no default anywhere)
 #  - writes all secrets to $ANCHOR_SECRETS (chmod 600, outside git)
 #  - renders config/generated/{assets.yaml,stellar.toml} and runs docker compose
 set -euo pipefail
@@ -41,6 +42,19 @@ if [ ! -f "$ANCHOR_SECRETS" ]; then
     done
   } > "$ANCHOR_SECRETS"
   echo "wrote $ANCHOR_SECRETS"
+fi
+
+# Database password: random per install, never a default. Older installs get one appended.
+if ! grep -q '^DB_PASSWORD=' "$ANCHOR_SECRETS"; then
+  (umask 077; echo "DB_PASSWORD=$(openssl rand -hex 24)" >> "$ANCHOR_SECRETS")
+  echo "generated DB_PASSWORD in $ANCHOR_SECRETS"
+  # An existing Postgres volume still has the old password; rotate it in place.
+  DBC="$(${DOCKER:-docker} ps --format '{{.Names}}' | grep -E 'anchor-db-1$' || true)"
+  if [ -n "$DBC" ]; then
+    NEWPW="$(grep '^DB_PASSWORD=' "$ANCHOR_SECRETS" | cut -d= -f2)"
+    ${DOCKER:-docker} exec "$DBC" psql -U postgres -c "ALTER USER postgres PASSWORD '$NEWPW'" >/dev/null
+    echo "rotated the running database password"
+  fi
 fi
 
 mkdir -p config/generated

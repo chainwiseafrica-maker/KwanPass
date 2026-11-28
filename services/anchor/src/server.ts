@@ -17,7 +17,8 @@ export interface AnchorServerDeps extends DepositDeps {
 const payBody = z.object({
   session: z.string(),
   amount: z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter an amount like 10.00"),
-  method: z.enum(["momo", "card"]),
+  method: z.enum(["momo", "card", "test_card"]),
+  test_card: z.object({ number: z.string(), cvv: z.string(), expiry_month: z.string(), expiry_year: z.string() }).optional(),
   provider: z.enum(["mtn", "vod", "atl"]).optional(),
   phone: z.string().optional(),
   email: z.string().email("Enter a valid email"),
@@ -96,6 +97,17 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const reference = newReference(txId);
     deps.store.insert({ reference, transaction_id: txId, amount, method: body.method });
     const metadata = { sep24_transaction_id: txId, card: tx.memo };
+    if (body.method === "test_card") {
+      // Test-mode-only direct charge, so the hosted-checkout flow can be exercised without a browser.
+      if (!deps.testMode || process.env.TEST_DIRECT_CARD !== "1" || !body.test_card) {
+        deps.store.transition(reference, ["awaiting_payment"], "failed", { detail: "test_card disabled" });
+        throw Object.assign(new Error("Direct test-card charges are disabled"), { status: 403 });
+      }
+      const charge = await deps.paystack.chargeCard({ email: body.email, amount: toPesewas(amount), reference, card: body.test_card, metadata });
+      deps.log("paystack_charge", { reference, channel: "card", status: charge.data?.status, message: charge.message });
+      if (!charge.data) throw new Error(charge.message);
+      return { reference, next: "poll", status: charge.data.status, display_text: charge.data.gateway_response ?? charge.message };
+    }
     if (body.method === "card") {
       const init = await deps.paystack.initialize({
         email: body.email,

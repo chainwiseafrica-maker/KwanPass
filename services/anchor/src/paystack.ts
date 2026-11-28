@@ -39,6 +39,18 @@ export class Paystack {
     });
   }
 
+  /**
+   * Direct card charge. Test mode only: it needs the PAN on our server, which a
+   * live anchor must never do (live cards go through the hosted checkout).
+   */
+  async chargeCard(input: { email: string; amount: number; reference: string; card: { number: string; cvv: string; expiry_month: string; expiry_year: string }; metadata?: Record<string, unknown> }) {
+    if (!this.secretKey.startsWith("sk_test_")) throw new Error("direct card charges are test-mode only");
+    return this.call<PaystackCharge>("/charge", {
+      method: "POST",
+      body: { email: input.email, amount: input.amount, currency: "GHS", reference: input.reference, card: input.card, metadata: input.metadata },
+    });
+  }
+
   async submitOtp(reference: string, otp: string) {
     return this.call<PaystackCharge>("/charge/submit_otp", { method: "POST", body: { reference, otp } });
   }

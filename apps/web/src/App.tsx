@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { FreshCardBanner } from "./fresh-card-banner";
 import { TabBar } from "./nav";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
@@ -11,6 +10,7 @@ const CommuterPage = lazy(() => import("./pages/Commuter").then((mod) => ({ defa
 const DriverPage = lazy(() => import("./pages/Driver").then((mod) => ({ default: mod.DriverPage })));
 const OpsPage = lazy(() => import("./pages/Ops").then((mod) => ({ default: mod.OpsPage })));
 const WalletPage = lazy(() => import("./pages/Wallet").then((mod) => ({ default: mod.WalletPage })));
+const OnboardingPage = lazy(() => import("./pages/Onboarding").then((mod) => ({ default: mod.OnboardingPage })));
 const ValidatorPage = lazy(() => import("./pages/Validator").then((mod) => ({ default: mod.ValidatorPage })));
 
 function Mark() {
@@ -52,7 +52,6 @@ export function App() {
             </header>
           )}
           <div className="mast">
-            <FreshCardBanner />
             {marketing ? null : (
               <Suspense fallback={null}>
                 <DemoControl />
@@ -68,6 +67,7 @@ export function App() {
                 <Route path="/driver" element={<DriverPage />} />
                 <Route path="/ops" element={<OpsPage />} />
                 <Route path="/wallet" element={<WalletPage />} />
+                <Route path="/start" element={<OnboardingPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
