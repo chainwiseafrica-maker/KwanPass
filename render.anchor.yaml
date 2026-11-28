@@ -90,6 +90,8 @@ services:
         value: GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U
       - key: ORG_URL
         value: https://kwanpass-web-rpq9.onrender.com
+      - key: KWANPASS_STACK
+        value: stellar-temp
       # Pinned after first deploy (suffix qns7). fromService here formed a cycle
       # with PLATFORM_HOST on the business server and left the first Blueprint sync
       # in error, so the anchor started without BUSINESS_HOST_NAME.
