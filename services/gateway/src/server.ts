@@ -25,6 +25,14 @@ export interface GatewayDeps {
   anchorHomeDomain?: string;
   kghs: { code: string; issuer: string };
   relayPerMinute?: number;
+  /**
+   * Reverse-proxy hops in front of this process that append to X-Forwarded-For (Render's edge = 1).
+   * The client IP is the entry that many places from the RIGHT, so a client cannot choose its own key
+   * by sending its own header. 0 = ignore X-Forwarded-For and use the socket address.
+   */
+  trustProxyHops?: number;
+  /** Sponsored smart-account deploys per IP per day. */
+  deployPerDay?: number;
   /** Where issued virtual cards are remembered (one per wallet). */
   issuedCardsPath?: string;
   /** Virtual cards per IP per hour. */
@@ -90,6 +98,22 @@ function send(res: ServerResponse, status: number, body: unknown, origin?: strin
   res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
+/**
+ * Client IP for rate limiting. Equivalent of Express `trust proxy = hops`: proxies append the address
+ * they saw, so the left-most entries are client-controlled and only the last `hops` entries can be trusted.
+ */
+export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, hops = 1): string {
+  const socketIp = req.socket.remoteAddress ?? "?";
+  if (hops <= 0) return socketIp;
+  const raw = req.headers["x-forwarded-for"];
+  const list = (Array.isArray(raw) ? raw.join(",") : raw ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (list.length < hops) return socketIp;
+  return list[list.length - hops];
+}
+
 export function createGateway(deps: GatewayDeps): Server {
   const log = deps.log ?? ((event, data) => console.log(JSON.stringify({ event, ...data })));
   const perMinute = deps.relayPerMinute ?? 30;
@@ -97,6 +121,15 @@ export function createGateway(deps: GatewayDeps): Server {
   const origins = new Set(deps.allowedOrigins);
   const issued = new IssuedCards(deps.issuedCardsPath);
   const issueHits = new Map<string, number[]>();
+  const deployHits = new Map<string, number[]>();
+  function deployLimited(ip: string): boolean {
+    const now = Date.now();
+    const list = (deployHits.get(ip) ?? []).filter((t) => now - t < 86_400_000);
+    if (list.length >= (deps.deployPerDay ?? 25)) return true;
+    list.push(now);
+    deployHits.set(ip, list);
+    return false;
+  }
   function issueLimited(ip: string): boolean {
     const now = Date.now();
     const list = (issueHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
@@ -140,6 +173,7 @@ export function createGateway(deps: GatewayDeps): Server {
     const list = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
     list.push(now);
     hits.set(ip, list);
+    if (list.length === perMinute + 1) log("rate_limited", { ip });
     return list.length > perMinute;
   }
 
@@ -153,7 +187,7 @@ export function createGateway(deps: GatewayDeps): Server {
   }
 
   async function route(req: IncomingMessage, url: URL): Promise<[number, unknown]> {
-    const ip = (req.headers["x-forwarded-for"]?.toString().split(",")[0] ?? req.socket.remoteAddress ?? "?").trim();
+    const ip = clientIp(req, deps.trustProxyHops ?? 1);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
       return [200, { ok: true, relay: true, bind: Boolean(deps.adminSecret && deps.cardProofSecret), issue: Boolean(deps.adminSecret && deps.cardProofSecret), opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode), sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret), simSource: deps.simSource }];
@@ -166,6 +200,7 @@ export function createGateway(deps: GatewayDeps): Server {
       if (body.xdr) throw new HttpError(400, "Signed-envelope fee bumps are not sponsored; send {func, auth}.", "UNSUPPORTED");
       const decision = await checkHostFunction(deps.policy, body.func ?? "", body.auth ?? [], deps.wasmOf);
       if (!decision.ok) throw new HttpError(403, decision.reason, "NOT_SPONSORED");
+      if (decision.kind === "deploy" && deployLimited(ip)) throw new HttpError(429, "Too many new wallets from this network today.", "RATE_LIMITED");
       const result = await deps.submitter.submit(body.func!, body.auth ?? []);
       log("relay_submit", { kind: decision.kind, target: "contract" in decision ? decision.contract : decision.wasmHash, fn: "fn" in decision ? decision.fn : "deploy", hash: result.hash, status: result.status });
       return [200, { success: true, data: result }];

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Address, Contract, Keypair, nativeToScVal, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract, Keypair, nativeToScVal, Operation, StrKey, xdr } from "@stellar/stellar-sdk";
 import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { cardProof, IssuedCards, randomVirtualCard, verifyCardProof } from "./cards.js";
-import { createGateway } from "./server.js";
+import { clientIp, createGateway } from "./server.js";
 import { checkHostFunction, policyFromConfig } from "./policy.js";
 import { paymentRef, parsePoolPayments, toStroops } from "./watcher.js";
 
@@ -119,5 +119,129 @@ describe("virtual card issuing", () => {
     expect(await post("ab".repeat(32), C(), "/api/ops/enrol", { code: "guess" })).toMatchObject({ status: 403, body: { error: "BAD_CODE" } });
     expect(await post("cd".repeat(32), C(), "/api/ops/enrol", { code: "open-sesame" })).toMatchObject({ status: 403, body: { error: "NOT_A_WALLET" } });
     expect((await post("ab".repeat(32), Keypair.random().publicKey(), "/api/ops/enrol", { code: "open-sesame" })).status).toBe(400);
+  });
+});
+
+function invokeWith(contract: string, fn: string, args: xdr.ScVal[]): string {
+  const op = new Contract(contract).call(fn, ...args);
+  return (op as unknown as { body: { invokeHostFunctionOp: { hostFunction: xdr.HostFunction } } }).body.invokeHostFunctionOp.hostFunction.toXDR("base64");
+}
+
+describe("relay allowlist is exactly what the app calls (G-02, G-03)", () => {
+  it("refuses FareEngine functions the app never relays", async () => {
+    for (const fn of ["tap", "top_up", "top_up_ref", "bind_card", "set_ops", "set_cfg", "owner_transfer"]) {
+      expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(false);
+    }
+    for (const fn of ["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]) {
+      expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(true);
+    }
+  });
+  it("refuses KGHS SAC transfers and other Settlement/Taxi functions", async () => {
+    expect((await checkHostFunction(policy, invokeFunc(cfg.kghsSac, "transfer"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.kghsSac, "approve"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.settlement, "set_cfg"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.settlement, "withdraw"), [], noWasm)).ok).toBe(true);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.taxiTariff, "set_tariff"), [], noWasm)).ok).toBe(false);
+  });
+  it("refuses smart-account execute, upgrade and policy changes even for an approved wallet", async () => {
+    const wallet = C();
+    const approved = async () => "ab".repeat(32);
+    for (const fn of ["execute", "upgrade", "add_policy", "remove_policy"]) {
+      expect((await checkHostFunction(policy, invokeFunc(wallet, fn), [], approved)).ok, fn).toBe(false);
+    }
+    expect((await checkHostFunction(policy, invokeFunc(wallet, "add_signer"), [], approved)).ok).toBe(true);
+  });
+  it("sponsors only approved-wasm wallet deploys", async () => {
+    const deploy = (hash: string) =>
+      (Operation.createCustomContract({ address: Address.fromString(Keypair.random().publicKey()), wasmHash: Buffer.from(hash, "hex"), salt: Buffer.alloc(32, 1) }) as unknown as {
+        body: { invokeHostFunctionOp: { hostFunction: xdr.HostFunction } };
+      }).body.invokeHostFunctionOp.hostFunction.toXDR("base64");
+    expect(await checkHostFunction(policy, deploy("ab".repeat(32)), [], noWasm)).toMatchObject({ ok: true, kind: "deploy" });
+    expect((await checkHostFunction(policy, deploy("cd".repeat(32)), [], noWasm)).ok).toBe(false);
+  });
+});
+
+describe("pay_trip guard rails (G-03)", () => {
+  const trip = (driver: string, metres: number, wait: number, nArgs = 7) =>
+    invokeWith(cfg.taxiTariff, "pay_trip", [
+      nativeToScVal(driver, { type: "address" }),
+      nativeToScVal(7_000_001n, { type: "u64" }),
+      nativeToScVal(1, { type: "u32" }),
+      nativeToScVal(1, { type: "u32" }),
+      nativeToScVal(metres, { type: "u32" }),
+      nativeToScVal(wait, { type: "u32" }),
+      nativeToScVal(Buffer.alloc(32, 7), { type: "bytes" }),
+    ].slice(0, nArgs));
+  const wallet = C();
+  const asWallet = async (id: string) => (id === wallet ? "ab".repeat(32) : null);
+  it("sponsors a passkey-wallet driver within bounds", async () => {
+    expect(await checkHostFunction(policy, trip(wallet, 3200, 240), [], asWallet)).toMatchObject({ ok: true, fn: "pay_trip" });
+    expect((await checkHostFunction(policy, trip(wallet, 200_000, 7_200), [], asWallet)).ok).toBe(true);
+  });
+  it("refuses a bare account, an unknown contract and a non-wallet driver", async () => {
+    expect((await checkHostFunction(policy, trip(Keypair.random().publicKey(), 100, 0), [], asWallet)).ok).toBe(false);
+    expect((await checkHostFunction(policy, trip(C(), 100, 0), [], asWallet)).ok).toBe(false);
+  });
+  it("refuses out-of-range distance and wait, and malformed argument lists", async () => {
+    expect((await checkHostFunction(policy, trip(wallet, 200_001, 0), [], asWallet)).ok).toBe(false);
+    expect((await checkHostFunction(policy, trip(wallet, 0, 7_201), [], asWallet)).ok).toBe(false);
+    expect((await checkHostFunction(policy, trip(wallet, 100, 0, 3), [], asWallet)).ok).toBe(false);
+  });
+  it("with TAXI_DRIVERS set, sponsors only the listed drivers", async () => {
+    const listed = policyFromConfig({ ...cfg, taxiDrivers: [wallet] });
+    expect((await checkHostFunction(listed, trip(wallet, 100, 0), [], asWallet)).ok).toBe(true);
+    const other = C();
+    expect((await checkHostFunction(listed, trip(other, 100, 0), [], async () => "ab".repeat(32))).ok).toBe(false);
+  });
+});
+
+describe("client IP for rate limits (G-01)", () => {
+  const req = (xff: string | undefined, remote = "10.0.0.9") =>
+    ({ headers: xff === undefined ? {} : { "x-forwarded-for": xff }, socket: { remoteAddress: remote } }) as unknown as Parameters<typeof clientIp>[0];
+  it("takes the right-most trusted hop, never the client-supplied left-most entry", () => {
+    expect(clientIp(req("6.6.6.6, 203.0.113.7"), 1)).toBe("203.0.113.7");
+    expect(clientIp(req("1.1.1.1, 2.2.2.2, 203.0.113.7"), 1)).toBe("203.0.113.7");
+    expect(clientIp(req("6.6.6.6, 203.0.113.7, 198.51.100.1"), 2)).toBe("203.0.113.7");
+  });
+  it("falls back to the socket when there is no proxy header or hops is 0", () => {
+    expect(clientIp(req(undefined), 1)).toBe("10.0.0.9");
+    expect(clientIp(req("6.6.6.6"), 0)).toBe("10.0.0.9");
+    expect(clientIp(req("6.6.6.6"), 2)).toBe("10.0.0.9");
+  });
+  it("a forged X-Forwarded-For prefix does not reset the relay limit; another real client is counted separately", async () => {
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9", networkPassphrase: "x", simSource: Keypair.random().publicKey(), fareEngine: cfg.fareEngine,
+      policy, wasmOf: noWasm, submitter: { submit: async () => { throw new Error("no submit"); } },
+      allowedOrigins: [], relayPerMinute: 3, trustProxyHops: 1, kghs: { code: "KGHS", issuer: Keypair.random().publicKey() }, log: () => undefined,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const hit = async (xff: string) =>
+      (await fetch(`http://127.0.0.1:${port}/api/relay`, { method: "POST", headers: { "x-forwarded-for": xff }, body: JSON.stringify({ func: "x" }) })).status;
+    const real = "203.0.113.50";
+    const seen: number[] = [];
+    for (let i = 0; i < 5; i += 1) seen.push(await hit(`10.9.8.${i}, ${real}`));
+    expect(seen).toEqual([403, 403, 403, 429, 429]);
+    expect(await hit("10.9.8.99, 203.0.113.51")).toBe(403);
+    server.close();
+  });
+  it("limits sponsored wallet deploys per real client per day", async () => {
+    const deploy = (Operation.createCustomContract({ address: Address.fromString(Keypair.random().publicKey()), wasmHash: Buffer.from("ab".repeat(32), "hex"), salt: Buffer.alloc(32, 2) }) as unknown as {
+      body: { invokeHostFunctionOp: { hostFunction: xdr.HostFunction } };
+    }).body.invokeHostFunctionOp.hostFunction.toXDR("base64");
+    let submitted = 0;
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9", networkPassphrase: "x", simSource: Keypair.random().publicKey(), fareEngine: cfg.fareEngine,
+      policy, wasmOf: noWasm, submitter: { submit: async () => { submitted += 1; return { hash: "h", status: "SUCCESS" } as never; } },
+      allowedOrigins: [], deployPerDay: 2, trustProxyHops: 1, kghs: { code: "KGHS", issuer: Keypair.random().publicKey() }, log: () => undefined,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const hit = async (xff: string) =>
+      (await fetch(`http://127.0.0.1:${port}/api/relay`, { method: "POST", headers: { "x-forwarded-for": xff }, body: JSON.stringify({ func: deploy }) })).status;
+    expect([await hit("1.1.1.1, 203.0.113.60"), await hit("2.2.2.2, 203.0.113.60"), await hit("3.3.3.3, 203.0.113.60")]).toEqual([200, 200, 429]);
+    expect(await hit("1.1.1.1, 203.0.113.61")).toBe(200);
+    expect(submitted).toBe(3);
+    server.close();
   });
 });
