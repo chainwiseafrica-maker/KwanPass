@@ -12,6 +12,10 @@ export interface DepositRow {
   state: DepositState;
   stellar_tx: string | null;
   detail: string | null;
+  /** Frozen signed payment envelope, persisted before it is ever submitted. */
+  pay_hash: string | null;
+  pay_xdr: string | null;
+  pay_max_time: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -33,9 +37,16 @@ export class DepositStore {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS deposits_tx ON deposits(transaction_id);`);
+    for (const col of ["pay_hash TEXT", "pay_xdr TEXT", "pay_max_time INTEGER"]) {
+      try {
+        this.db.exec(`ALTER TABLE deposits ADD COLUMN ${col}`);
+      } catch {
+        // column already exists
+      }
+    }
   }
 
-  insert(row: Omit<DepositRow, "created_at" | "updated_at" | "stellar_tx" | "detail" | "state">): void {
+  insert(row: Pick<DepositRow, "reference" | "transaction_id" | "amount" | "method">): void {
     const now = Date.now();
     this.db
       .prepare("INSERT INTO deposits (reference, transaction_id, amount, method, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'awaiting_payment', ?, ?)")
@@ -56,6 +67,20 @@ export class DepositStore {
     const res = this.db
       .prepare(`UPDATE deposits SET state = ?, stellar_tx = COALESCE(?, stellar_tx), detail = COALESCE(?, detail), updated_at = ? WHERE reference = ? AND state IN (${marks})`)
       .run(to, patch.stellar_tx ?? null, patch.detail ?? null, Date.now(), reference, ...from);
+    return Number(res.changes) === 1;
+  }
+
+  savePayment(reference: string, p: { hash: string; xdr: string; maxTime: number }): void {
+    this.db.prepare("UPDATE deposits SET pay_hash = ?, pay_xdr = ?, pay_max_time = ?, updated_at = ? WHERE reference = ?").run(p.hash, p.xdr, p.maxTime, Date.now(), reference);
+  }
+
+  clearPayment(reference: string): void {
+    this.db.prepare("UPDATE deposits SET pay_hash = NULL, pay_xdr = NULL, pay_max_time = NULL, updated_at = ? WHERE reference = ?").run(Date.now(), reference);
+  }
+
+  /** A "sending" row whose worker died: hand it back to "paid" so it can be resumed from its persisted envelope. */
+  reclaimStale(reference: string, olderThanMs: number): boolean {
+    const res = this.db.prepare("UPDATE deposits SET state = 'paid', updated_at = ? WHERE reference = ? AND state = 'sending' AND updated_at < ?").run(Date.now(), reference, Date.now() - olderThanMs);
     return Number(res.changes) === 1;
   }
 }
