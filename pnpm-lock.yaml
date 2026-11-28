@@ -95,6 +95,28 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@26.6.11)(tsx@4.23.15)
 
+  services/anchor:
+    dependencies:
+      '@stellar/stellar-sdk':
+        specifier: 17.4.0
+        version: 17.4.0
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@24.19.4)(tsx@4.23.15)
+
   services/api:
     dependencies:
       '@kwanpass/clients':

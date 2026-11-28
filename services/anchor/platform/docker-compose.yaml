@@ -1,0 +1,70 @@
+# KwanPass Anchor (KGHS) on Stellar Anchor Platform.
+# platform + kafka + postgres. The SDF reference server and reference UI are
+# replaced by our own business server (services/anchor, Node) which runs the
+# interactive SEP-24 page with Paystack checkout and drives the transaction
+# through the Platform JSON-RPC API.
+name: kwanpass-anchor
+services:
+  platform:
+    image: stellar/anchor-platform:latest
+    command: --sep-server --platform-server --event-processor --stellar-observer
+    volumes:
+      - ./config/generated:/config:ro
+    env_file:
+      - ./dev.env
+    environment:
+      SECRET_SEP10_SIGNING_SEED: ${SEP10_SIGNING_SEED:?run start.sh}
+      SECRET_SEP24_INTERACTIVE_URL_JWT_SECRET: ${SEP24_INTERACTIVE_JWT_SECRET:?run start.sh}
+      SECRET_SEP24_MORE_INFO_URL_JWT_SECRET: ${SEP24_MORE_INFO_JWT_SECRET:?run start.sh}
+      SECRET_SEP10_JWT_SECRET: ${SEP10_JWT_SECRET:?run start.sh}
+      SECRET_SEP45_JWT_SECRET: ${SEP45_JWT_SECRET:?run start.sh}
+      SECRET_PLATFORM_API_AUTH_SECRET: ${PLATFORM_API_SECRET:?run start.sh}
+      SECRET_CALLBACK_API_AUTH_SECRET: ${CALLBACK_API_SECRET:?run start.sh}
+      SEP24_INTERACTIVE_URL_BASE_URL: ${BUSINESS_PUBLIC_URL:-http://localhost:8092}/sep24/interactive
+      SEP24_MORE_INFO_URL_BASE_URL: ${BUSINESS_PUBLIC_URL:-http://localhost:8092}/sep24/more_info
+      SEP10_HOME_DOMAINS: ${ANCHOR_HOME_DOMAIN:-localhost:8080}
+      SEP10_WEB_AUTH_DOMAIN: ${ANCHOR_HOME_DOMAIN:-localhost:8080}
+      SEP45_HOME_DOMAINS: ${ANCHOR_HOME_DOMAIN:-localhost:8080}
+      SEP45_WEB_AUTH_DOMAIN: ${ANCHOR_HOME_DOMAIN:-localhost:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080" # SEP server (stellar.toml, SEP-10/24/45)
+      - "127.0.0.1:8085:8085" # Platform API (private: business server only)
+    depends_on:
+      - db
+      - kafka
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.3
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29096
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      CLUSTER_ID: ciWo7IWazngRchmPES6q5A==
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_BROKER_ID: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29096
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_HEAP_OPTS: -Xmx384m -Xms256m
+    restart: unless-stopped
+
+  db:
+    image: postgres:15.2-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+    volumes:
+      - anchor-db:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  anchor-db:

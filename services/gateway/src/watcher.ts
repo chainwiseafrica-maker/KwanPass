@@ -6,7 +6,8 @@
  * twice even if local state is lost.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 export interface PoolPayment {
@@ -68,11 +69,21 @@ export class PoolWatcher {
   readonly processed: PoolPayment[] = [];
 
   constructor(private deps: WatcherDeps) {
+    mkdirSync(path.dirname(deps.statePath), { recursive: true });
     this.cursor = existsSync(deps.statePath) ? (JSON.parse(readFileSync(deps.statePath, "utf8")).cursor as string) : "now";
   }
 
   async tick(): Promise<number> {
     const f = this.deps.fetchImpl ?? fetch;
+    if (this.cursor === "now") {
+      // Pin the cursor to the newest existing payment so nothing that arrives
+      // between polls is skipped ("now" is re-evaluated on every request).
+      const head = await f(`${this.deps.horizonUrl}/accounts/${this.deps.pool}/payments?order=desc&limit=1`);
+      if (!head.ok) throw new Error(`horizon ${head.status}`);
+      const latest = ((await head.json()) as { _embedded: { records: { paging_token: string }[] } })._embedded.records[0];
+      this.cursor = latest?.paging_token ?? "0";
+      writeFileSync(this.deps.statePath, JSON.stringify({ cursor: this.cursor }));
+    }
     const url = `${this.deps.horizonUrl}/accounts/${this.deps.pool}/payments?order=asc&limit=50&join=transactions&cursor=${encodeURIComponent(this.cursor)}`;
     const res = await f(url);
     if (!res.ok) throw new Error(`horizon ${res.status}`);
