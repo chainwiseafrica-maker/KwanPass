@@ -1,6 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
+  MAX_HISTORY_DAYS,
   loadActivity,
+  revenueByDay,
   parseLedgerTime,
   readCfg,
   readPending,
@@ -8,11 +10,12 @@ import {
   readTariff,
   readValidator,
   summarizeToday,
+  type DayEarnings,
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
 import { demoReady, requestCashout, type CashoutResult } from "../api";
-import { formatMoney, formatWhen } from "../display";
+import { formatClock, formatMoney, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { connectWallet } from "../wallet";
@@ -20,6 +23,17 @@ import { Glyph, type GlyphKind } from "../ui";
 import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
+import { EarningsChart, type ChartCopy } from "./EarningsChart";
+import { newRowIds, rowId } from "../feed-diff";
+
+const revenueCopy: ChartCopy = {
+  noun: ["paid fare", "paid fares"],
+  empty: "No fares in the last 7 days.",
+  note: "Bus and train taps plus taxi trips, by UTC day, read from the fare contracts. Whole cedis shown on the bars.",
+  label: "Fare revenue by day, last 7 days",
+};
+
+const feedKey = (event: LedgerActivity, index: number) => `${event.txHash}-${event.name}-${event.at}-${event.card ?? ""}-${index}`;
 
 const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
 
@@ -129,6 +143,9 @@ export function OpsPage() {
   const [cashBusy, setCashBusy] = useState(false);
   const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const [selected, setSelected] = useState<LedgerActivity | null>(null);
+  const [week, setWeek] = useState<DayEarnings[] | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const known = useRef<Set<string> | null>(null);
 
   const refresh = useCallback(async () => {
     if (!clients) return;
@@ -145,7 +162,15 @@ export function OpsPage() {
       ]);
       setSummary(summarizeToday(activity, day, cfg.train_fare));
       setPending({ operator, driver, union, platform });
-      setFeed(activity.filter((event) => event.name !== "topup").slice(0, 12));
+      const rows = activity.filter((event) => event.name !== "topup").slice(0, 40);
+      // Highlight rows that were not on the previous read. The first read is the baseline.
+      const { ids, added } = newRowIds(known.current, rows);
+      if (added.size > 0) {
+        setFresh(added);
+        window.setTimeout(() => setFresh(new Set()), 8000);
+      }
+      known.current = ids;
+      setFeed(rows);
       setUpdated(new Date().toLocaleTimeString());
       setBad(null);
     } catch (error) {
@@ -158,6 +183,23 @@ export function OpsPage() {
     const timer = window.setInterval(() => void refresh(), 12_000);
     return () => window.clearInterval(timer);
   }, [refresh]);
+
+  // Seven days of revenue is read once a minute. Today's feed polls every 12 s.
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    const read = () => {
+      loadActivity(clients, Date.now(), MAX_HISTORY_DAYS)
+        .then((events) => { if (!stop) setWeek(revenueByDay(events, Date.now())); })
+        .catch(() => { if (!stop) setWeek((current) => current ?? []); });
+    };
+    read();
+    const timer = window.setInterval(read, 60_000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [clients]);
 
   useEffect(() => {
     demoReady().then(setReady).catch(() => setReady("The signer is not available."));
@@ -214,6 +256,10 @@ export function OpsPage() {
           <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoney(summary.driver))}</strong></article>
           <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoney(summary.union + summary.platform))}</strong></article>
         </div>
+        <section className="panel stack" aria-label="Revenue this week">
+          <h2>Last 7 days</h2>
+          <EarningsChart rows={week} copy={revenueCopy} />
+        </section>
         <div className="ops-split">
         <section className="panel stack ops-feed">
             <h2>Event feed</h2>
@@ -224,24 +270,29 @@ export function OpsPage() {
                 <p className="hint">Bus taps, a discounted train, and taxi fares show up here.</p>
               </div>
             ) : null}
-            <ul className="history trips" data-testid="ops-feed">
-              {feed.map((event, index) => (
-                <li key={`${event.txHash}-${event.name}-${index}`}>
-                  <Glyph kind={feedKind(event)} />
-                  <button className="tx-open" type="button" onClick={() => setSelected(event)}>
-                    <span className="tx-title">
-                      {label(event)}
-                      {event.card !== undefined ? ` · card ${event.card.toString()}` : ""}
-                    </span>
-                    <span className="tx-meta">
-                      {formatWhen(event.at)}
-                      {event.discounted ? <span className="badge">Discount</span> : null}
-                    </span>
-                  </button>
-                  <strong>{formatMoney(event.amount)}</strong>
-                  <TxLink hash={event.txHash} />
-                </li>
-              ))}
+            {fresh.size > 0 ? <p className="visually-hidden" role="status">{fresh.size} new {fresh.size === 1 ? "event" : "events"} on the network</p> : null}
+            <ul className="history trips dense" data-testid="ops-feed">
+              {feed.map((event, index) => {
+                const isNew = fresh.has(rowId(event));
+                return (
+                  <li key={feedKey(event, index)} className={isNew ? "is-new" : undefined}>
+                    <Glyph kind={feedKind(event)} />
+                    <button className="tx-open" type="button" onClick={() => setSelected(event)}>
+                      <span className="tx-title">
+                        {label(event)}
+                        {event.card !== undefined ? <span className="tx-card"> · card {event.card.toString()}</span> : null}
+                        {isNew ? <span className="badge new-badge">New</span> : null}
+                      </span>
+                      <span className="tx-meta">
+                        {formatClock(event.at)} UTC
+                        {event.discounted ? <span className="badge">Discount</span> : null}
+                      </span>
+                    </button>
+                    <strong>{formatMoney(event.amount)}</strong>
+                    <TxLink hash={event.txHash} />
+                  </li>
+                );
+              })}
             </ul>
             {selected ? (
               <Modal open onClose={() => setSelected(null)} labelledBy="feed-title">

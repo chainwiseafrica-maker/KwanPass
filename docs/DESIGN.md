@@ -197,21 +197,23 @@ The alert on the card screen comes from the live ledger balance, with no stored 
 - Each row has a mode glyph tile, the title, the time in GMT, a "Transfer discount" badge, a signed amount in tabular figures, and the explorer link.
 - Tapping a row opens the receipt sheet.
 
-**[spec]:** group the rows under day headings ("Today", "Yesterday"), and add a filter chip row (All, Bus, Train, Taxi, Top-ups).
+**[built, pass 2]:** rows are grouped under day headings ("Today", "Yesterday", "Thu 26 Nov", by UTC day, same as the contracts). A chip row (All, Bus, Train, Taxi, Top-ups) shows live counts and filters in place. History reads the last 7 days from Soroban events (the RPC's retention) in 4,000-ledger windows, because one far-back range returns empty. Today loads first and refreshes every 12 s. Earlier days load once, after first paint.
 
 ### 5.6 Driver earnings and withdraw [built: visual]
 
 - The meter LCD matches the card, with the fare in gold.
 - The settlement panel shows Pending and Withdrawn as stat tiles.
 
-**[spec]:** a 7-day earnings bar row read from settlement events. **Withdraw to MoMo** becomes a sheet with the amount, the MoMo number, and the fee shown up front. A payout banner in forest-deep with a gold figure is already in CSS (`.payout-banner`).
+**[built, pass 2]:**
+- A 7-day earnings chart for the connected driver, summed from `Settle` events (`driver_amount`) on the Testnet ledger. Each bar is labelled for screen readers ("Yesterday: GHS 63.18, 3 trips"). Empty days show an empty bar. No numbers are invented.
+- **Withdraw** is a sheet wired to the Settlement contract's v2 `withdraw` and `withdraw_amount`, signed by the driver's connected wallet. It shows the pending balance, a partial or full amount, validates against the balance, and shows the pending / success / failure state with the explorer link. It needs a connected wallet. The hosted `/api/demo/withdraw` is admin-gated, so the UI does not use it. The MoMo cash-out stays simulated on Testnet and says so.
 
 ### 5.7 Ops overview [built: visual]
 
 - "Revenue today" is the hero tile, and three tiles count taps by mode.
 - Next come the settlement split tiles, the event feed with an empty state, the pending settlement table, and the admin settings, which are read-only from the ledger.
 
-**[spec]:** a Linear-style density toggle. A live feed row should flash once in ok-tint when a new tap event arrives.
+**[built, pass 2]:** the ops view is denser on wide screens (eight metric tiles in one row from 1360px, a two-column working area, a 7-day revenue chart from real fare events). A feed row that was not in the previous read is highlighted in ok-tint with a "New" badge for 8 s. The first read is the baseline, so a fresh page load doesn't flash everything (`feed-diff.ts`, tested).
 
 ## 6. Accessibility and performance
 
@@ -228,12 +230,15 @@ Lighthouse is mobile-emulated against a local production build (`vite preview`).
 
 | Page | Perf (before → after) | A11y | Best practices |
 |---|---|---|---|
-| /commuter | 80 → 84 | 100 → 100 | 96 → 96 |
-| /validator | 83 → 83 | 100 → 100 | 96 → 96 |
-| /driver | 82 → 84 | 100 → 100 | 96 → 96 |
-| /ops | 76 → 78 | 100 → 100 | 96 → 96 |
+| / (landing, new) | n/a → 97 | n/a → 100 | n/a → 100 |
+| /commuter | 80 → 84 → 82 | 100 → 100 → 100 | 96 → 96 → 96 |
+| /validator | 83 → 83 → 87 | 100 → 100 → 100 | 96 → 96 → 96 |
+| /driver | 82 → 84 → 87 | 100 → 100 → 100 | 96 → 96 → 96 |
+| /ops | 76 → 78 → 79 | 100 → 100 → 100 | 96 → 96 → 96 |
 
-The remaining performance cost is the 658 kB Stellar SDK chunk (`Shell-*.js`), not the design layer. Next step is to load the SDK only on the routes that sign, and lazy-load `@creit.tech/stellar-wallets-kit`.
+Columns are before, pass 1, pass 2. Lighthouse scores move by a few points between runs. Commuter and ops carry more features in pass 2 (history, chart), and the commuter score sits 2 below pass 1 within that noise. The 96 on best practices is the local `vite preview` proxying `/api/health` and `/api/demo/ready` to an API server that isn't running, so two 500s reach the console. It's the same before and after, and it is not in the hosted build.
+
+Code splitting (pass 2): the Stellar SDK (about 650 kB raw) and the wallet kit are now their own chunks. The landing page loads neither (Lighthouse 97, 0 ms TBT). The SDK loads on the product routes, which need it to read the ledger. The wallet kit is imported only when someone taps Connect wallet. The earlier-days history read is deferred 1.5 s so it doesn't compete with first paint.
 
 ## 7. Tooling decisions
 

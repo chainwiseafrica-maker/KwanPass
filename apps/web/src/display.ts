@@ -30,3 +30,40 @@ export function formatWhen(iso: string): string {
     hourCycle: "h23",
   }).format(date);
 }
+
+/** Heading for a UTC day: Today, Yesterday, or "Wed 26 Nov". */
+export function dayHeading(dayIndex: number, nowMs = Date.now()): string {
+  const today = Math.floor(nowMs / 86_400_000);
+  if (dayIndex === today) return "Today";
+  if (dayIndex === today - 1) return "Yesterday";
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
+    new Date(dayIndex * 86_400_000),
+  );
+}
+
+export interface DayGroup<T> {
+  day: number;
+  heading: string;
+  items: T[];
+}
+
+/** Group newest-first entries by UTC day, keeping their order. Entries without a valid time are left out. */
+export function groupByDay<T extends { at: string }>(entries: T[], nowMs = Date.now()): Array<DayGroup<T>> {
+  const groups: Array<DayGroup<T>> = [];
+  for (const entry of entries) {
+    const time = Date.parse(entry.at);
+    if (Number.isNaN(time)) continue;
+    const day = Math.floor(time / 86_400_000);
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.items.push(entry);
+    else groups.push({ day, heading: dayHeading(day, nowMs), items: [entry] });
+  }
+  return groups;
+}
+
+/** Local time of day for a row under a day heading. Ledger time in Ghana stays on UTC. */
+export function formatClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+}

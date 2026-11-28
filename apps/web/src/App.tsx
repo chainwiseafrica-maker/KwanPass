@@ -52,9 +52,11 @@ export function App() {
           )}
           <div className="mast">
             <FreshCardBanner />
-            <Suspense fallback={null}>
-              <DemoControl />
-            </Suspense>
+            {marketing ? null : (
+              <Suspense fallback={null}>
+                <DemoControl />
+              </Suspense>
+            )}
           </div>
           <div key={pathname} className="page">
             <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
