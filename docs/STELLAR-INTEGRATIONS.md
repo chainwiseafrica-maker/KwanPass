@@ -64,3 +64,10 @@ Env files live outside git in `/workspace/kwanpass-secrets/` (gateway.env, chann
 | browser validator tap_seq (device key, sponsored) | `31de01016a530b12542b80b9c0a9594630c0b09b904149f44bc5e3af6312b654` |
 
 Anchor: SEP-10 signing key `GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U`, distribution `GCZY4WHQRFIB7MRBAGKSSH6JIP4OEWKSPOZMPO7CY6IKD3C2E27ZU4VA` (10,000 KGHS float).
+
+
+## Update: Stellar-native by default, exactly-once payout, deploy kit
+- **No hosted signer.** `apps/web/server` (the all-keys demo signer) and `services/api` (sandbox MoMo, admin-signed top-up/cash-out) are deleted. The web app loads `kwanpass.staging.json` by default. The validator signs with its own device key and the relay pays fees; riders top up through SEP-24; drivers and operators need their own wallet. The only "demo" is **Try it** in the Network sheet: a real passkey wallet plus Paystack's test checkout.
+- **Anchor double-pay race closed.** The KGHS payment is a signed envelope with a fixed sequence number and a 120 s time bound, persisted (hash + XDR) before the first submit. After a timeout or crash the anchor looks the hash up, then resubmits the identical envelope (same sequence: the network applies it at most once). It builds a new envelope only after the old one has expired without landing. Tests: applied-but-no-reply, lost-before-apply, expired envelope, crashed worker.
+- **Paystack test card** payment completed end to end through the anchor (`services/anchor/scripts/sep24-drive.sh <card> <amount> test_card`, test-mode only, via the Charge API because the hosted checkout needs a browser).
+- **Deploy kit:** `deploy/` (compose, Caddy HTTPS, bootstrap, `.env.example`). See `deploy/README.md`.
