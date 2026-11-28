@@ -90,16 +90,13 @@ services:
         value: GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U
       - key: ORG_URL
         value: https://kwanpass-web-rpq9.onrender.com
+      # Pinned after first deploy (suffix qns7). fromService here formed a cycle
+      # with PLATFORM_HOST on the business server and left the first Blueprint sync
+      # in error, so the anchor started without BUSINESS_HOST_NAME.
       - key: BUSINESS_HOST_NAME
-        fromService:
-          name: kwanpass-anchor-biz
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
+        value: kwanpass-anchor-biz-qns7.onrender.com
       - key: BUSINESS_PRIVATE_HOST
-        fromService:
-          name: kwanpass-anchor-biz
-          type: web
-          property: host
+        value: kwanpass-anchor-biz-qns7
       - key: DATA_HOST
         fromDatabase:
           name: kwanpass-anchor-db
@@ -232,11 +229,9 @@ services:
           name: kwanpass-anchor
           type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # Pinned after first deploy. fromService here cycled with GATEWAY_HOST on the static site.
       - key: WEB_HOSTS
-        fromService:
-          name: kwanpass-web-stellar
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
+        value: kwanpass-web-stellar-qns7.onrender.com
       - key: CHANNELS_BASE_URL
         sync: false
       - key: CHANNELS_API_KEY
