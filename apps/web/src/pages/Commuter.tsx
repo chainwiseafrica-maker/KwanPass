@@ -21,6 +21,7 @@ import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
 import { CountUp, useTilt } from "../motion";
 import { CapMeter, Glyph } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
+import { signal } from "../signal";
 
 const amounts = ["20", "50", "100"];
 
@@ -162,6 +163,7 @@ export function CommuterPage() {
         if (stop || status.status === "pending" || status.status === "processing") return;
         if (status.status === "credited" && status.tx_hash) {
           setPhase("confirmed");
+          signal("ok");
           setTopUpSheet(true);
           setCreditedGhs(ghs);
           setCelebrate(true);
@@ -259,6 +261,17 @@ export function CommuterPage() {
             {celebrate ? `Added GHS ${ghs}` : pressed ? "Card presented" : ""}
           </p>
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
+          {balance !== null && balance < ECONOMICS.busFare ? (
+            <p className="banner bad low-balance" role="alert" data-testid="low-balance">
+              <span className="toast-mark" aria-hidden="true">!</span>
+              <span>Not enough for a bus fare ({formatMoney(ECONOMICS.busFare)}). <a href="#top-up">Top up to ride.</a></span>
+            </p>
+          ) : balance !== null && balance < ECONOMICS.trainFare * 2n ? (
+            <p className="banner warn low-balance" role="status" data-testid="low-balance">
+              <span className="toast-mark" aria-hidden="true">i</span>
+              <span>Balance is low: about {(balance / ECONOMICS.busFare).toString()} bus {balance / ECONOMICS.busFare === 1n ? "ride" : "rides"} left. <a href="#top-up">Top up</a></span>
+            </p>
+          ) : null}
           {balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>

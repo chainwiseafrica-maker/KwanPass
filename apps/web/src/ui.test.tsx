@@ -22,6 +22,10 @@ describe("design tokens", () => {
       [palette.pass, palette.passBg],
       [palette.okInk, palette.okBg],
       [palette.badInk, palette.badBg],
+      [palette.warnInk, palette.warnBg],
+      [palette.ink, palette.surface],
+      [palette.kente, palette.passBg],
+      [palette.ink, palette.kente],
     ];
     for (const [foreground, background] of pairs) {
       expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
