@@ -1,0 +1,8177 @@
+{
+  "started": "2026-11-29T23:45:47.482Z",
+  "routes": [
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "home",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/",
+      "file": "live-390-home.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 808,
+      "inpMs": 16,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 346,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "start",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/start",
+      "file": "live-390-start.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 556,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "wallet",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/wallet",
+      "file": "live-390-wallet.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 508,
+      "inpMs": 24,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "commuter",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/commuter",
+      "file": "live-390-commuter.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [
+        {
+          "url": "https://kwanpass-gateway-qns7.onrender.com/api/health",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "cls": 0.0327,
+      "lcpMs": 508,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0327,
+          "sources": [
+            "panel cap",
+            "button xl wide jump-topup",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "validator",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/validator",
+      "file": "live-390-validator.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.1611,
+      "lcpMs": 1216,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.1611,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "check"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "driver",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/driver",
+      "file": "live-390-driver.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.0078,
+      "lcpMs": 532,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0078,
+          "sources": [
+            "LABEL",
+            "check",
+            "hint"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "ops",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/ops",
+      "file": "live-390-ops.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.0195,
+      "lcpMs": 792,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0103,
+          "sources": [
+            "panel stack",
+            "stat",
+            "stat"
+          ]
+        },
+        {
+          "value": 0.0092,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "not-found",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/no-such-page",
+      "file": "live-390-not-found.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 588,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "390",
+      "route": "network",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/commuter#network",
+      "file": "live-390-network.webp",
+      "hrefs": [
+        {
+          "text": "Fare engine",
+          "href": "https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR"
+        },
+        {
+          "text": "Taxi tariff",
+          "href": "https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5"
+        },
+        {
+          "text": "Settlement",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5"
+        },
+        {
+          "text": "KGHS asset",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE"
+        }
+      ],
+      "cls": 0.0327,
+      "lcpMs": 372,
+      "inpMs": 32,
+      "shifts": [
+        {
+          "value": 0.0327,
+          "sources": [
+            "panel cap",
+            "button xl wide jump-topup",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fare engine",
+          "w": 83,
+          "h": 17
+        },
+        {
+          "name": "Taxi tariff",
+          "w": 63,
+          "h": 17
+        },
+        {
+          "name": "Settlement",
+          "w": 78,
+          "h": 17
+        },
+        {
+          "name": "KGHS asset",
+          "w": 87,
+          "h": 17
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 7,
+      "headings": [
+        {
+          "tag": "H2",
+          "text": "Network status"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Tools"
+        },
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      },
+      "console": [],
+      "failed": []
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "home",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/",
+      "file": "live-768-home.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 244,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "start",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/start",
+      "file": "live-768-start.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0001,
+      "lcpMs": 392,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "wallet",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/wallet",
+      "file": "live-768-wallet.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 376,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "commuter",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/commuter",
+      "file": "live-768-commuter.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0245,
+      "lcpMs": 1632,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0245,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "validator",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/validator",
+      "file": "live-768-validator.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0775,
+      "lcpMs": 380,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0775,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "fold"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "driver",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/driver",
+      "file": "live-768-driver.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0086,
+      "lcpMs": 368,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.005,
+          "sources": [
+            "panel stack",
+            "panel stack",
+            "button secondary wide"
+          ]
+        },
+        {
+          "value": 0.0037,
+          "sources": [
+            "action-bar",
+            "LABEL",
+            "check"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "ops",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/ops",
+      "file": "live-768-ops.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0935,
+      "lcpMs": 1648,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0184,
+          "sources": [
+            "ops-split",
+            "panel stack",
+            "stat"
+          ]
+        },
+        {
+          "value": 0.0752,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "768",
+      "route": "not-found",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/no-such-page",
+      "file": "live-768-not-found.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 396,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": null
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "home",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/",
+      "file": "live-1440-home.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 248,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "start",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/start",
+      "file": "live-1440-start.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 416,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "wallet",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/wallet",
+      "file": "live-1440-wallet.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 380,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "commuter",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/commuter",
+      "file": "live-1440-commuter.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.0097,
+      "lcpMs": 1644,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0097,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "validator",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/validator",
+      "file": "live-1440-validator.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.0447,
+      "lcpMs": 396,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0447,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "button xl wide"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "driver",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/driver",
+      "file": "live-1440-driver.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.0058,
+      "lcpMs": 372,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0058,
+          "sources": [
+            "panel stack",
+            "panel stack",
+            "button secondary wide"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "ops",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/ops",
+      "file": "live-1440-ops.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0.059,
+      "lcpMs": 1676,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0133,
+          "sources": [
+            "ops-split",
+            "panel stack"
+          ]
+        },
+        {
+          "value": 0.0457,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 210,
+          "h": 20
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 210,
+          "h": 20
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 204,
+          "h": 20
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 213,
+          "h": 20
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 207,
+          "h": 20
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 207,
+          "h": 20
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "not-found",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/no-such-page",
+      "file": "live-1440-not-found.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-B8gGhytIwIeZJr+J74k8wPM9T9OwHNTTDdAP32/6KCQ='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+        }
+      ],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 416,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      }
+    },
+    {
+      "origin": "live",
+      "viewport": "1440",
+      "route": "network",
+      "url": "https://kwanpass-web-stellar-qns7.onrender.com/commuter#network",
+      "file": "live-1440-network.webp",
+      "hrefs": [
+        {
+          "text": "Fare engine",
+          "href": "https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR"
+        },
+        {
+          "text": "Taxi tariff",
+          "href": "https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5"
+        },
+        {
+          "text": "Settlement",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5"
+        },
+        {
+          "text": "KGHS asset",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE"
+        }
+      ],
+      "cls": 0.0097,
+      "lcpMs": 1568,
+      "inpMs": 40,
+      "shifts": [
+        {
+          "value": 0.0097,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Fare engine",
+          "w": 83,
+          "h": 17
+        },
+        {
+          "name": "Taxi tariff",
+          "w": 63,
+          "h": 17
+        },
+        {
+          "name": "Settlement",
+          "w": 78,
+          "h": 17
+        },
+        {
+          "name": "KGHS asset",
+          "w": 87,
+          "h": 17
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 7,
+      "headings": [
+        {
+          "tag": "H2",
+          "text": "Network status"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Tools"
+        },
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "error": "axe did not load",
+        "counts": {},
+        "violations": []
+      },
+      "console": [],
+      "failed": []
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "home",
+      "url": "http://127.0.0.1:5173/",
+      "file": "local-390-home.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 584,
+      "inpMs": 16,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 346,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "start",
+      "url": "http://127.0.0.1:5173/start",
+      "file": "local-390-start.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 416,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "wallet",
+      "url": "http://127.0.0.1:5173/wallet",
+      "file": "local-390-wallet.webp",
+      "navError": null,
+      "console": [
+        {
+          "type": "error",
+          "text": "Access to fetch at 'https://kwanpass-gateway-qns7.onrender.com/api/health' from origin 'http://127.0.0.1:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: net::ERR_FAILED"
+        }
+      ],
+      "failed": [
+        {
+          "url": "https://kwanpass-gateway-qns7.onrender.com/api/health",
+          "error": "net::ERR_FAILED"
+        }
+      ],
+      "cls": 0,
+      "lcpMs": 360,
+      "inpMs": 24,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "commuter",
+      "url": "http://127.0.0.1:5173/commuter",
+      "file": "local-390-commuter.webp",
+      "navError": null,
+      "console": [],
+      "failed": [
+        {
+          "url": "https://soroban-testnet.stellar.org/",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "cls": 0.0327,
+      "lcpMs": 392,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0327,
+          "sources": [
+            "panel cap",
+            "button xl wide jump-topup",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 1,
+          "moderate": 1,
+          "minor": 0
+        },
+        "violations": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "help": "Elements must only use permitted ARIA attributes",
+            "nodes": 1,
+            "sample": [
+              "div[aria-label=\"Loading trips\"]"
+            ]
+          },
+          {
+            "id": "landmark-unique",
+            "impact": "moderate",
+            "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+            "nodes": 1,
+            "sample": [
+              ".sidenav"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "validator",
+      "url": "http://127.0.0.1:5173/validator",
+      "file": "local-390-validator.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.1611,
+      "lcpMs": 824,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.1611,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "check"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "driver",
+      "url": "http://127.0.0.1:5173/driver",
+      "file": "local-390-driver.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0078,
+      "lcpMs": 372,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0078,
+          "sources": [
+            "LABEL",
+            "check",
+            "hint"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "ops",
+      "url": "http://127.0.0.1:5173/ops",
+      "file": "local-390-ops.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0196,
+      "lcpMs": 628,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0103,
+          "sources": [
+            "panel stack",
+            "stat",
+            "stat"
+          ]
+        },
+        {
+          "value": 0.0092,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 260,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 324,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "not-found",
+      "url": "http://127.0.0.1:5173/no-such-page",
+      "file": "local-390-not-found.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0596,
+      "lcpMs": 92,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0596,
+          "sources": [
+            "page"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "390",
+      "route": "network",
+      "url": "http://127.0.0.1:5173/commuter#network",
+      "file": "local-390-network.webp",
+      "hrefs": [
+        {
+          "text": "Fare engine",
+          "href": "https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR"
+        },
+        {
+          "text": "Taxi tariff",
+          "href": "https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5"
+        },
+        {
+          "text": "Settlement",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5"
+        },
+        {
+          "text": "KGHS asset",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE"
+        }
+      ],
+      "cls": 0.0327,
+      "lcpMs": 372,
+      "inpMs": 32,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0327,
+          "sources": [
+            "panel cap",
+            "button xl wide jump-topup",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fare engine",
+          "w": 83,
+          "h": 17
+        },
+        {
+          "name": "Taxi tariff",
+          "w": 63,
+          "h": 17
+        },
+        {
+          "name": "Settlement",
+          "w": 78,
+          "h": 17
+        },
+        {
+          "name": "KGHS asset",
+          "w": 87,
+          "h": 17
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 7,
+      "headings": [
+        {
+          "tag": "H2",
+          "text": "Network status"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Tools"
+        },
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 1,
+          "moderate": 1,
+          "minor": 1
+        },
+        "violations": [
+          {
+            "id": "aria-allowed-role",
+            "impact": "minor",
+            "help": "ARIA role should be appropriate for the element",
+            "nodes": 1,
+            "sample": [
+              "#demo-control"
+            ]
+          },
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "help": "Elements must only use permitted ARIA attributes",
+            "nodes": 1,
+            "sample": [
+              "div[aria-label=\"Loading trips\"]"
+            ]
+          },
+          {
+            "id": "landmark-unique",
+            "impact": "moderate",
+            "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+            "nodes": 1,
+            "sample": [
+              ".sidenav"
+            ]
+          }
+        ]
+      },
+      "console": [],
+      "failed": []
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "home",
+      "url": "http://127.0.0.1:5173/",
+      "file": "local-768-home.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 256,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "start",
+      "url": "http://127.0.0.1:5173/start",
+      "file": "local-768-start.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0001,
+      "lcpMs": 404,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "wallet",
+      "url": "http://127.0.0.1:5173/wallet",
+      "file": "local-768-wallet.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0001,
+      "lcpMs": 388,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "commuter",
+      "url": "http://127.0.0.1:5173/commuter",
+      "file": "local-768-commuter.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0246,
+      "lcpMs": 1644,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0245,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "validator",
+      "url": "http://127.0.0.1:5173/validator",
+      "file": "local-768-validator.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0776,
+      "lcpMs": 404,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0775,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "fold"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "driver",
+      "url": "http://127.0.0.1:5173/driver",
+      "file": "local-768-driver.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0088,
+      "lcpMs": 396,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0049,
+          "sources": [
+            "panel stack",
+            "panel stack",
+            "button secondary wide"
+          ]
+        },
+        {
+          "value": 0.0037,
+          "sources": [
+            "action-bar",
+            "LABEL",
+            "check"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "ops",
+      "url": "http://127.0.0.1:5173/ops",
+      "file": "local-768-ops.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0937,
+      "lcpMs": 1680,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        },
+        {
+          "value": 0.0184,
+          "sources": [
+            "ops-split",
+            "panel stack",
+            "stat"
+          ]
+        },
+        {
+          "value": 0.0752,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 168,
+          "h": 39
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 328,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "768",
+      "route": "not-found",
+      "url": "http://127.0.0.1:5173/no-such-page",
+      "file": "local-768-not-found.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0001,
+      "lcpMs": 440,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0.0001,
+          "sources": [
+            "testnet-flag",
+            "#text"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "fixed",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 0,
+        "h": 0
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": null
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "home",
+      "url": "http://127.0.0.1:5173/",
+      "file": "local-1440-home.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 608,
+      "inpMs": 0,
+      "shifts": [],
+      "overflow": 0,
+      "sidenavPosition": null,
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": null,
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 171,
+          "h": 42
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Fares",
+          "w": 38,
+          "h": 44
+        },
+        {
+          "name": "FAQ",
+          "w": 29,
+          "h": 44
+        },
+        {
+          "name": "Card",
+          "w": 33,
+          "h": 44
+        },
+        {
+          "name": "Driver",
+          "w": 42,
+          "h": 44
+        }
+      ],
+      "smallTargetCount": 8,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus, train, and taxi on a single balance."
+        },
+        {
+          "tag": "H2",
+          "text": "Fares"
+        },
+        {
+          "tag": "H2",
+          "text": "How it works"
+        },
+        {
+          "tag": "H3",
+          "text": "Add money"
+        },
+        {
+          "tag": "H3",
+          "text": "Tap within the cap"
+        },
+        {
+          "tag": "H3",
+          "text": "Pay the driver"
+        },
+        {
+          "tag": "H2",
+          "text": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "tag": "H2",
+          "text": "Bus, then train, within the hour."
+        },
+        {
+          "tag": "H2",
+          "text": "Trust and security"
+        },
+        {
+          "tag": "H3",
+          "text": "Fare rules stay on the network"
+        },
+        {
+          "tag": "H3",
+          "text": "Every charge can be opened"
+        },
+        {
+          "tag": "H3",
+          "text": "A lost card can be stopped"
+        },
+        {
+          "tag": "H3",
+          "text": "A quiet signal still works"
+        },
+        {
+          "tag": "H2",
+          "text": "Questions"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What is KwanPass?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "How does the daily cap work?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "When is the train half fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Does a taxi use the cap?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Who receives a fare?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Where do I check a charge?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "What if the bus has no signal?"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Is this a bank balance?"
+        },
+        {
+          "tag": "H2",
+          "text": "Get started"
+        }
+      ],
+      "nav": [
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "How it works",
+          "href": "#how"
+        },
+        {
+          "text": "Fares",
+          "href": "#fares"
+        },
+        {
+          "text": "Security",
+          "href": "#security"
+        },
+        {
+          "text": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "text": "Card",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validator",
+          "href": "/validator"
+        },
+        {
+          "text": "Driver",
+          "href": "/driver"
+        },
+        {
+          "text": "Operations",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "fares",
+          "heading": "Fares"
+        },
+        {
+          "id": "how",
+          "heading": "How it works"
+        },
+        {
+          "id": "cap-story",
+          "heading": "GHS 20 for bus and train. Then it stops."
+        },
+        {
+          "id": "security",
+          "heading": "Trust and security"
+        },
+        {
+          "id": "faq",
+          "heading": "Questions"
+        },
+        {
+          "id": "",
+          "heading": "Get started"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus, train, and taxi on a single balance.",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "start",
+      "url": "http://127.0.0.1:5173/start",
+      "file": "local-1440-start.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 432,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Get your KwanPass"
+        },
+        {
+          "tag": "H2",
+          "text": "Create your passkey wallet"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Create your passkey wallet"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Get your KwanPass",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "wallet",
+      "url": "http://127.0.0.1:5173/wallet",
+      "file": "local-1440-wallet.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 400,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your KwanPass wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Passkey wallet"
+        },
+        {
+          "tag": "H2",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up with mobile money or card"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Passkey wallet"
+        },
+        {
+          "id": "",
+          "heading": "Your card"
+        },
+        {
+          "id": "",
+          "heading": "Top up with mobile money or card"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your KwanPass wallet",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "commuter",
+      "url": "http://127.0.0.1:5173/commuter",
+      "file": "local-1440-commuter.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0097,
+      "lcpMs": 1656,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        },
+        {
+          "value": 0.0097,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 3,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 1,
+          "moderate": 1,
+          "minor": 0
+        },
+        "violations": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "help": "Elements must only use permitted ARIA attributes",
+            "nodes": 1,
+            "sample": [
+              "div[aria-label=\"Loading trips\"]"
+            ]
+          },
+          {
+            "id": "landmark-unique",
+            "impact": "moderate",
+            "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+            "nodes": 1,
+            "sample": [
+              ".sidenav"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "validator",
+      "url": "http://127.0.0.1:5173/validator",
+      "file": "local-1440-validator.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0447,
+      "lcpMs": 396,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        },
+        {
+          "value": 0.0447,
+          "sources": [
+            "segment big",
+            "LABEL",
+            "button xl wide"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 6,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Bus tap"
+        },
+        {
+          "tag": "H2",
+          "text": "This phone isn't a registered validator yet"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Trip distance"
+        },
+        {
+          "tag": "H2",
+          "text": "Outbox 0 pending"
+        },
+        {
+          "tag": "H2",
+          "text": "Offline"
+        },
+        {
+          "tag": "H2",
+          "text": "Tap with this phone"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Advanced"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "This phone isn't a registered validator yet"
+        },
+        {
+          "id": "",
+          "heading": "Outbox 0 pending"
+        },
+        {
+          "id": "",
+          "heading": "Offline"
+        },
+        {
+          "id": "",
+          "heading": "Tap with this phone"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Bus tap",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "driver",
+      "url": "http://127.0.0.1:5173/driver",
+      "file": "local-1440-driver.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.0058,
+      "lcpMs": 396,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        },
+        {
+          "value": 0.0058,
+          "sources": [
+            "panel stack",
+            "panel stack",
+            "button secondary wide"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 4,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Taxi meter"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Meter controls"
+        },
+        {
+          "tag": "H2",
+          "text": "Driver sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Earnings"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "",
+          "heading": "Driver sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Earnings"
+        },
+        {
+          "id": "",
+          "heading": "Settlement"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Taxi meter",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "ops",
+      "url": "http://127.0.0.1:5173/ops",
+      "file": "local-1440-ops.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0.059,
+      "lcpMs": 1724,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        },
+        {
+          "value": 0.0133,
+          "sources": [
+            "ops-split",
+            "panel stack"
+          ]
+        },
+        {
+          "value": 0.0457,
+          "sources": [
+            "ops-split"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 210,
+          "h": 20
+        },
+        {
+          "name": "5a987bd4…6cc937 on Stellar Expert",
+          "w": 210,
+          "h": 20
+        },
+        {
+          "name": "5957c2b0…2e3b7b on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "f88a3ed9…b5cf8d on Stellar Expert",
+          "w": 204,
+          "h": 20
+        },
+        {
+          "name": "62d69030…02303b on Stellar Expert",
+          "w": 213,
+          "h": 20
+        },
+        {
+          "name": "eb57f9ef…ad8144 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "631e4bc2…a36889 on Stellar Expert",
+          "w": 211,
+          "h": 20
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 207,
+          "h": 20
+        },
+        {
+          "name": "021f6855…58aaac on Stellar Expert",
+          "w": 207,
+          "h": 20
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "f919ddcf…5e86a7 on Stellar Expert",
+          "w": 202,
+          "h": 20
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 213,
+          "h": 15
+        },
+        {
+          "name": "5a987bd4…c937 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "631e4bc2…6889 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "021f6855…aaac on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "f919ddcf…86a7 on Stellar Expert",
+          "w": 524,
+          "h": 21
+        },
+        {
+          "name": "INPUT",
+          "w": 22,
+          "h": 22
+        }
+      ],
+      "smallTargetCount": 21,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Today"
+        },
+        {
+          "tag": "H2",
+          "text": "Last 7 days"
+        },
+        {
+          "tag": "H2",
+          "text": "Event feed"
+        },
+        {
+          "tag": "H2",
+          "text": "Pending settlement"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator cash out"
+        },
+        {
+          "tag": "H2",
+          "text": "Operator sign-in"
+        },
+        {
+          "tag": "H2",
+          "text": "Settlement split"
+        },
+        {
+          "tag": "H2",
+          "text": "Admin settings"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Fares and cap"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Taxi tariff"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Validator"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Split"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Card block"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Operator withdraw"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": "Last 7 days"
+        },
+        {
+          "id": "",
+          "heading": "Event feed"
+        },
+        {
+          "id": "",
+          "heading": "Pending settlement"
+        },
+        {
+          "id": "",
+          "heading": "Operator cash out"
+        },
+        {
+          "id": "",
+          "heading": "Operator sign-in"
+        },
+        {
+          "id": "",
+          "heading": "Settlement split"
+        },
+        {
+          "id": "",
+          "heading": "Admin settings"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Today",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "not-found",
+      "url": "http://127.0.0.1:5173/no-such-page",
+      "file": "local-1440-not-found.webp",
+      "navError": null,
+      "console": [],
+      "failed": [],
+      "cls": 0,
+      "lcpMs": 452,
+      "inpMs": 0,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        }
+      ],
+      "smallTargetCount": 2,
+      "headings": [
+        {
+          "tag": "H1",
+          "text": "Page not found"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [],
+      "title": "KwanPass",
+      "h1": "Page not found",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 0,
+          "moderate": 0,
+          "minor": 0
+        },
+        "violations": []
+      }
+    },
+    {
+      "origin": "local",
+      "viewport": "1440",
+      "route": "network",
+      "url": "http://127.0.0.1:5173/commuter#network",
+      "file": "local-1440-network.webp",
+      "hrefs": [
+        {
+          "text": "Fare engine",
+          "href": "https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR"
+        },
+        {
+          "text": "Taxi tariff",
+          "href": "https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5"
+        },
+        {
+          "text": "Settlement",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5"
+        },
+        {
+          "text": "KGHS asset",
+          "href": "https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE"
+        }
+      ],
+      "cls": 0.0097,
+      "lcpMs": 404,
+      "inpMs": 64,
+      "shifts": [
+        {
+          "value": 0,
+          "sources": [
+            "#text",
+            ""
+          ]
+        },
+        {
+          "value": 0.0097,
+          "sources": [
+            "panel cap",
+            "transfer-callout",
+            "button secondary wide show-code"
+          ]
+        }
+      ],
+      "overflow": 0,
+      "sidenavPosition": "relative",
+      "brand": {
+        "text": "KwanPass",
+        "clipped": false,
+        "offscreen": false,
+        "w": 119,
+        "h": 19
+      },
+      "flag": {
+        "text": "Running on Stellar Testnet",
+        "clipped": false,
+        "offscreen": false,
+        "w": 215,
+        "h": 32
+      },
+      "smallTargets": [
+        {
+          "name": "Skip to content",
+          "w": 152,
+          "h": 40
+        },
+        {
+          "name": "KKwanPassAccra",
+          "w": 215,
+          "h": 42
+        },
+        {
+          "name": "Fare engine",
+          "w": 83,
+          "h": 17
+        },
+        {
+          "name": "Taxi tariff",
+          "w": 63,
+          "h": 17
+        },
+        {
+          "name": "Settlement",
+          "w": 78,
+          "h": 17
+        },
+        {
+          "name": "KGHS asset",
+          "w": 87,
+          "h": 17
+        },
+        {
+          "name": "Home",
+          "w": 40,
+          "h": 21
+        }
+      ],
+      "smallTargetCount": 7,
+      "headings": [
+        {
+          "tag": "H2",
+          "text": "Network status"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Tools"
+        },
+        {
+          "tag": "H1",
+          "text": "Your card"
+        },
+        {
+          "tag": "H2",
+          "text": "Transfer discount applied by the contract"
+        },
+        {
+          "tag": "SUMMARY",
+          "text": "Use another card"
+        },
+        {
+          "tag": "H2",
+          "text": "Top up"
+        },
+        {
+          "tag": "H2",
+          "text": "Trips"
+        }
+      ],
+      "nav": [
+        {
+          "text": "Ride",
+          "href": "/commuter"
+        },
+        {
+          "text": "Validate",
+          "href": "/validator"
+        },
+        {
+          "text": "Drive",
+          "href": "/driver"
+        },
+        {
+          "text": "Operate",
+          "href": "/ops"
+        }
+      ],
+      "sections": [
+        {
+          "id": "",
+          "heading": ""
+        },
+        {
+          "id": "top-up",
+          "heading": "Top up"
+        },
+        {
+          "id": "",
+          "heading": "Trips"
+        }
+      ],
+      "title": "KwanPass",
+      "h1": "Your card",
+      "axe": {
+        "counts": {
+          "critical": 0,
+          "serious": 1,
+          "moderate": 1,
+          "minor": 1
+        },
+        "violations": [
+          {
+            "id": "aria-allowed-role",
+            "impact": "minor",
+            "help": "ARIA role should be appropriate for the element",
+            "nodes": 1,
+            "sample": [
+              "#demo-control"
+            ]
+          },
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "help": "Elements must only use permitted ARIA attributes",
+            "nodes": 1,
+            "sample": [
+              "div[aria-label=\"Loading trips\"]"
+            ]
+          },
+          {
+            "id": "landmark-unique",
+            "impact": "moderate",
+            "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+            "nodes": 1,
+            "sample": [
+              ".sidenav"
+            ]
+          }
+        ]
+      },
+      "console": [],
+      "failed": []
+    }
+  ],
+  "states": [
+    {
+      "name": "empty-commuter",
+      "file": null,
+      "text": "",
+      "notes": [
+        "TimeoutError: locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByText('No trips in the last 7 days') to be visible\n"
+      ]
+    },
+    {
+      "name": "loading-commuter",
+      "file": "local-390-state-loading-commuter.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nCard\nYour card\n\nYour balance, today's cap, and every trip on this card.\n\nNew to KwanPass? Get your own card: a passkey wallet, a card linked to it, and a first top-up in about two minutes.\n\nGet your card\nKwanPass\n\nBalance\n\n1001\n\nTap to present. Bus and train share GHS 20.00 today.\n\nReady to tap\n\nWaking the network. The card balance is on Testnet, and the first read after a quiet period can take about a minute.\n\nTop up\nShow card code\n\nBus and train today\n\nBus and train share a daily cap. A taxi is charged in full and does not use this cap.\n\nBus to train\n\nTransfer discount applied by the contract\n\nTap a bus, then a train within the hour. The fare contract charges half the train fare. This phone does not calculate it.\n\nBus and train share a GHS 20 cap. A taxi is charged in full and does not use that cap.\n\nUse another card\nTop up\n\nAdd money with MoMo or card through the KwanPass anchor (Stellar SEP-24). The balance updates when the payment is confirmed on-chain.\n\n20\nGHS\n50\nGHS\n100\nGHS\nAdd GHS 50\nTrips",
+      "notes": []
+    },
+    {
+      "name": "error-commuter",
+      "file": "local-390-state-error-commuter.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nCard\nYour card\n\nYour balance, today's cap, and every trip on this card.\n\nNew to KwanPass? Get your own card: a passkey wallet, a card linked to it, and a first top-up in about two minutes.\n\nGet your card\nKwanPass\n\nBalance\n\nUnavailable\n\n1001\n\nTap to present. Bus and train share GHS 20.00 today.\n\nReady to tap\n\n!\nBalance is unavailable right now. The card number is still valid.\n\nTop up\nShow card code\n\nBus and train today\n\nBus and train share a daily cap. A taxi is charged in full and does not use this cap.\n\nBus to train\n\nTransfer discount applied by the contract\n\nTap a bus, then a train within the hour. The fare contract charges half the train fare. This phone does not calculate it.\n\nBus and train share a GHS 20 cap. A taxi is charged in full and does not use that cap.\n\nUse another card\nTop up\n\nAdd money with MoMo or card through the KwanPass anchor (Stellar SEP-24). The balance updates when the payment is confirmed on-chain.\n\n20\nGHS\n50\nGHS\n100\nGHS\nAdd GHS 50\nTrips\n\nNo trips in the last 7 days\n\nAdd money, then show the card code on the bus, the train, or in a taxi. Each fare opens as",
+      "notes": [
+        "Failed to load resource: net::ERR_FAILED",
+        "Failed to load resource: net::ERR_FAILED",
+        "Failed to load resource: net::ERR_FAILED",
+        "Failed to load resource: net::ERR_FAILED",
+        "Failed to load resource: net::ERR_FAILED"
+      ]
+    },
+    {
+      "name": "offline-validator",
+      "file": "local-390-state-offline-validator.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nValidator\nBus tap\n\nCharge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns.\n\nOffline\n\nThis phone isn't a registered validator yet\n\nA validator is a phone the operator trusts to charge fares. Register this phone once and it can start taking taps.\n\nDevice key GAVVUY…26AC5T\n\nCopy device key for an operator\nBus\nGHS 5.00\nTrain\nGHS 8.00\n\nA train within an hour of a bus on this card is GHS 4.00.\n\nCard number\nQueue tap\nTestnet demo mode\nOffline mode\nTrip distance\n\nA charge shows the fare, any transfer discount, the cap still left, and a Stellar Expert link.\n\nOutbox 0 pending\n\nNo taps stored on this phone.\n\nQueued taps wait here until the network returns, then sync as one batch.\n\nSync batch\nRe-sync last batch\nOffline\n\nSave balances for cards you expect to see, while you have signal.\n\nCard numbers\nSave offline cards\n\nNo offline cards saved yet.\n\nScan card QR\nTap with this phone\n\nThis phone signs taps with its own device key and pays no network fee: the KwanPass relay sponsors it. Device GAVVUY…AC5T.\n\ni\nThis phone isn't a registe",
+      "notes": []
+    },
+    {
+      "name": "pending-validator",
+      "file": "local-390-state-pending-validator.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nValidator\nBus tap\n\nCharge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns.\n\nOffline\n\nThis phone isn't a registered validator yet\n\nA validator is a phone the operator trusts to charge fares. Register this phone once and it can start taking taps.\n\nDevice key GAFEW7…IQO7TK\n\nCopy device key for an operator\nBus\nGHS 5.00\nTrain\nGHS 8.00\n\nA train within an hour of a bus on this card is GHS 4.00.\n\nCard number\nQueue tap\nTestnet demo mode\n\nPresents the card this browser already created. It does not open on the public card and it does not charge a number you type.\n\nPresent the card on this browser\nOffline mode\nTrip distance\n!\nTap rejected\n\nRefresh the snapshot while online before going offline.\n\nDone\nOutbox 0 pending\n\nNo taps stored on this phone.\n\nQueued taps wait here until the network returns, then sync as one batch.\n\nSync batch\nRe-sync last batch\nOffline\n\nSave balances for cards you expect to see, while you have signal.\n\nCard numbers\nSave offline cards\n\nNo offline cards saved yet.\n\nScan card QR\nTap with this phone\n\nThis phone",
+      "notes": []
+    },
+    {
+      "name": "wallet-not-installed",
+      "file": "local-390-state-wallet-not-installed.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nDriver\nTaxi meter\n\nThe meter prices the trip. Ending it charges the card and pays the driver in the same transaction.\n\nIdle\nDistance\n0.00 km\nWaiting\n0m 0s\n\nFare\n\nGHS 10.00\n\nLive fare from the network.\n\nThe meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.\n\nThe fare comes off the card in full. The GHS 20 cap is for bus and train only.\n\nTestnet demo mode\nCard number\nSign in to charge GHS 10.00\n3.2 km · 4 min wait\nMeter controls\nDriver sign-in\n\nUse a passkey on this device: your fingerprint, face, or screen lock. No seed phrase, no XLM. KwanPass pays the network fee on Testnet.\n\nSign in with passkey\nNew here? Create a passkey wallet\nOpening wallets…\nEarnings\n\nSign in to see what you earned in the last 7 days. Earnings are read from the settlement contract for your wallet.\n\nSettlement\nPending\n—\nWithdrawn, 7 days\n—\nWithdraw\n\nWithdraw sends KGHS on-chain to your wallet. Turning KGHS into cedis needs a licensed off-ramp partner, which is not available on Testnet.\n\nConnect Wallet\n\nAlbedo\n\nxBull\n\nGHOSTSIG\n\nVarial\n\nInstall\n\nFordefi\n\nInstall\n\nRabet\n\nInstall\n\nLOBSTR\n\nInstal",
+      "notes": []
+    },
+    {
+      "name": "rejected-passkey",
+      "file": "local-390-state-rejected-passkey.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nStart\nGet your KwanPass\n\nThree steps, about two minutes: a passkey wallet, a card that belongs to it, and your first top-up.\n\nSTELLAR TESTNET\n\nNo real money moves, and every step is a real Testnet transaction. To pay, use Paystack's test MoMo number 055 123 4987 or test card 4084 0840 8408 4081 (any future expiry, CVV 408).\n\n1\nPasskey wallet\nNow\n, current step\n2\nCard\nNext\n3\nFirst top-up\nNext\n\nStep 1 of 3\n\nCreate your passkey wallet\n\nYour phone's fingerprint, face, or screen lock becomes the key to your money. There's no seed phrase to write down and no password to forget.\n\nThe key stays on this device. KwanPass never sees it.\nA smart wallet on Stellar that only your passkey can move.\nKwanPass pays the network fee, so you never need XLM.\nYour first name (optional)\n\nIt labels the passkey on this phone. It isn't stored on-chain.\n\nCreate passkey wallet\nI already have a KwanPass passkey\n\n!\n127.0.0.1 is an invalid domain",
+      "notes": []
+    },
+    {
+      "name": "ops-open",
+      "file": "local-390-state-ops-open.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nOperations\nToday\n\nTaps, fares, and what has settled on the network.\n\nUpdated 11:48:09 PM\n\nRefresh\nRevenue today\nGHS 24.60\nBus taps\n2\nTrain taps\n1\nTaxi trips\n1\nDiscounts\n1 · GHS 4.00\nOperator credited\nGHS 13.65\nDriver credited\nGHS 10.34\nUnion + platform\nGHS 0.62\nLast 7 days\nGHS 24.60\n4 paid fares in the last 7 days\nMon\nMon 23 Nov: GHS 0.00, 0 trips\nTue\nTue 24 Nov: GHS 0.00, 0 trips\nWed\nWed 25 Nov: GHS 0.00, 0 trips\nThu\nThu 26 Nov: GHS 0.00, 0 trips\nFri\nFri 27 Nov: GHS 0.00, 0 trips\nSat\nYesterday: GHS 0.00, 0 trips\n24\nToday\nToday: GHS 24.60, 4 trips\n\nBus and train taps plus taxi trips, by UTC day, read from the fare contracts. Whole cedis shown on the bars.\n\nEvent feed\nOperator accrual\n06:52 UTC\nGHS 5.00\n5a987bd4…6cc937 on Stellar Expert\nBus tap · card 1001\n06:52 UTC\nGHS 5.00\n5a987bd4…6cc937 on Stellar Expert\nWithdraw\n06:28 UTC\nGHS 0.29\n5957c2b0…2e3b7b on Stellar Expert\nWithdraw\n06:28 UTC\nGHS 0.20\nf88a3ed9…b5cf8d on Stellar Expert\nWithdraw\n06:28 UTC\nGHS 8.78\n62d69030…02303b on Stellar Expert\nWithdraw\n06:27 UTC\nGHS 10.34\neb57f9ef…ad8144 on Stellar Expert\nInstant payout\n06:27 UTC\nGHS ",
+      "notes": []
+    },
+    {
+      "name": "demo-driver",
+      "file": "local-390-state-demo-driver.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nDriver\nTaxi meter\n\nThe meter prices the trip. Ending it charges the card and pays the driver in the same transaction.\n\nIdle\nDistance\n0.00 km\nWaiting\n0m 0s\n\nFare\n\nGHS 10.00\n\nLive fare from the network.\n\nThe meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.\n\nThe fare comes off the card in full. The GHS 20 cap is for bus and train only.\n\nTestnet demo mode\nCard number\nSign in to charge GHS 10.00\n3.2 km · 4 min wait\nMeter controls\nDriver sign-in\n\nUse a passkey on this device: your fingerprint, face, or screen lock. No seed phrase, no XLM. KwanPass pays the network fee on Testnet.\n\nSign in with passkey\nNew here? Create a passkey wallet\nUse a Stellar wallet instead\nEarnings\n\nSign in to see what you earned in the last 7 days. Earnings are read from the settlement contract for your wallet.\n\nSettlement\nPending\n—\nWithdrawn, 7 days\n—\nWithdraw\n\nWithdraw sends KGHS on-chain to your wallet. Turning KGHS into cedis needs a licensed off-ramp partner, which is not available on Testnet.",
+      "notes": []
+    },
+    {
+      "name": "preview-wallet",
+      "file": "local-390-state-preview-wallet.webp",
+      "text": "Skip to content\nRide\nValidate\nDrive\nOperate\nK\nKwanPass\nAccra\n\nRunning on Stellar Testnet\n\nNetwork\nHome\nWallet\nYour KwanPass wallet\n\nA passkey wallet that owns your card on Stellar. No seed phrase, no XLM needed: KwanPass sponsors the network fees.\n\nPasskey wallet\n\nWallet CCVRN7…AUTPED\n\nSign out on this device\nYour card\nCard number\nScan card QR\nBalance\nKGHS 4.25\nOwner\nThis wallet\nStatus\nActive\nRecovery address\n\nOps can refund this card only to this address. Save it before the card is frozen.\n\nSave recovery address\nFreeze lost card\nMove balance to my wallet (KGHS)\nMove to wallet\nTop up with mobile money or card\n\nPaid through the KwanPass anchor (Stellar SEP-24). The anchor sends KGHS on Stellar and your card is credited once, even if a payment notice repeats.\n\nAmount to add (KGHS)\nTop up\n\n1 KGHS = GHS 1",
+      "notes": []
+    }
+  ],
+  "finished": "2026-11-29T23:48:15.597Z"
+}
