@@ -3,6 +3,8 @@ import type { KwanpassClients } from "@kwanpass/clients";
 
 function base(clients: KwanpassClients): string {
   if (!clients.config.gateway) throw new Error("The KwanPass gateway is not configured for this network.");
+  // Vite proxies /api in dev, so the page and the gateway share an origin.
+  if (import.meta.env.DEV && import.meta.env.MODE !== "test" && import.meta.env.VITE_GATEWAY_PROXY !== "0") return "";
   return clients.config.gateway.url.replace(/\/$/, "");
 }
 
@@ -41,4 +43,44 @@ export function topUpStatus(clients: KwanpassClients, id: string) {
 
 export function relayEndpoint(clients: KwanpassClients): string {
   return `${base(clients)}/api/relay`;
+}
+
+/** A virtual Testnet card, bound on-chain to a new rider's passkey wallet. One per wallet. */
+export function issueCard(clients: KwanpassClients, owner: string) {
+  return call<{ hash?: string; card: string; owner: string; reused?: boolean }>(`${base(clients)}/api/cards/issue`, {
+    method: "POST",
+    body: JSON.stringify({ owner }),
+  });
+}
+
+/** Ask the back office to grant the scoped ops role to this passkey wallet (invite code). */
+export function enrolOps(clients: KwanpassClients, owner: string, code: string) {
+  return call<{ hash: string; owner: string }>(`${base(clients)}/api/ops/enrol`, {
+    method: "POST",
+    body: JSON.stringify({ owner, code }),
+  });
+}
+
+export interface ValidatorStatus {
+  address: string;
+  registered: boolean;
+  active: boolean;
+  operator: string | null;
+  /** null when the gateway cannot create accounts (enrolment closed). */
+  accountExists: boolean | null;
+  enrolmentOpen: boolean;
+  ready: boolean;
+}
+
+/** Is this phone's device key registered with FareEngine and does it have a ledger account? */
+export function validatorStatus(clients: KwanpassClients, address: string) {
+  return call<ValidatorStatus>(`${base(clients)}/api/validators/status?address=${encodeURIComponent(address)}`);
+}
+
+/** Register this phone as a demo validator and create its device account (idempotent). */
+export function enrolValidator(clients: KwanpassClients, address: string) {
+  return call<{ address: string; registered: boolean; accountCreated: boolean; already?: boolean }>(`${base(clients)}/api/validators/enrol`, {
+    method: "POST",
+    body: JSON.stringify({ address }),
+  });
 }

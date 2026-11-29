@@ -1,5 +1,5 @@
 items:
-  # KGHS: KwanPass's Ghana-cedi stored-value test asset (1 KGHS = GH₵1 held in the PSP float).
+  # KGHS: KwanPass's Ghana-cedi stored-value test asset (1 KGHS = GHS 1 held in the PSP float).
   - id: stellar:KGHS:${KGHS_ISSUER}
     distribution_account: ${DISTRIBUTION_ACCOUNT}
     significant_decimals: 2
@@ -12,8 +12,9 @@ items:
         methods:
           - mobile_money
           - card
+      # Rendered by the anchor start scripts. true only when PAYSTACK_SECRET_KEY is sk_test_ and ISSUER_SECRET is set.
       withdraw:
-        enabled: true
+        enabled: __WITHDRAW_ENABLED__
         min_amount: 1
         max_amount: 1000
         methods:

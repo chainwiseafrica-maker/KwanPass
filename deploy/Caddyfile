@@ -1,0 +1,30 @@
+# Caddy gets and renews the HTTPS certificate on its own (Let's Encrypt / ZeroSSL).
+# PUBLIC_HOST is a domain you own, or <ip-with-dashes>.sslip.io (free, no signup).
+# Only 80 and 443 are published by docker-compose.prod.yml. The Platform API (8085),
+# Postgres and Kafka have no published ports at all.
+{$PUBLIC_HOST} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Our business server: SEP-24 interactive page, Paystack checkout steps, webhook.
+	@biz path /sep24/interactive /sep24/assets/archivo.woff2 /sep24/assets/icon.svg /sep24/resume /sep24/pay /sep24/otp /sep24/status /sep24/more_info /paystack/webhook
+	handle @biz {
+		reverse_proxy anchor:8092
+	}
+
+	# KwanPass gateway: fee relay, card binding, SEP-24 wallet client. The web app calls <host>/gw/api/...
+	handle_path /gw/* {
+		reverse_proxy gateway:8790
+	}
+
+	# Everything else is the Stellar Anchor Platform SEP server:
+	# /.well-known/stellar.toml, /auth (SEP-10), /sep45/auth, /sep24/info and /sep24/transactions.
+	handle {
+		reverse_proxy platform:8080
+	}
+}

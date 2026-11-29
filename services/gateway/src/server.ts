@@ -1,9 +1,11 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { Keypair, nativeToScVal, scValToNative, StrKey } from "@stellar/stellar-sdk";
+import { Keypair, nativeToScVal, scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
 import { keypairAuthSigner, parseCardId, parseGhs, prepareSponsoredCall, signSponsoredCall } from "@kwanpass/clients";
 import { z } from "zod";
-import { verifyCardProof } from "./cards.js";
+import { IssuedCards, randomVirtualCard, verifyCardProof } from "./cards.js";
 import type { Submitter } from "./channels.js";
+import type { AccountBootstrap } from "./accounts.js";
 import { checkHostFunction, type RelayPolicy, type WasmLookup } from "./policy.js";
 import { discoverAnchor, getSep24Transaction, sep10Token, startInteractiveDeposit, type AnchorInfo } from "./sep24.js";
 
@@ -24,6 +26,43 @@ export interface GatewayDeps {
   anchorHomeDomain?: string;
   kghs: { code: string; issuer: string };
   relayPerMinute?: number;
+  /**
+   * Reverse-proxy hops in front of this process that append to X-Forwarded-For (Render = 2: Cloudflare edge + the client it saw).
+   * The client IP is the entry that many places from the RIGHT, so a client cannot choose its own key
+   * by sending its own header. 0 = ignore X-Forwarded-For and use the socket address.
+   */
+  trustProxyHops?: number;
+  /** Sponsored smart-account deploys per IP per day. */
+  deployPerDay?: number;
+  /** Where issued virtual cards are remembered (one per wallet). */
+  issuedCardsPath?: string;
+  /** Virtual cards per IP per hour. */
+  issuePerHour?: number;
+  /**
+   * Invite code that lets a passkey wallet take the scoped on-chain ops role
+   * (FareEngine.set_ops). Unset = only scripts/grant-ops-role.sh on the box can grant it.
+   */
+  opsInviteCode?: string;
+  /**
+   * Public validator self-enrolment. Off unless an admin sets this explicitly.
+   * A configured operator and funder are not enough: `enrolmentOpen` stays false
+   * and POST /api/validators/enrol returns 503.
+   */
+  enrolmentEnabled?: boolean;
+  /**
+   * Operator the admin key registers a phone for, when enrolment is enabled.
+   * `accounts` creates the phone's ledger account.
+   */
+  demoOperator?: string;
+  accounts?: AccountBootstrap;
+  /** Test hook: replaces the on-chain FareEngine.validator read. */
+  readValidator?: (address: string) => Promise<{ operator: string; active: boolean } | null>;
+  /** Enrolments per IP per hour. */
+  enrolPerHour?: number;
+  /** Enrolments per day across everyone. */
+  enrolPerDay?: number;
+  /** Test hook: pick the next virtual card id. */
+  nextCard?: () => bigint;
   log?: (event: string, data: Record<string, unknown>) => void;
 }
 
@@ -37,6 +76,19 @@ const bindSchema = z.object({
   card: z.union([z.string(), z.number()]),
   owner: z.string().refine((v) => StrKey.isValidContract(v) || StrKey.isValidEd25519PublicKey(v), "owner must be a C… or G… address"),
   proof: z.string().regex(/^[0-9a-f]{32}$/, "proof must be 32 hex characters"),
+});
+
+const issueSchema = z.object({
+  owner: z.string().refine((v) => StrKey.isValidContract(v), "owner must be a passkey wallet (C… address)"),
+});
+
+const enrolSchema = z.object({
+  owner: z.string().refine((v) => StrKey.isValidContract(v), "owner must be a passkey wallet (C… address)"),
+  code: z.string().min(1).max(128),
+});
+
+const validatorAddressSchema = z.object({
+  address: z.string().refine((v) => StrKey.isValidEd25519PublicKey(v), "address must be a G… account"),
 });
 
 const topupSchema = z.object({
@@ -69,11 +121,95 @@ function send(res: ServerResponse, status: number, body: unknown, origin?: strin
   res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
+/**
+ * Client IP for rate limiting. Equivalent of Express `trust proxy = hops`: proxies append the address
+ * they saw, so the left-most entries are client-controlled and only the last `hops` entries can be trusted.
+ */
+export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, hops = 2): string {
+  const socketIp = req.socket.remoteAddress ?? "?";
+  if (hops <= 0) return socketIp;
+  const raw = req.headers["x-forwarded-for"];
+  const list = (Array.isArray(raw) ? raw.join(",") : raw ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (list.length < hops) return socketIp;
+  return list[list.length - hops];
+}
+
 export function createGateway(deps: GatewayDeps): Server {
   const log = deps.log ?? ((event, data) => console.log(JSON.stringify({ event, ...data })));
   const perMinute = deps.relayPerMinute ?? 30;
   const hits = new Map<string, number[]>();
   const origins = new Set(deps.allowedOrigins);
+  const issued = new IssuedCards(deps.issuedCardsPath);
+  const issueHits = new Map<string, number[]>();
+  const deployHits = new Map<string, number[]>();
+  function deployLimited(ip: string): boolean {
+    const now = Date.now();
+    const list = (deployHits.get(ip) ?? []).filter((t) => now - t < 86_400_000);
+    if (list.length >= (deps.deployPerDay ?? 25)) return true;
+    list.push(now);
+    deployHits.set(ip, list);
+    return false;
+  }
+  function issueLimited(ip: string, max = deps.issuePerHour ?? 5): boolean {
+    const now = Date.now();
+    const list = (issueHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+    if (list.length >= max) return true;
+    list.push(now);
+    issueHits.set(ip, list);
+    return false;
+  }
+
+  const enrolDay: number[] = [];
+  function enrolDayLimited(): boolean {
+    const now = Date.now();
+    while (enrolDay.length && now - enrolDay[0] > 86_400_000) enrolDay.shift();
+    if (enrolDay.length >= (deps.enrolPerDay ?? 200)) return true;
+    enrolDay.push(now);
+    return false;
+  }
+
+  /** The device's on-chain registration, or null when FareEngine has never heard of it. */
+  async function readValidator(address: string): Promise<{ operator: string; active: boolean } | null> {
+    if (deps.readValidator) return deps.readValidator(address);
+    try {
+      const v = (await readFare("validator", [nativeToScVal(address, { type: "address" })])) as { operator?: string; active?: boolean } | null;
+      return v ? { operator: String(v.operator), active: Boolean(v.active) } : null;
+    } catch (e) {
+      if (/#9\b|NotRegistered/.test(e instanceof Error ? e.message : String(e))) return null;
+      throw e;
+    }
+  }
+
+  async function readFare(method: string, args: xdr.ScVal[]): Promise<unknown> {
+    const call = await prepareSponsoredCall({
+      rpcUrl: deps.rpcUrl,
+      networkPassphrase: deps.networkPassphrase,
+      simSource: deps.simSource,
+      contractId: deps.fareEngine,
+      method,
+      args,
+    });
+    return call.retval ? scValToNative(call.retval) : null;
+  }
+
+  /** bind_card(admin, card, owner), signed by the back-office key, fee paid by the relay. */
+  async function bindTo(card: bigint, owner: string) {
+    const admin = Keypair.fromSecret(deps.adminSecret!);
+    const call = await prepareSponsoredCall({
+      rpcUrl: deps.rpcUrl,
+      networkPassphrase: deps.networkPassphrase,
+      simSource: deps.simSource,
+      contractId: deps.fareEngine,
+      method: "bind_card",
+      args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(card, { type: "u64" }), nativeToScVal(owner, { type: "address" })],
+    });
+    const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret!, deps.networkPassphrase) });
+    return deps.submitter.submit(call.func, auth);
+  }
+
   let anchorCache: { info: AnchorInfo; token: string; at: number } | null = null;
 
   function limited(ip: string): boolean {
@@ -81,6 +217,7 @@ export function createGateway(deps: GatewayDeps): Server {
     const list = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
     list.push(now);
     hits.set(ip, list);
+    if (list.length === perMinute + 1) log("rate_limited", { ip });
     return list.length > perMinute;
   }
 
@@ -94,10 +231,10 @@ export function createGateway(deps: GatewayDeps): Server {
   }
 
   async function route(req: IncomingMessage, url: URL): Promise<[number, unknown]> {
-    const ip = (req.headers["x-forwarded-for"]?.toString().split(",")[0] ?? req.socket.remoteAddress ?? "?").trim();
+    const ip = clientIp(req, deps.trustProxyHops ?? 2);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return [200, { ok: true, relay: true, bind: Boolean(deps.adminSecret && deps.cardProofSecret), sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret), simSource: deps.simSource }];
+      return [200, { ok: true, relay: true, bind: Boolean(deps.adminSecret && deps.cardProofSecret), issue: Boolean(deps.adminSecret && deps.cardProofSecret), opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode), sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret), simSource: deps.simSource }];
     }
 
     // Fee-sponsored relay. Same request/response shape as the Smart Account Kit relayer proxy.
@@ -107,6 +244,7 @@ export function createGateway(deps: GatewayDeps): Server {
       if (body.xdr) throw new HttpError(400, "Signed-envelope fee bumps are not sponsored; send {func, auth}.", "UNSUPPORTED");
       const decision = await checkHostFunction(deps.policy, body.func ?? "", body.auth ?? [], deps.wasmOf);
       if (!decision.ok) throw new HttpError(403, decision.reason, "NOT_SPONSORED");
+      if (decision.kind === "deploy" && deployLimited(ip)) throw new HttpError(429, "Too many new wallets from this network today.", "RATE_LIMITED");
       const result = await deps.submitter.submit(body.func!, body.auth ?? []);
       log("relay_submit", { kind: decision.kind, target: "contract" in decision ? decision.contract : decision.wasmHash, fn: "fn" in decision ? decision.fn : "deploy", hash: result.hash, status: result.status });
       return [200, { success: true, data: result }];
@@ -120,19 +258,112 @@ export function createGateway(deps: GatewayDeps): Server {
       const input = bindSchema.parse(await readJson(req));
       const card = parseCardId(String(input.card));
       if (!verifyCardProof(deps.cardProofSecret, card, input.proof)) throw new HttpError(403, "That card proof is not valid.", "BAD_PROOF");
+      const result = await bindTo(card, input.owner);
+      log("card_bound", { card: card.toString(), owner: input.owner, hash: result.hash });
+      return [200, { success: true, data: { ...result, card: card.toString(), owner: input.owner } }];
+    }
+
+    // Virtual Testnet card for a new rider with no physical card yet. Only for a
+    // deployed passkey smart account (approved wasm), one card per wallet, rate
+    // limited per IP. The card is bound on-chain to that wallet. The possession proof is
+    // not returned: a tap needs only the card id, and a QR shown at a validator must not
+    // let whoever scans it re-link the card.
+    if (req.method === "POST" && url.pathname === "/api/cards/issue") {
+      if (!deps.adminSecret || !deps.cardProofSecret) throw new HttpError(503, "Card issuing is not configured.", "NOT_CONFIGURED");
+      const input = issueSchema.parse(await readJson(req));
+      const wasm = await deps.wasmOf(input.owner);
+      if (!wasm || !deps.policy.smartAccountWasmHashes.has(wasm)) throw new HttpError(403, "Cards are issued only to KwanPass passkey wallets.", "NOT_A_WALLET");
+      const already = issued.get(input.owner);
+      if (already !== null) {
+        const owner = await readFare("owner_of", [nativeToScVal(already, { type: "u64" })]);
+        if (owner === input.owner) {
+          return [200, { success: true, data: { card: already.toString(), owner: input.owner, reused: true } }];
+        }
+      }
+      if (issueLimited(ip)) throw new HttpError(429, "Too many new cards from this network. Try again in an hour.", "RATE_LIMITED");
+      let card: bigint | null = null;
+      for (let attempt = 0; attempt < 6 && card === null; attempt += 1) {
+        const candidate = deps.nextCard ? deps.nextCard() : randomVirtualCard();
+        const [owner, balance] = await Promise.all([
+          readFare("owner_of", [nativeToScVal(candidate, { type: "u64" })]),
+          readFare("balance", [nativeToScVal(candidate, { type: "u64" })]),
+        ]);
+        if (owner === null && BigInt((balance as bigint | number | null) ?? 0) === 0n) card = candidate;
+      }
+      if (card === null) throw new HttpError(503, "No free card number right now. Try again.", "NO_CARD");
+      const result = await bindTo(card, input.owner);
+      issued.set(input.owner, card);
+      log("card_issued", { card: card.toString(), owner: input.owner, hash: result.hash });
+      return [200, { success: true, data: { ...result, card: card.toString(), owner: input.owner } }];
+    }
+
+    // Ops role by invite: the back office signs FareEngine.set_ops(admin, wallet, true).
+    // The role is scoped in the contract (block/unblock cards, switch validators); the
+    // admin key never leaves this server.
+    if (req.method === "POST" && url.pathname === "/api/ops/enrol") {
+      if (!deps.adminSecret || !deps.opsInviteCode) throw new HttpError(503, "Ops sign-up is not open on this network. An admin grants the role with scripts/grant-ops-role.sh.", "NOT_CONFIGURED");
+      if (issueLimited(`ops:${ip}`)) throw new HttpError(429, "Too many attempts. Try again in an hour.", "RATE_LIMITED");
+      const input = enrolSchema.parse(await readJson(req));
+      const want = createHash("sha256").update(deps.opsInviteCode).digest();
+      const got = createHash("sha256").update(input.code.trim()).digest();
+      if (!timingSafeEqual(want, got)) throw new HttpError(403, "That invite code is not valid.", "BAD_CODE");
+      const wasm = await deps.wasmOf(input.owner);
+      if (!wasm || !deps.policy.smartAccountWasmHashes.has(wasm)) throw new HttpError(403, "The ops role goes only to KwanPass passkey wallets.", "NOT_A_WALLET");
       const admin = Keypair.fromSecret(deps.adminSecret);
       const call = await prepareSponsoredCall({
         rpcUrl: deps.rpcUrl,
         networkPassphrase: deps.networkPassphrase,
         simSource: deps.simSource,
         contractId: deps.fareEngine,
-        method: "bind_card",
-        args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(card, { type: "u64" }), nativeToScVal(input.owner, { type: "address" })],
+        method: "set_ops",
+        args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(input.owner, { type: "address" }), nativeToScVal(true)],
       });
       const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret, deps.networkPassphrase) });
       const result = await deps.submitter.submit(call.func, auth);
-      log("card_bound", { card: card.toString(), owner: input.owner, hash: result.hash });
-      return [200, { success: true, data: { ...result, card: card.toString(), owner: input.owner } }];
+      log("ops_enrolled", { owner: input.owner, hash: result.hash });
+      return [200, { success: true, data: { ...result, owner: input.owner } }];
+    }
+
+    // Validator phones: is this device ready to tap? (registered + active + has a ledger account)
+    if (req.method === "GET" && url.pathname === "/api/validators/status") {
+      const { address } = validatorAddressSchema.parse({ address: url.searchParams.get("address") ?? "" });
+      const reg = await readValidator(address);
+      const accountExists = deps.accounts ? await deps.accounts.exists(address) : null;
+      const enrolmentOpen = deps.enrolmentEnabled === true && Boolean(deps.adminSecret && deps.demoOperator && deps.accounts);
+      return [200, { address, registered: reg !== null, active: reg?.active ?? false, operator: reg?.operator ?? null, accountExists, enrolmentOpen, ready: Boolean(reg?.active && accountExists !== false) }];
+    }
+
+    // Self-enrol a validator phone for the demo operator. Idempotent: registers only a phone FareEngine
+    // does not know (never re-activates one ops switched off, never changes its operator) and creates the
+    // ledger account only when it is missing. Capped per IP per hour and per day.
+    // Closed unless an admin set enrolmentEnabled. The operator and funder alone do not open it.
+    if (req.method === "POST" && url.pathname === "/api/validators/enrol") {
+      if (deps.enrolmentEnabled !== true || !deps.adminSecret || !deps.demoOperator || !deps.accounts) throw new HttpError(503, "Validator sign-up is not open on this network. An operator registers the phone in the ops desk.", "NOT_CONFIGURED");
+      if (limited(ip) || issueLimited(`validator:${ip}`, deps.enrolPerHour ?? 10)) throw new HttpError(429, "Too many attempts from this network. Try again in an hour.", "RATE_LIMITED");
+      const { address } = validatorAddressSchema.parse(await readJson(req));
+      const reg = await readValidator(address);
+      if (reg && !reg.active) throw new HttpError(403, "This phone was switched off by an operator.", "VALIDATOR_DISABLED");
+      const exists = await deps.accounts.exists(address);
+      if (reg && exists) return [200, { success: true, data: { address, registered: true, accountCreated: false, already: true } }];
+      if (enrolDayLimited()) throw new HttpError(429, "Today's demo sign-ups are used up. Ask an operator to register this phone.", "RATE_LIMITED");
+      let registerHash: string | undefined;
+      if (!reg) {
+        const admin = Keypair.fromSecret(deps.adminSecret);
+        const call = await prepareSponsoredCall({
+          rpcUrl: deps.rpcUrl,
+          networkPassphrase: deps.networkPassphrase,
+          simSource: deps.simSource,
+          contractId: deps.fareEngine,
+          method: "register_validator",
+          args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(address, { type: "address" }), nativeToScVal(deps.demoOperator, { type: "address" }), nativeToScVal(true)],
+        });
+        const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret, deps.networkPassphrase) });
+        registerHash = (await deps.submitter.submit(call.func, auth)).hash;
+      }
+      let accountHash: string | undefined;
+      if (!exists) accountHash = await deps.accounts.create(address);
+      log("validator_enrolled", { address, registerHash, accountHash });
+      return [200, { success: true, data: { address, registered: true, accountCreated: Boolean(accountHash), registerHash, accountHash } }];
     }
 
     if (req.method === "GET" && url.pathname === "/api/cards/owner") {

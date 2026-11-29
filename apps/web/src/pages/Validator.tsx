@@ -3,21 +3,23 @@ import {
   MAX_BATCH,
   TAP_STATUS,
   applyBatchResults,
+  beginWalletTap,
   capRemaining,
   chunkPending,
+  finishWalletTap,
+  type WalletSeqState,
   decideOfflineTap,
-  decodeCardPayload,
   explainError,
   loadHistory,
   nextClientSeq,
   parseCardId,
+  presentationOf,
   parseLedgerTime,
   readCardBlocked,
   readCfg,
   readLastBus,
   readMaxBatch,
   readSpentToday,
-  statusCode,
   statusLabel,
   terminalTapNote,
   readBalance,
@@ -28,15 +30,18 @@ import {
   type OutboxRecord,
   type TapBatchOutput,
 } from "@kwanpass/clients";
-import { demoReady, demoTap, demoTapBatch } from "../api";
+import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-key";
+import { deviceTap, deviceTapBatch } from "../device-tx";
+import { enrolValidator, validatorStatus, type ValidatorStatus } from "../gateway";
 import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
-import { ALL_CARDS_EXHAUSTED, presentCapError } from "../fresh-card";
-import { ensureFreshCard } from "../fresh-session";
+import { isCapMessage, presentCapError } from "../fresh-card";
 import {
+  loadInflightSeq,
   loadLastBatch,
   loadLastSeq,
   loadOutbox,
   loadSnapshot,
+  saveInflightSeq,
   saveLastBatch,
   saveLastSeq,
   saveOutbox,
@@ -61,19 +66,24 @@ interface Receipt {
   capRemaining?: string;
   txHash?: string;
   error?: string;
+  duplicate?: boolean;
+  capped?: boolean;
   queued?: boolean;
   ms?: number;
 }
 
 export function ValidatorPage() {
   const { clients, error: configError } = useClients();
-  const [demo, setDemo] = useState(true);
+  // Default: this phone signs with its own device key and the relay pays fees. Connecting a wallet switches to it.
+  const [useDevice, setUseDevice] = useState(true);
+  const [device, setDevice] = useState<DeviceKey | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [mode, setMode] = useState<1 | 2>(1);
   const [km, setKm] = useState("3");
   const [cardText, setCardText] = useState(readDemoCard);
-  const [capGate, setCapGate] = useState<"checking" | "ready" | "exhausted">("checking");
-  const [cacheText, setCacheText] = useState("1001,1002");
+  const [presented, setPresented] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+  const [cacheText, setCacheText] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [offlineToggle, setOfflineToggle] = useState(false);
@@ -81,6 +91,7 @@ export function ValidatorPage() {
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
   const [outbox, setOutbox] = useState<OutboxRecord[]>([]);
   const [lastSeq, setLastSeq] = useState<bigint | null>(null);
+  const walletSeq = useRef<WalletSeqState | null>(null);
   const [lastBatch, setLastBatch] = useState<ReplayRow[]>([]);
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const [syncBad, setSyncBad] = useState<string | null>(null);
@@ -92,7 +103,39 @@ export function ValidatorPage() {
   const [sound, setSound] = useState(soundOn);
   const chargingSlow = useWake(busy, 1500);
 
-  const validatorKey = demo ? "demo-validator" : address ?? "wallet";
+  const [devStatus, setDevStatus] = useState<ValidatorStatus | null>(null);
+  const [enrolBusy, setEnrolBusy] = useState(false);
+  const [enrolError, setEnrolError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function refreshStatus() {
+    if (!clients?.config.gateway || !device) return;
+    try {
+      setDevStatus(await validatorStatus(clients, device.address));
+    } catch {
+      // The status is a convenience: if the gateway can't answer, the tap itself still reports the real error.
+      setDevStatus(null);
+    }
+  }
+
+  async function registerPhone() {
+    if (!clients || !device) return;
+    setEnrolBusy(true);
+    setEnrolError(null);
+    try {
+      await enrolValidator(clients, device.address);
+      await refreshStatus();
+      signal("ok");
+    } catch (error) {
+      setEnrolError(error instanceof Error ? error.message : "Registration did not finish.");
+    } finally {
+      setEnrolBusy(false);
+    }
+  }
+
+  const needsRegistration = useDevice && devStatus !== null && !devStatus.ready;
+
+  const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
   const effectiveOffline = offlineToggle || !browserOnline;
   const pending = outbox.filter((item) => item.state === "pending");
 
@@ -115,23 +158,19 @@ export function ValidatorPage() {
   }, []);
 
   useEffect(() => {
-    if (!clients || !demo) {
-      setCapGate("ready");
-      return;
-    }
+    if (!clients) return;
     let stop = false;
-    setCapGate("checking");
-    ensureFreshCard(clients)
-      .then((result) => {
-        if (!stop) setCapGate(result.exhausted ? "exhausted" : "ready");
-      })
-      .catch(() => {
-        if (!stop) setCapGate("ready");
-      });
+    void loadOrCreateDeviceKey(clients.config.networkPassphrase).then((key) => {
+      if (!stop) setDevice(key);
+    });
     return () => {
       stop = true;
     };
-  }, [clients, demo]);
+  }, [clients]);
+
+  useEffect(() => {
+    if (useDevice && device && clients?.config.gateway) void refreshStatus();
+  }, [useDevice, device, clients]);
 
   useEffect(() => {
     const on = () => setBrowserOnline(true);
@@ -146,13 +185,14 @@ export function ValidatorPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch()])
-      .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch]) => {
+    Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch(), loadInflightSeq(validatorKey)])
+      .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch, storedInflight]) => {
         if (cancelled) return;
         setSnapshot(storedSnapshot);
         setOutbox(storedOutbox);
         setLastSeq(storedSeq);
         setLastBatch(storedBatch);
+        walletSeq.current = storedSeq === null && storedInflight === null ? null : { last: storedSeq ?? storedInflight!.seq, inflight: storedInflight };
       })
       .catch(() => undefined);
     return () => {
@@ -166,24 +206,44 @@ export function ValidatorPage() {
     }
     wasOffline.current = effectiveOffline;
     // syncBatch closes over the latest outbox via state; the toggle edge is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveOffline]);
 
   async function connect() {
     try {
       setAddress(await connectWallet());
-      setDemo(false);
+      setUseDevice(false);
     } catch (error) {
       setReceipt({ ok: false, error: error instanceof Error ? error.message : "The wallet did not connect." });
     }
   }
 
   function applyScan(value: string) {
-    try {
-      setCardText(decodeCardPayload(value).toString());
-    } catch (error) {
-      setReceipt({ ok: false, error: error instanceof Error ? error.message : "That QR is not a card." });
+    const found = presentationOf(value);
+    if (!found) {
+      setPresented(false);
+      setReceipt({ ok: false, error: "Scan the QR on the rider's phone or the card itself. A typed number is not a tap." });
+      return;
     }
+    setCardText(found.card.toString());
+    setPresented(true);
+    setReceipt(null);
+  }
+
+  function presentBrowserCard() {
+    const own = (() => {
+      try {
+        return localStorage.getItem("kwanpass.wallet.card") || readDemoCard();
+      } catch {
+        return "";
+      }
+    })();
+    if (!own || own === "1001") {
+      setReceipt({ ok: false, error: "Create a card on Get your card first. Demo mode does not charge the public card." });
+      return;
+    }
+    setCardText(own);
+    setPresented(true);
+    setReceipt(null);
   }
 
   function cardList(): bigint[] {
@@ -250,7 +310,8 @@ export function ValidatorPage() {
       setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
       return;
     }
-    const seq = nextClientSeq(lastSeq);
+    const seq = nextClientSeq(walletSeq.current?.last ?? lastSeq);
+    walletSeq.current = { last: seq, inflight: walletSeq.current?.inflight ?? null };
     const item: OutboxRecord = {
       clientSeq: seq,
       card,
@@ -270,6 +331,7 @@ export function ValidatorPage() {
       queued: true,
       charged: outcome.charged.toString(),
       discounted: outcome.discounted,
+      capped: outcome.charged === 0n,
       capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
       ms,
     });
@@ -280,22 +342,8 @@ export function ValidatorPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      let card = parseCardId(cardText);
-      if (demo && clients) {
-        try {
-          const fresh = await ensureFreshCard(clients);
-          if (fresh.exhausted) {
-            setReceipt({ ok: false, error: ALL_CARDS_EXHAUSTED });
-            return;
-          }
-          if (fresh.switched && cardText.trim() === String(fresh.from)) {
-            card = BigInt(fresh.card);
-            setCardText(String(fresh.card));
-          }
-        } catch {
-          // The chain probe failed. Charge the card the rider already has.
-        }
-      }
+      if (!presented) throw new Error("Present the card with NFC, its QR, or Testnet demo mode. A typed number is not charged.");
+      const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
@@ -303,31 +351,40 @@ export function ValidatorPage() {
         await queueTap(card, kilometres);
         return;
       }
-      if (demo) {
-        const ready = await demoReady();
-        if (ready) throw new Error(ready);
-        const result = await demoTap(card.toString(), mode, kilometres);
+      if (useDevice) {
+        if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this device key is still loading.");
+        const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
+        // Read the contract's own counter: the event index can lag a few seconds behind the ledger.
+        const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
         setReceipt({
           ok: true,
-          charged: result.charged,
-          discounted: result.discounted,
-          capRemaining: result.capRemaining,
-          txHash: result.txHash,
+          charged: sent.charged.toString(),
+          discounted: sent.discounted,
+          capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+          txHash: sent.hash,
         });
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
-        const sent = await submitTap(clients, signer, card, mode, kilometres);
+        const begun = beginWalletTap(walletSeq.current, card);
+        walletSeq.current = begun.state;
+        setLastSeq(begun.state.last);
+        await Promise.all([saveLastSeq(validatorKey, begun.state.last), saveInflightSeq(validatorKey, begun.state.inflight)]);
+        const sent = await submitTap(clients, signer, card, mode, kilometres, begun.seq);
+        walletSeq.current = finishWalletTap(begun.state, begun.seq);
+        await saveInflightSeq(validatorKey, walletSeq.current.inflight);
         const history = await loadHistory(clients, card);
         const event = history.find((entry) => entry.txHash === sent.hash);
         setReceipt({
           ok: true,
-          charged: sent.result.toString(),
-          discounted: event?.discounted ?? false,
+          charged: sent.result.charged.toString(),
+          discounted: sent.result.discounted || (event?.discounted ?? false),
+          duplicate: sent.result.status === TAP_STATUS.Duplicate,
+          capped: sent.result.charged === 0n && sent.result.status === TAP_STATUS.Ok,
           capRemaining: capRemaining(history).toString(),
           txHash: sent.hash,
         });
       } else {
-        throw new Error("Connect a wallet, or keep the hosted signer on.");
+        throw new Error("Connect a wallet, or sign with this device.");
       }
     } catch (error) {
       setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
@@ -337,29 +394,11 @@ export function ValidatorPage() {
   }
 
   async function sendBatch(rows: ReplayRow[]): Promise<{ hash: string; results: TapBatchOutput[] }> {
-    if (demo) {
-      const ready = await demoReady();
-      if (ready) throw new Error(ready);
-      const sent = await demoTapBatch(
-        rows.map((row) => ({
-          card: row.card.toString(),
-          mode: row.mode,
-          km: row.km,
-          clientSeq: row.clientSeq.toString(),
-        })),
-      );
-      return {
-        hash: sent.txHash,
-        results: sent.results.map((row) => ({
-          clientSeq: BigInt(row.clientSeq),
-          card: BigInt(row.card),
-          status: statusCode(row.status),
-          charged: BigInt(row.charged),
-          discounted: row.discounted,
-        })),
-      };
+    if (useDevice) {
+      if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this device key is still loading.");
+      return deviceTapBatch(clients, device, rows);
     }
-    if (!clients || !address) throw new Error("Connect a wallet, or keep the hosted signer on.");
+    if (!clients || !address) throw new Error("Connect a wallet, or sign with this device.");
     const signer = walletSigner(address, TESTNET_PASSPHRASE);
     const sent = await submitTapBatch(clients, signer, rows);
     return { hash: sent.hash, results: sent.result };
@@ -469,6 +508,40 @@ export function ValidatorPage() {
               {browserOnline ? "" : " · browser has no network"}
             </p>
           </div>
+          {needsRegistration && devStatus ? (
+            <section className="panel stack" aria-labelledby="reg-title" data-testid="register-panel">
+              <h2 id="reg-title">This phone isn&apos;t a registered validator yet</h2>
+              <p>
+                {devStatus.registered && !devStatus.active
+                  ? "An operator switched this phone off. Ask them to turn it back on in the ops desk."
+                  : devStatus.registered
+                    ? "This phone is registered, but its device account isn't set up on Stellar yet, so it can't sign taps."
+                    : "A validator is a phone the operator trusts to charge fares. Register this phone once and it can start taking taps."}
+              </p>
+              <p className="hint">
+                Device key{" "}
+                <code translate="no" data-testid="device-address">{device ? `${device.address.slice(0, 6)}…${device.address.slice(-6)}` : "…"}</code>
+              </p>
+              {devStatus.enrolmentOpen && !(devStatus.registered && !devStatus.active) ? (
+                <button className="button xl wide" type="button" data-testid="register-phone" disabled={enrolBusy} onClick={() => void registerPhone()}>
+                  {enrolBusy ? "Registering this phone…" : "Register this phone"}
+                </button>
+              ) : (
+                <button
+                  className="button secondary wide"
+                  type="button"
+                  data-testid="copy-device"
+                  onClick={() => {
+                    if (device) void navigator.clipboard?.writeText(device.address).then(() => setCopied(true)).catch(() => undefined);
+                  }}
+                >
+                  {copied ? "Copied. Send it to an operator" : "Copy device key for an operator"}
+                </button>
+              )}
+              {enrolBusy ? <p className="banner ok" role="status">Registering on Stellar Testnet. This takes about 10 seconds.</p> : null}
+              {enrolError ? <p className="banner bad" role="alert">{enrolError}</p> : null}
+            </section>
+          ) : null}
           <div className="segment big" role="group" aria-label="Mode">
             <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
               <Glyph kind="bus" />
@@ -482,15 +555,11 @@ export function ValidatorPage() {
           <p className="hint">A train within an hour of a bus on this card is GHS 4.00.</p>
           <label>
             Card number
-            <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+            <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
           <div className="action-bar">
-            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || (demo && capGate !== "ready")} onClick={() => { primeAudio(); void tap(); }}>
-              {capGate === "checking" && demo
-                ? "Checking today's cap…"
-                : capGate === "exhausted" && demo
-                  ? "Daily cap used on these cards"
-                  : busy
+            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || !presented || (needsRegistration && !effectiveOffline)} onClick={() => { primeAudio(); void tap(); }}>
+              {busy
                     ? (chargingSlow ? "Waking the network…" : "Tap sent…")
                     : effectiveOffline
                       ? "Queue tap"
@@ -498,6 +567,18 @@ export function ValidatorPage() {
             </button>
           </div>
           {busy && !receipt ? <p className="banner ok" role="status">Tap sent. Waiting for confirmation.</p> : null}
+          <label className="check">
+            <input data-testid="testnet-demo" type="checkbox" checked={demoMode} onChange={(event) => setDemoMode(event.target.checked)} />
+            Testnet demo mode
+          </label>
+          {demoMode ? (
+            <div className="panel stack">
+              <p className="hint">Presents the card this browser already created. It does not open on the public card and it does not charge a number you type.</p>
+              <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
+                Present the card on this browser
+              </button>
+            </div>
+          ) : null}
           <label className="check">
             <input
               data-testid="offline-toggle"
@@ -517,7 +598,7 @@ export function ValidatorPage() {
           </details>
           {receipt ? (
             <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
-              <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : "bad"}`} data-testid="receipt">
+              <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
                 <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
                   {receipt.ok ? (
                     <svg className="check-svg" viewBox="0 0 72 72">
@@ -526,7 +607,7 @@ export function ValidatorPage() {
                     </svg>
                   ) : "!"}
                 </div>
-                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : "Tap rejected"}</h2>
+                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Queued") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
                 {receipt.ok ? (
                   <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
                 ) : null}
@@ -534,6 +615,7 @@ export function ValidatorPage() {
                   <dl>
                     <dt>Fare</dt>
                     <dd data-testid="receipt-fare">{formatMoney(BigInt(receipt.charged ?? "0"))}</dd>
+                    {receipt.capped ? <p className="hint" data-testid="receipt-capped">{receipt.charged === "0" ? "The daily cap is full, so this ride is free." : "The daily cap reduced this fare."}</p> : null}
                     <dt>Transfer discount</dt>
                     <dd data-testid="receipt-discount">{receipt.discounted ? "Applied" : "None"}</dd>
                     <dt>Daily cap left</dt>
@@ -546,7 +628,7 @@ export function ValidatorPage() {
                     ) : null}
                   </dl>
                 ) : (
-                  <Banner kind="bad">{receipt.error}</Banner>
+                  <Banner kind={isCapMessage(receipt.error) ? "warn" : "bad"}>{receipt.error}</Banner>
                 )}
                 {receipt.queued ? <p className="hint">Held on this phone until you sync. The fare was priced here.</p> : null}
                 {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
@@ -611,12 +693,12 @@ export function ValidatorPage() {
         </div>
       </div>
       {clients?.config.gateway ? (
-        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} onCard={setCardText} />
+        <NfcTapPanel clients={clients} mode={mode} km={Number(km) || 0} cardText={cardText} presented={presented} onCard={(value) => { setCardText(value); setPresented(true); }} ready={devStatus ? devStatus.ready : null} />
       ) : null}
       <details className="fold">
         <summary>Advanced</summary>
         <label className="check">
-          <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
+          <input type="checkbox" checked={useDevice} onChange={(event) => setUseDevice(event.target.checked)} />
           Sign taps on this device
         </label>
         <p className="hint">Leave this on to charge cards from this validator. Turn it off to use a connected wallet.</p>

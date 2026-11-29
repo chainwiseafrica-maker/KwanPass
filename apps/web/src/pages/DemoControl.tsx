@@ -1,85 +1,42 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useDialog } from "../feedback";
-import {
-  explorerContract,
-  explainError,
-  formatGhs,
-  parseCardId,
-  parseLedgerTime,
-  readCfg,
-  readSpentToday,
-} from "@kwanpass/clients";
-import { demoReady, initiateTopUp, paymentStatus } from "../api";
-import { apiPath, signerPath } from "../endpoints";
-import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard, OUTBOX_RESET_EVENT } from "../demo-card";
-import { hasPitchRoom, nextDemoCard } from "../fresh-card";
+import { explorerContract, parseLedgerTime } from "@kwanpass/clients";
+import { OUTBOX_RESET_EVENT } from "../demo-card";
 import { clearOutbox } from "../offline-db";
 import { useClients } from "../useClients";
-import { TxLink } from "./Shell";
 
-interface Health {
-  api: string;
-  signer: string;
-}
+type Health = "Checking…" | "up" | "unreachable" | "not configured";
 
+/**
+ * Network status sheet. There is no hosted signer any more: the only "demo" here is a
+ * clearly labelled Try it that uses the real flow (passkey wallet, real Paystack test checkout).
+ */
 export function DemoControl() {
   const { clients } = useClients();
   const [open, setOpen] = useState(false);
-  const [allowed, setAllowed] = useState(false);
-  const [cardText, setCardText] = useState(readDemoCard);
   const [ledger, setLedger] = useState<{ seq: string; at: string } | null>(null);
   const dialogRef = useDialog(open, () => setOpen(false));
-  const [health, setHealth] = useState<Health>({ api: "Checking…", signer: "Checking…" });
-  const [busy, setBusy] = useState<"topup" | "fresh" | "reset" | null>(null);
+  const [relay, setRelay] = useState<Health>("Checking…");
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
-  const [txHash, setTxHash] = useState<string | null>(null);
-  const [directTopUp, setDirectTopUp] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let stop = false;
-    demoReady()
-      .then((error) => {
-        if (!stop) setAllowed(error === null);
-      })
-      .catch(() => {
-        if (!stop) setAllowed(false);
-      });
-    const onCard = (event: Event) => {
-      const detail = (event as CustomEvent<string>).detail;
-      if (detail) setCardText(detail);
-    };
-    window.addEventListener(DEMO_CARD_EVENT, onCard);
-    return () => {
-      stop = true;
-      window.removeEventListener(DEMO_CARD_EVENT, onCard);
-    };
-  }, []);
 
   useEffect(() => {
     if (!open) return;
     let stop = false;
     const tick = async () => {
-      try {
-        const [api, signer] = await Promise.all([
-          fetch(apiPath("/api/health")).then(async (response) => {
-            if (!response.ok) return "unreachable";
-            const body = (await response.json()) as { ok?: boolean; signer?: string };
-            if (!body.ok) return "unreachable";
-            return body.signer === "missing" ? "up, signer missing" : "up";
-          }),
-          demoReady(),
-        ]);
-        if (stop) return;
-        setHealth({ api, signer: signer ? "keys missing" : "ready" });
-        const signerHealth = await fetch(signerPath("/api/health")).then(async (response) => (
-          response.ok ? response.json() as Promise<{ directTopUp?: boolean }> : null
-        )).catch(() => null);
-        if (!stop) setDirectTopUp(signerHealth?.directTopUp === true);
-      } catch {
-        if (!stop) setHealth({ api: "unreachable", signer: "unknown" });
-      }
       if (!clients) return;
+      const gateway = clients.config.gateway;
+      if (!gateway) setRelay("not configured");
+      else {
+        try {
+          const response = await fetch(`${gateway.url.replace(/\/$/, "")}/api/health`);
+          if (!stop) setRelay(response.ok ? "up" : "unreachable");
+        } catch {
+          if (!stop) setRelay("unreachable");
+        }
+      }
       try {
         const latest = await clients.server.getLatestLedger();
         if (stop) return;
@@ -98,79 +55,12 @@ export function DemoControl() {
   }, [open, clients]);
 
   useEffect(() => {
-    const shown = open && allowed;
-    document.documentElement.classList.toggle("demo-open", shown);
+    document.documentElement.classList.toggle("demo-open", open);
     return () => document.documentElement.classList.remove("demo-open");
-  }, [open, allowed]);
-
-  if (!allowed) return null;
-
-  async function topUp() {
-    setBusy("topup");
-    setBad(null);
-    setNote(null);
-    setTxHash(null);
-    try {
-      const card = parseCardId(cardText);
-      writeDemoCard(card.toString());
-      const started = await initiateTopUp({ card: card.toString(), amount: "50", method: "momo" });
-      const approved = await fetch(started.confirmation_url, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ action: "approve", phone: "0244123456" }),
-      });
-      if (!approved.ok) throw new Error("The payment was not approved.");
-      let hash: string | null = null;
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        const status = await paymentStatus(started.payment_ref);
-        if (status.status === "credited" && status.tx_hash) {
-          hash = status.tx_hash;
-          break;
-        }
-        if (status.status === "failed") throw new Error("The top-up was declined.");
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      }
-      if (!hash) throw new Error("The top-up is still confirming. Check the card balance in a moment.");
-      setTxHash(hash);
-      setNote(`Added GHS 50 to card ${card.toString()}.`);
-    } catch (error) {
-      setBad(explainError(error));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function pickFresh() {
-    if (!clients) {
-      setBad("The Testnet config is still loading.");
-      return;
-    }
-    setBusy("fresh");
-    setBad(null);
-    setNote(null);
-    try {
-      const current = Number(parseCardId(cardText));
-      const cfg = await readCfg(clients);
-      for (const id of nextDemoCard(current)) {
-        const spent = await readSpentToday(clients, BigInt(id));
-        if (hasPitchRoom(spent, cfg.daily_cap, cfg.bus_fare, cfg.train_fare, cfg.discount_bps)) {
-          const chosen = String(id);
-          setCardText(chosen);
-          writeDemoCard(chosen);
-          setNote(`Card ${chosen} has ${formatGhs(cfg.daily_cap - spent)} GHS of cap left.`);
-          return;
-        }
-      }
-      setBad("Every card from 1001 to 1040 is at the daily cap.");
-    } catch (error) {
-      setBad(explainError(error, "fare"));
-    } finally {
-      setBusy(null);
-    }
-  }
+  }, [open]);
 
   async function resetOutbox() {
-    setBusy("reset");
+    setBusy(true);
     setBad(null);
     try {
       await clearOutbox();
@@ -179,40 +69,28 @@ export function DemoControl() {
     } catch (error) {
       setBad(error instanceof Error ? error.message : "The outbox did not clear.");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
   const contracts = clients?.config.contracts;
-  const apiUp = health.api === "up";
-  const signerUp = health.signer === "ready";
+  const relayUp = relay === "up";
 
   return (
     <div className="demo-dock">
       {open ? (
         <>
           <button type="button" className="sheet-scrim" aria-label="Dismiss" onClick={() => setOpen(false)} />
-          <aside
-            id="demo-control"
-            className="sheet network-sheet stack"
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="network-title"
-          >
+          <aside id="demo-control" className="sheet network-sheet stack" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="network-title">
             <div className="sheet-head">
               <h2 id="network-title">Network status</h2>
               <button className="icon-button" type="button" data-sheet-focus aria-label="Close" onClick={() => setOpen(false)}>×</button>
             </div>
             <p className="hint">Stellar Testnet</p>
-            <p data-testid="demo-ledger">
-              {ledger ? `Ledger ${ledger.seq} · ${relativeTime(ledger.at)}` : "Ledger time unavailable"}
-            </p>
+            <p data-testid="demo-ledger">{ledger ? `Ledger ${ledger.seq} · ${relativeTime(ledger.at)}` : "Ledger time unavailable"}</p>
             <p data-testid="demo-health">
-              <span className={`health-dot ${apiUp ? "on" : "off"}`} aria-hidden="true" />
-              API {apiUp ? "up" : health.api}.{" "}
-              <span className={`health-dot ${signerUp ? "on" : "off"}`} aria-hidden="true" />
-              Signer {signerUp ? "ready" : health.signer}.
+              <span className={`health-dot ${relayUp ? "on" : "off"}`} aria-hidden="true" />
+              Fee relay {relayUp ? "up" : relay}.
             </p>
             <p className="eyebrow">Contracts</p>
             {contracts ? (
@@ -225,45 +103,27 @@ export function DemoControl() {
             ) : (
               <p className="hint">Loading contract links…</p>
             )}
+            <section className="stack" data-testid="try-it" aria-labelledby="tryit-title">
+              <p className="eyebrow" id="tryit-title">Try it (Testnet, real flow)</p>
+              <p className="hint">
+                Creates a real passkey wallet on this device, links a card to it, and tops up through the
+                KwanPass anchor with Paystack&apos;s test checkout (MoMo number 0551234987, or card 4084 0840 8408 4081,
+                expiry any future date, CVV 408). No keys are held by KwanPass for you.
+              </p>
+              <Link className="button" to="/wallet" onClick={() => setOpen(false)}>Try it: create a wallet</Link>
+            </section>
             <details className="fold">
-              <summary>Operator tools</summary>
-              <label>
-                Card
-                <input
-                  data-testid="demo-card"
-                  inputMode="numeric"
-                  value={cardText}
-                  onChange={(event) => setCardText(event.target.value)}
-                />
-              </label>
-              <button className="button" type="button" data-testid="demo-topup" disabled={busy !== null} onClick={() => void topUp()}>
-                {busy === "topup" ? "Adding…" : "Add GHS 50"}
-              </button>
-              {directTopUp === false ? (
-                <p className="hint" data-testid="demo-topup-note">This button uses the MoMo path.</p>
-              ) : null}
-              <button className="button secondary" type="button" data-testid="demo-fresh" disabled={busy !== null} onClick={() => void pickFresh()}>
-                {busy === "fresh" ? "Checking cards…" : "Pick a funded card"}
-              </button>
-              <button className="button secondary" type="button" data-testid="demo-reset" disabled={busy !== null} onClick={() => void resetOutbox()}>
-                {busy === "reset" ? "Clearing…" : "Clear offline taps"}
+              <summary>Tools</summary>
+              <button className="button secondary" type="button" data-testid="demo-reset" disabled={busy} onClick={() => void resetOutbox()}>
+                {busy ? "Clearing…" : "Clear offline taps"}
               </button>
               {note ? <p className="banner ok" role="status">{note}</p> : null}
               {bad ? <p className="banner bad" role="alert">{bad}</p> : null}
-              {txHash ? <TxLink hash={txHash} /> : null}
             </details>
           </aside>
         </>
       ) : null}
-      <button
-        className="button secondary demo-toggle"
-        type="button"
-        data-testid="demo-toggle"
-        aria-label="Network status"
-        aria-expanded={open}
-        aria-controls="demo-control"
-        onClick={() => setOpen(true)}
-      >
+      <button className="button secondary demo-toggle" type="button" data-testid="demo-toggle" aria-label="Network status" aria-expanded={open} aria-controls="demo-control" onClick={() => setOpen(true)}>
         Network
       </button>
     </div>

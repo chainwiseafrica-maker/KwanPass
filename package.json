@@ -6,7 +6,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "dev": "concurrently -k -n api,web \"pnpm --dir services/api dev\" \"pnpm --dir apps/web dev\""
+    "dev": "pnpm --dir apps/web dev"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

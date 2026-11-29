@@ -17,6 +17,19 @@ export function formatMoney(stroops: bigint): string {
   return `GHS ${formatGhs(stroops)}`;
 }
 
+/** On-chain unit. Only the wallet page, top-up confirmations and transaction details show it; everywhere else says GHS. */
+export function formatKghs(stroops: bigint): string {
+  return `KGHS ${formatGhs(stroops)}`;
+}
+
+/** Shown wherever GHS and KGHS appear together. */
+export const KGHS_NOTE = "1 KGHS = GHS 1";
+
+/** Two-decimal amount for dashboards (rounded half up). Receipts and the ledger keep the exact figure. */
+export function formatMoneyShort(stroops: bigint): string {
+  return `GHS ${formatHero(stroops)}`;
+}
+
 /** Ledger time in Ghana, which stays on UTC. */
 export function formatWhen(iso: string): string {
   const date = new Date(iso);

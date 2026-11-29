@@ -13,6 +13,7 @@ services:
     env_file:
       - ./dev.env
     environment:
+      SECRET_DATA_PASSWORD: ${DB_PASSWORD:?run start.sh}
       SECRET_SEP10_SIGNING_SEED: ${SEP10_SIGNING_SEED:?run start.sh}
       SECRET_SEP24_INTERACTIVE_URL_JWT_SECRET: ${SEP24_INTERACTIVE_JWT_SECRET:?run start.sh}
       SECRET_SEP24_MORE_INFO_URL_JWT_SECRET: ${SEP24_MORE_INFO_JWT_SECRET:?run start.sh}
@@ -61,7 +62,7 @@ services:
     image: postgres:15.2-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run start.sh}
     volumes:
       - anchor-db:/var/lib/postgresql/data
     restart: unless-stopped

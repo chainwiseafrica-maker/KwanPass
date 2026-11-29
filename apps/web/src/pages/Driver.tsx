@@ -4,8 +4,8 @@ import {
   MAX_HISTORY_DAYS,
   TESTNET_PASSPHRASE,
   accumulateSample,
-  decodeCardPayload,
   explainError,
+  presentationOf,
   driverEarningsByDay,
   loadActivity,
   parseCardId,
@@ -21,39 +21,48 @@ import {
   type DayEarnings,
   type MeterSample,
 } from "@kwanpass/clients";
-import { demoPayTrip, demoReady, requestCashout, type CashoutResult } from "../api";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
-import { connectWallet, walletSigner } from "../wallet";
-import { CashoutReceipt } from "./CashoutReceipt";
+import { walletSigner } from "../wallet";
+import { useSignIn } from "../signin";
+import { SignInPanel } from "./SignInPanel";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { EarningsChart } from "./EarningsChart";
 import { WithdrawSheet, type WithdrawDone } from "./WithdrawSheet";
 
+const MAX_METRES = 200_000;
+const MAX_WAIT_SECS = 7_200;
+
+/** Typed distance or wait: a whole number from 0 to `max`. Decimals, negatives and text never reach the fare maths. */
+export function wholeInput(raw: string, max: number): number {
+  const value = Math.floor(Number(raw));
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return Math.min(value, max);
+}
+
 export function DriverPage() {
   const { clients, error: configError } = useClients();
-  const [demo, setDemo] = useState(true);
-  const [address, setAddress] = useState<string | null>(null);
+  const auth = useSignIn(clients, "driver");
+  const address = auth.signer?.address ?? null;
+  const viaPasskey = auth.signer?.kind === "passkey";
   const [running, setRunning] = useState(false);
   const [metres, setMetres] = useState(0);
   const [waitSecs, setWaitSecs] = useState(0);
   const [quote, setQuote] = useState<bigint | null>(null);
   const [cardText, setCardText] = useState(readDemoCard);
+  const [presented, setPresented] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [pending, setPending] = useState<bigint | null>(null);
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
-  const [payout, setPayout] = useState<string | null>(null);
-  const [phone, setPhone] = useState("0244123456");
-  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const [payNote, setPayNote] = useState<{ ok: boolean; text: string; charged?: string; payout?: string; hash?: string } | null>(null);
   const [paySheet, setPaySheet] = useState(false);
-  const [cashSheet, setCashSheet] = useState(false);
   const [earnings, setEarnings] = useState<DayEarnings[] | null>(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [partialWithdraw, setPartialWithdraw] = useState(true);
@@ -72,6 +81,8 @@ export function DriverPage() {
 
   const mirror = quoteTaxiFare(ECONOMICS.taxi, metres, waitSecs);
   const quoted = quote ?? mirror;
+  // A trip that never ran would charge only the base fare: make the driver start the meter or set the trip.
+  const idleMeter = metres === 0 && waitSecs === 0;
 
   useEffect(() => {
     if (!running) return;
@@ -106,7 +117,7 @@ export function DriverPage() {
 
   useEffect(() => {
     if (!clients) return;
-    const who = demo ? clients.config.accounts.driver : address;
+    const who = address;
     if (who) {
       readPending(clients, who).then(setPending).catch(() => undefined);
       // One read of seven days feeds the chart and the withdrawn total.
@@ -121,7 +132,7 @@ export function DriverPage() {
         })
         .catch(() => setEarnings([]));
     }
-  }, [clients, address, demo, txHash]);
+  }, [clients, address, txHash]);
 
   useEffect(() => {
     const onCard = (event: Event) => {
@@ -140,12 +151,32 @@ export function DriverPage() {
   }
 
   function applyScan(value: string) {
-    try {
-      setCardText(decodeCardPayload(value).toString());
-      setBad(null);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "That QR is not a card.");
+    const found = presentationOf(value);
+    if (!found) {
+      setPresented(false);
+      setBad("Scan the QR on the rider's phone. A typed number is not a trip.");
+      return;
     }
+    setCardText(found.card.toString());
+    setPresented(true);
+    setBad(null);
+  }
+
+  function presentBrowserCard() {
+    const own = (() => {
+      try {
+        return localStorage.getItem("kwanpass.wallet.card") || readDemoCard();
+      } catch {
+        return "";
+      }
+    })();
+    if (!own || own === "1001") {
+      setBad("Create a card on Get your card first. Demo mode does not charge the public card.");
+      return;
+    }
+    setCardText(own);
+    setPresented(true);
+    setBad(null);
   }
 
   async function pay() {
@@ -154,31 +185,17 @@ export function DriverPage() {
     setMessage(null);
     setPayNote(null);
     try {
+      if (!presented) throw new Error("Present the rider's card before charging. A typed number is not a trip.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
-      if (demo) {
-        const ready = await demoReady();
-        if (ready) throw new Error(ready);
-        const result = await demoPayTrip(card.toString(), metres, waitSecs);
-        setPayout(result.payout);
-        setPending(BigInt(result.pending));
-        setTxHash(result.txHash);
-        setPayNote({
-          ok: true,
-          text: `Charged ${formatMoney(BigInt(result.charged))}. Driver credited ${formatMoney(BigInt(result.payout))}.`,
-          charged: result.charged,
-          payout: result.payout,
-          hash: result.txHash,
-        });
-        setPaySheet(true);
-      } else if (clients && address) {
-        const signer = walletSigner(address, TESTNET_PASSPHRASE);
+      if (clients && address) {
         const before = pending ?? 0n;
-        const sent = await submitPayTrip(clients, signer, card, metres, waitSecs);
+        const sent = viaPasskey
+          ? await import("../passkey").then(({ payTripWithPasskey }) => payTripWithPasskey(clients, address, card, metres, waitSecs)).then((r) => ({ hash: r.hash, result: r.charged }))
+          : await submitPayTrip(clients, walletSigner(address, TESTNET_PASSPHRASE), card, metres, waitSecs);
         const next = await readPending(clients, address);
         const credited = (next - before).toString();
         setPending(next);
-        setPayout(credited);
         setTxHash(sent.hash);
         setPayNote({
           ok: true,
@@ -189,7 +206,7 @@ export function DriverPage() {
         });
         setPaySheet(true);
       } else {
-        throw new Error("Connect a wallet, or keep the hosted signer on.");
+        throw new Error("Sign in first: use your passkey or a Stellar wallet.");
       }
     } catch (error) {
       setPayNote({ ok: false, text: explainError(error, "payment") });
@@ -201,42 +218,26 @@ export function DriverPage() {
 
   /** Real on-chain withdraw to the connected wallet. "all" calls withdraw; an amount calls withdraw_amount. */
   async function withdrawTo(amount: bigint | "all"): Promise<WithdrawDone> {
-    if (!clients || !address) throw new Error("Connect the driver wallet first.");
+    if (!clients || !address) throw new Error("Sign in first: use your passkey or a Stellar wallet.");
     try {
-      const signer = walletSigner(address, TESTNET_PASSPHRASE);
-      const sent = amount === "all" ? await submitWithdraw(clients, signer) : await submitWithdrawAmount(clients, signer, amount);
+      const sent = viaPasskey
+        ? await import("../passkey").then(({ withdrawWithPasskey }) => withdrawWithPasskey(clients, address, amount)).then((r) => ({ hash: r.hash, result: r.amount }))
+        : amount === "all"
+          ? await submitWithdraw(clients, walletSigner(address, TESTNET_PASSPHRASE))
+          : await submitWithdrawAmount(clients, walletSigner(address, TESTNET_PASSPHRASE), amount);
       const next = await readPending(clients, address);
       setPending(next);
       setTxHash(sent.hash);
       setMessage(`Withdrew ${formatMoney(sent.result)}.`);
       return { amount: sent.result, hash: sent.hash };
     } catch (error) {
-      throw new Error(explainError(error, "settlement"));
+      throw new Error(explainError(error, "settlement"), { cause: error });
     }
   }
 
   async function connectDriverWallet() {
-    const who = await connectWallet();
-    setAddress(who);
-    setDemo(false);
-  }
-
-  async function cashOut() {
-    setBusy(true);
-    setBad(null);
-    setReceipt(null);
-    try {
-      const result = await requestCashout({ role: "driver", phone });
-      setReceipt(result);
-      setCashSheet(true);
-      setTxHash(result.tx_hash);
-      setPending(0n);
-      setMessage(`Cashed out ${formatMoney(BigInt(result.amount))}.`);
-    } catch (error) {
-      setBad(explainError(error, "settlement"));
-    } finally {
-      setBusy(false);
-    }
+    const signed = await auth.signInPasskey();
+    if (!signed) throw new Error(auth.noPasskey ? "No passkey on this device yet. Create one in Driver sign-in." : "Sign-in did not finish.");
   }
 
   return (
@@ -269,16 +270,29 @@ export function DriverPage() {
               <p className="hint">{quote === null ? "Showing the on-device fare while the network answers." : "Live fare from the network."}</p>
             </div>
           </section>
-          {metres === 0 && waitSecs === 0 ? <p className="hint">The meter is idle. Start a trip, or set a 3.2 km ride.</p> : null}
+          {idleMeter ? <p className="hint">The meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.</p> : null}
           <p className="hint">The fare comes off the card in full. The GHS 20 cap is for bus and train only.</p>
+          <label className="check">
+            <input data-testid="testnet-demo" type="checkbox" checked={demoMode} onChange={(event) => setDemoMode(event.target.checked)} />
+            Testnet demo mode
+          </label>
+          {demoMode ? (
+            <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
+              Present the card on this browser
+            </button>
+          ) : null}
           <label>
             Card number
-            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
           <div className="action-bar">
-            <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy} onClick={pay}>
-              {busy ? (chargingSlow ? "Waking the network…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
-            </button>
+            {address ? (
+              <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter || !presented} onClick={pay}>
+                {busy ? (chargingSlow ? "Waking the network…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
+              </button>
+            ) : (
+              <a className="button xl wide" href="#signin-driver" data-testid="pay-signin">Sign in to charge {formatMoney(quoted)}</a>
+            )}
             <button className="button secondary wide" type="button" data-testid="simulate" onClick={simulate}>
               3.2 km · 4 min wait
             </button>
@@ -325,31 +339,32 @@ export function DriverPage() {
             <div className="meter">
               <label>
                 Metres
-                <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
+                <input inputMode="numeric" value={metres} onChange={(event) => { setRunning(false); const value = wholeInput(event.target.value, MAX_METRES); totals.current = { ...totals.current, distanceMetres: value }; setMetres(value); }} />
               </label>
               <label>
                 Wait seconds
-                <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = Number(event.target.value) || 0; totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
+                <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = wholeInput(event.target.value, MAX_WAIT_SECS); totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
               </label>
             </div>
             <Scanner onResult={applyScan} />
           </details>
         </div>
         <div className="stack">
+          <SignInPanel auth={auth} title={address ? "Driver" : "Driver sign-in"} who="driver" passkeyName="KwanPass driver" />
           <section className="panel stack">
             <h2>Earnings</h2>
-            <EarningsChart rows={earnings} />
+            {address ? <EarningsChart rows={earnings} /> : <p className="hint" data-testid="earnings-signed-out">Sign in to see what you earned in the last 7 days. Earnings are read from the settlement contract for your wallet.</p>}
           </section>
           <section className="panel stack">
             <h2>Settlement</h2>
             <div className="meter">
               <div className="stat">
                 <span className="hint">Pending</span>
-                <strong data-testid="pending">{pending === null ? "…" : formatMoney(pending)}</strong>
+                <strong data-testid="pending">{!address ? "—" : pending === null ? "…" : formatMoney(pending)}</strong>
               </div>
               <div className="stat">
                 <span className="hint">Withdrawn, 7 days</span>
-                <strong data-testid="withdrawn">{withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
+                <strong data-testid="withdrawn">{!address ? "—" : withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
               </div>
             </div>
             <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null} onClick={() => setWithdrawOpen(true)}>
@@ -358,44 +373,19 @@ export function DriverPage() {
             {withdrawOpen && pending !== null ? (
               <WithdrawSheet
                 pending={pending}
-                address={demo ? null : address}
+                address={address}
                 onConnect={connectDriverWallet}
                 onWithdraw={withdrawTo}
                 onClose={() => setWithdrawOpen(false)}
                 partial={partialWithdraw}
+                passkey={viaPasskey}
               />
             ) : null}
-            {demo ? (
-              <p className="lock-note" data-testid="withdraw-locked">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
-            ) : (
-              <>
-                <label>
-                  MoMo number
-                  <input data-testid="cashout-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                </label>
-                <button className="button xl wide" type="button" data-testid="momo" disabled={busy} onClick={() => void cashOut()}>
-                  {busy ? "Submitting…" : "Cash out to MoMo"}
-                </button>
-                <p className="hint">Cash out sends the pending balance to MoMo. On Stellar Testnet the payout is simulated.</p>
-              </>
-            )}
-            {receipt ? (
-              <SheetFrame open={cashSheet} onClose={() => setCashSheet(false)} labelledBy="cashout-title">
-                <CashoutReceipt result={receipt} />
-              </SheetFrame>
-            ) : null}
+            <p className="hint" data-testid="withdraw-note">
+              Withdraw sends KGHS on-chain to your wallet. Turning KGHS into cedis needs a licensed off-ramp partner,
+              which is not available on Testnet.
+            </p>
           </section>
-          <details className="fold">
-            <summary>Advanced</summary>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Sign trips on this device
-            </label>
-            <p className="hint">Leave this on to charge cards from this meter. Turn it off to use a connected wallet.</p>
-            <button className="button secondary" type="button" onClick={() => connectWallet().then(setAddress).then(() => setDemo(false))}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect wallet"}
-            </button>
-          </details>
         </div>
       </div>
     </Shell>

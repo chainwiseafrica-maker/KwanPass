@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { decodeCardTag, explainError, formatGhs, parseCardId, sponsoredInvoke, type KwanpassClients } from "@kwanpass/clients";
+import { explainError, formatGhs, parseCardId, presentationOf, sponsoredInvoke, type KwanpassClients } from "@kwanpass/clients";
 import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-key";
 import { relayEndpoint } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
@@ -22,9 +22,12 @@ interface TapOutcome {
  * NFC on Android Chrome; the QR scanner or typed number is the fallback.
  * A retry after a lost response reuses the same client_seq, so it can never charge twice.
  */
-export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; onCard: (card: string) => void }) {
+export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, ready = null }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; presented: boolean; onCard: (card: string) => void; ready?: boolean | null }) {
   const [device, setDevice] = useState<DeviceKey | null>(null);
-  const [registered, setRegistered] = useState<"checking" | "yes" | "no">("checking");
+  const [checked, setChecked] = useState<"checking" | "yes" | "no">("checking");
+  // The Validate page checks the device (registered + ledger account) and passes the answer down.
+  const registered: "checking" | "yes" | "no" = ready === null ? checked : ready ? "yes" : "no";
+  const setRegistered = setChecked;
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<TapOutcome | null>(null);
@@ -95,13 +98,23 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: 
   }
 
   function tapCard(text: string) {
-    try {
-      const card = text.startsWith("kwanpass:") ? decodeCardTag(text).card : parseCardId(text);
-      onCard(card.toString());
-      void charge(card, nextDeviceSeq());
-    } catch (error) {
-      setOutcome({ ok: false, error: error instanceof Error ? error.message : "Unreadable card." });
+    const found = presentationOf(text);
+    if (found) {
+      onCard(found.card.toString());
+      void charge(found.card, nextDeviceSeq());
+      return;
     }
+    if (presented && /^\d+$/.test(text.trim())) {
+      try {
+        const card = parseCardId(text);
+        onCard(card.toString());
+        void charge(card, nextDeviceSeq());
+      } catch (error) {
+        setOutcome({ ok: false, error: error instanceof Error ? error.message : "Unreadable card." });
+      }
+      return;
+    }
+    setOutcome({ ok: false, error: "Present the card with NFC or its QR. A typed number is not charged." });
   }
 
   async function toggleNfc() {
@@ -130,7 +143,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: 
       </p>
       {registered === "no" && device ? (
         <Banner kind="warn">
-          This device is not registered yet. Operations enrols it once (creates the account at the base reserve and calls <code>register_validator</code>) for address {device.address}.
+          This phone isn&apos;t a registered validator yet. Use Register this phone at the top of this page, then NFC and taps switch on.
         </Banner>
       ) : null}
       {nfcSupported() ? (
@@ -138,15 +151,15 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard }: { clients: 
           {listening ? "Stop NFC reader" : "Start NFC reader"}
         </button>
       ) : (
-        <p className="hint">NFC needs Chrome on Android. Scan the card QR or type the number instead.</p>
+        <p className="hint">NFC needs Chrome on Android. Scan the QR on the rider&apos;s phone instead.</p>
       )}
       {nfcNote ? <p className="hint" role="status">{nfcNote}</p> : null}
-      <button className="button wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes"} onClick={() => tapCard(cardText)}>
+      <button className="button wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes" || !presented} onClick={() => tapCard(cardText)}>
         {busy ? "Charging…" : `Charge card ${cardText || "…"} (sponsored)`}
       </button>
       {outcome?.ok ? (
         <Banner kind="ok">
-          {outcome.duplicate ? "Already charged for this tap, nothing taken twice." : `Charged GH₵${outcome.charged}${outcome.discounted ? " with the bus→train discount" : ""} on card ${outcome.card}.`}{" "}
+          {outcome.duplicate ? "Already charged for this tap, nothing taken twice." : `Charged GHS ${outcome.charged}${outcome.discounted ? " with the bus→train discount" : ""} on card ${outcome.card}.`}{" "}
           {outcome.hash ? <TxLink hash={outcome.hash} /> : null}
         </Banner>
       ) : null}

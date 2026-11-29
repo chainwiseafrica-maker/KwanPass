@@ -1,0 +1,135 @@
+# KwanPass anchor + gateway on ONE Docker VM (2 vCPU / 4 GB RAM is comfortable).
+#   ./bootstrap.sh        # first run and every upgrade
+# Published ports: 80 and 443 (Caddy) only. Port 8085 (Anchor Platform API) is never published.
+name: kwanpass
+x-node: &node
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    platform:
+      condition: service_started
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?run bootstrap.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # The gateway calls the anchor at https://PUBLIC_HOST from inside this network.
+        aliases:
+          - ${PUBLIC_HOST}
+    depends_on:
+      - platform
+      - anchor
+      - gateway
+
+  platform:
+    # Pinned to the digest the stack was tested with (Anchor Platform 5.0.1).
+    image: stellar/anchor-platform@sha256:854f6ac27069a4b0139bd268b1c33dfdddfee96d8cf050bf0142524b863a152b
+    command: --sep-server --platform-server --event-processor --stellar-observer
+    restart: unless-stopped
+    volumes:
+      - ./generated:/config:ro
+    env_file:
+      - ../services/anchor/platform/dev.env
+    environment:
+      SECRET_DATA_PASSWORD: ${DB_PASSWORD:?run bootstrap.sh}
+      SECRET_SEP10_SIGNING_SEED: ${SEP10_SIGNING_SEED:?run bootstrap.sh}
+      SECRET_SEP24_INTERACTIVE_URL_JWT_SECRET: ${SEP24_INTERACTIVE_JWT_SECRET:?run bootstrap.sh}
+      SECRET_SEP24_MORE_INFO_URL_JWT_SECRET: ${SEP24_MORE_INFO_JWT_SECRET:?run bootstrap.sh}
+      SECRET_SEP10_JWT_SECRET: ${SEP10_JWT_SECRET:?run bootstrap.sh}
+      SECRET_SEP45_JWT_SECRET: ${SEP45_JWT_SECRET:?run bootstrap.sh}
+      SECRET_PLATFORM_API_AUTH_SECRET: ${PLATFORM_API_SECRET:?run bootstrap.sh}
+      SECRET_CALLBACK_API_AUTH_SECRET: ${CALLBACK_API_SECRET:?run bootstrap.sh}
+      SEP24_INTERACTIVE_URL_BASE_URL: https://${PUBLIC_HOST}/sep24/interactive
+      SEP24_MORE_INFO_URL_BASE_URL: https://${PUBLIC_HOST}/sep24/more_info
+      SEP10_HOME_DOMAINS: ${PUBLIC_HOST}
+      SEP10_WEB_AUTH_DOMAIN: ${PUBLIC_HOST}
+      SEP45_HOME_DOMAINS: ${PUBLIC_HOST}
+      SEP45_WEB_AUTH_DOMAIN: ${PUBLIC_HOST}
+      CALLBACK_API_BASE_URL: http://anchor:8092/callbacks
+      PLATFORM_API_BASE_URL: http://platform:8085
+    expose:
+      - "8080" # SEP server, reached through Caddy only
+      - "8085" # Platform API, reached by the anchor service only, never published
+    depends_on:
+      - db
+      - kafka
+
+  anchor:
+    <<: *node
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args: { SERVICE: anchor }
+    environment:
+      ANCHOR_PORT: "8092"
+      ANCHOR_HOST: 0.0.0.0
+      ANCHOR_DB: /data/anchor.sqlite
+      PLATFORM_API_URL: http://platform:8085
+      BUSINESS_PUBLIC_URL: https://${PUBLIC_HOST}
+      TEST_DIRECT_CARD: ${TEST_DIRECT_CARD:-0}
+    volumes:
+      - anchor-data:/data
+    expose:
+      - "8092"
+
+  gateway:
+    <<: *node
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args: { SERVICE: gateway }
+    environment:
+      PORT: "8790"
+      HOST: 0.0.0.0
+      ANCHOR_HOME_DOMAIN: ${PUBLIC_HOST}
+      ALLOWED_ORIGINS: ${WEB_ORIGINS:?run bootstrap.sh}
+    expose:
+      - "8790"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.3
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29096
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      CLUSTER_ID: ciWo7IWazngRchmPES6q5A==
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_BROKER_ID: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29096
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_HEAP_OPTS: -Xmx384m -Xms256m
+
+  db:
+    image: postgres:15.2-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run bootstrap.sh}
+    volumes:
+      - anchor-db:/var/lib/postgresql/data
+
+volumes:
+  anchor-db:
+  anchor-data:
+  caddy-data:
+  caddy-config:

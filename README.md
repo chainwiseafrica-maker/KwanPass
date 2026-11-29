@@ -26,8 +26,8 @@ Tap n' Go promised one MoMo-loadable card across modes. KwanPass puts the rules 
 ```mermaid
 flowchart LR
   rider[Commuter card]
-  momo[Sandbox MoMo or card]
-  api[services/api]
+  anchor[services/anchor SEP-24 + Paystack]
+  gw[services/gateway relay + watcher]
   val[Validator]
   drv[Driver meter]
   ops[Ops]
@@ -36,16 +36,16 @@ flowchart LR
   settle[Settlement]
   kghs[KGHS SAC]
 
-  rider --> momo --> api
-  api -->|top_up| fare
-  val -->|tap or tap_batch| fare
+  rider -->|MoMo or card| anchor -->|KGHS to pool| gw
+  gw -->|top_up_ref| fare
+  val -->|tap_seq or tap_batch| fare
   drv -->|pay_trip| taxi
   taxi -->|debit_for_taxi| fare
   taxi -->|settle_instant| settle
   fare -->|record_operator_accrual| settle
   fare --> kghs
   settle --> kghs
-  drv -->|withdraw and cash-out| api
+  drv -->|withdraw| settle
   ops -->|fares, splits, live events| fare
   ops --> settle
 ```
@@ -54,18 +54,28 @@ The 20 GHS daily cap is bus and train only. A taxi is charged in full from the c
 
 ## Canonical Testnet
 
-Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`.
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. The ids below are the friendbot deployment of the wasm that exports `tap_seq` and `top_up_ref` only. `apps/web/public/kwanpass.staging.json` is the single source the app reads; if this table and that file ever differ, the file wins.
 
 | Contract | Id |
 |---|---|
-| KGHS SAC | [CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ](https://stellar.expert/explorer/testnet/contract/CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ) |
-| Settlement | [CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3](https://stellar.expert/explorer/testnet/contract/CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3) |
-| FareEngine | [CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW](https://stellar.expert/explorer/testnet/contract/CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW) |
-| TaxiTariff | [CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2](https://stellar.expert/explorer/testnet/contract/CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2) |
+| KGHS SAC | [CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE](https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE) |
+| Settlement | [CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5](https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5) |
+| FareEngine | [CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR](https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR) |
+| TaxiTariff | [CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5](https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5) |
 
-Transaction hashes from setup and the canonical rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw) for these ids. It needs the local Testnet identities.
+Wasm hashes: FareEngine `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` (20,613 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes), TaxiTariff `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` (10,701 bytes).
 
-Live Testnet rides, each linked on Stellar Expert:
+### Previous deployment (v2, 28 Nov 2026)
+
+KGHS SAC `CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP`, Settlement `CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB`, FareEngine `CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675`, TaxiTariff `CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB`.
+
+### Previous deployment (v1, kept for the recorded rides below)
+
+KGHS SAC `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ`, Settlement `CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3`, FareEngine `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`, TaxiTariff `CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2`. The rides listed under "Live Testnet rides" ran on these ids.
+
+Transaction hashes from the v1 setup and rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It needs the local Testnet identities for the deployment in `.env.testnet`.
+
+Live Testnet rides on the v1 ids, each linked on Stellar Expert:
 
 - [Bus tap](https://stellar.expert/explorer/testnet/tx/96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1) `96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1`
 - [Train tap with the transfer discount](https://stellar.expert/explorer/testnet/tx/1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0) `1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0`
@@ -75,25 +85,32 @@ Live Testnet rides, each linked on Stellar Expert:
 
 ## Run locally
 
-Requirements: Node.js 22, pnpm 10, and the canonical `demo.env` kept outside this repo.
+Requirements: Node.js 22 and pnpm 10.
 
 ```bash
 pnpm install
-scripts/export-demo-env.sh /path/to/demo.env
-pnpm dev
+pnpm dev                       # Vite app on http://127.0.0.1:5173
+pnpm --filter @kwanpass/gateway dev   # fee-sponsoring relay and demo endpoints (needs the env in services/gateway)
 ```
 
-Open http://127.0.0.1:5173 . Routes are `/commuter`, `/validator`, `/driver`, and `/ops`. `pnpm dev` starts the payment API on port 8788, the demo signer on port 8787, and the Vite app. Top-up and cash-out require the same HMAC as the payment webhook. The signer adds it. The browser never sees a signing key.
+`pnpm dev` proxies `/api` to the public Testnet gateway (`https://kwanpass-gateway-qns7.onrender.com`, override with `VITE_GATEWAY_ORIGIN`), so the page on `127.0.0.1:5173` can call `/api/health` and `/api/validators/status` without a CORS error. Set `VITE_GATEWAY_PROXY=0` to call the gateway URL in `kwanpass.staging.json` directly. The gateway's own allowlist already includes `http://localhost:5173` and `http://127.0.0.1:5173` when you run it locally. The live health route is `/api/health`, not `/health`.
+
+The contract ids the app loads are in `apps/web/public/kwanpass.staging.json` (the table above). A fresh `scripts/testnet-setup.sh` deploys a new set with friendbot keys and writes `.env.testnet`. That file is gitignored.
+
+Routes are `/`, `/start`, `/commuter`, `/validator`, `/driver`, `/wallet` and `/ops`. The browser holds only a passkey and a per-phone device key; it never sees a funded signing key. The gateway signs nothing for a rider. It relays and sponsors fees through OpenZeppelin Channels, enforces an allowlist of contract calls, and rate-limits by client address. Gateway settings are listed in `services/gateway/src/main.ts`. The SEP-24 anchor (top-up with MTN MoMo or card through Paystack test mode) lives in `services/anchor`; see its README.
 
 The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md`.
 
 ## Public demo
 
-One Render Blueprint hosts the web app, the payment API, and the demo signer. The site stays on the private repository. Routes are `/`, `/commuter`, `/validator`, `/driver`, and `/ops` on the `kwanpass-web` URL. The owner steps are in `docs/HOSTING.md`.
+`render.yaml` and `render.anchor.yaml` are the Blueprints. The qns7 stack is built from the `feat/render-deploy` branch, not from `main`: `kwanpass-web-stellar` (static site), `kwanpass-gateway`, and the Anchor Platform with its KwanPass business server. That branch has to be updated, and the gateway env vars rebuilt, before the live site uses the contract ids in this file. The repository and the live services stay private to the team. Everything runs on Stellar Testnet with Paystack in test mode.
 
-The public services run with `DEMO_MODE=1`: Stellar Testnet only, rate limits, and a top-up cap so the pool account cannot be emptied. The signer accepts taps and taxi trips only for cards 1001–1040. Admin routes stay closed until `ADMIN_TOKEN` is set on `kwanpass-signer`. Signing keys stay in the API and signer environment. They are not in the static build.
+- App: https://kwanpass-web-stellar-qns7.onrender.com
+- Gateway health: https://kwanpass-gateway-qns7.onrender.com/api/health
 
-The live site is https://kwanpass-web-rpq9.onrender.com .
+What a judge should click, in order: `/start` (create a passkey card) → `/commuter` (top up with the MTN test number 0551234987, then see the balance) → `/validator` (register this phone, then tap the card on a bus and a train inside an hour) → `/driver` (taxi trip) → `/ops` (operator view: split, block a card, switch a validator). Cards 1001–1040 are demo cards that were topped up for the rehearsal.
+
+Signing keys live in the service environments. They are not in the static build, and no seed is ever committed. `docs/HOSTING.md` is the earlier hosting note for the v1 API and signer and is superseded.
 
 ## Tests
 
@@ -114,17 +131,19 @@ Testnet KGHS stands in for cedis. A production deployment needs:
 
 - A licensed bank or EMI to custody the real cedi float under the Payment Systems and Services Act, 2019 (Act 987). KwanPass does not hold customer cedis.
 - Audited contracts, with fare and block admin at that institution.
-- A licensed MoMo anchor via SEP-24. The anchor calls the same signed webhook this API already checks, and the relayer then calls `FareEngine::top_up`.
+- A licensed MoMo anchor via SEP-24. The anchor calls the same signed webhook this API already checks, and the relayer then calls `FareEngine::top_up_ref`.
 - NFC validators on the vehicle. The web app's QR scan is the stand-in.
 
 ## Layout
 
-- `contracts/fare_engine` — pool, caps, discount, `tap`, `tap_batch`.
+- `contracts/fare_engine` — pool, caps, discount, `tap_seq`, `tap_batch`.
 - `contracts/taxi_tariff` — versioned meter, `quote`, `pay_trip`.
 - `contracts/settlement` — bps splits, accrual, instant taxi credit, `withdraw`.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.
 - `apps/web` — the PWA for commuter, validator, driver, and ops.
-- `services/api` — HMAC on top-up, cash-out, and webhooks; sandbox MoMo and card checkout.
+- `services/gateway` — fee relay (OpenZeppelin Channels), card binding, SEP-24 wallet client, pool watcher.
+- `services/anchor` — our SEP-24 anchor on Stellar Anchor Platform; Paystack is the cedi payment leg.
+- `deploy/` — one-VM deploy kit (Docker Compose, Caddy HTTPS, bootstrap).
 
 ## Team
 

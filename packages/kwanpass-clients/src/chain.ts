@@ -66,9 +66,10 @@ export async function submitTopUp(
   signer: AccountSigner,
   card: bigint,
   amount: bigint,
-): Promise<Submitted<void>> {
-  const tx = await clients.fare.top_up(
-    { admin_or_relayer: signer.publicKey ?? "", card, amount },
+  paymentRef: Uint8Array = crypto.getRandomValues(new Uint8Array(32)),
+): Promise<Submitted<boolean>> {
+  const tx = await clients.fare.top_up_ref(
+    { payer: signer.publicKey ?? "", card, amount, payment_ref: paymentRef },
     writeOptions(signer),
   );
   return submit(tx, signer);
@@ -93,12 +94,24 @@ export async function submitTap(
   card: bigint,
   mode: number,
   km: number,
-): Promise<Submitted<bigint>> {
-  const tx = await clients.fare.tap(
-    { validator: signer.publicKey ?? "", card, mode, km },
+  clientSeq: bigint,
+): Promise<Submitted<TapBatchOutput>> {
+  const tx = await clients.fare.tap_seq(
+    { validator: signer.publicKey ?? "", card, mode, km, client_seq: clientSeq },
     writeOptions(signer),
   );
-  return submit(tx, signer);
+  const sent = await submit(tx, signer);
+  const row = sent.result;
+  return {
+    hash: sent.hash,
+    result: {
+      clientSeq: row.client_seq,
+      card: row.card,
+      status: statusCode(row.status),
+      charged: row.charged,
+      discounted: row.discounted,
+    },
+  };
 }
 
 export function randomTripHash(): Uint8Array {

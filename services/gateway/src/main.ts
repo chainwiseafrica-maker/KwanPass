@@ -4,6 +4,7 @@ import { keypairAuthSigner, prepareSponsoredCall, signSponsoredCall } from "@kwa
 import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { channelsSubmitter } from "./channels.js";
 import { loadEnv, required } from "./env.js";
+import { rpcAccountBootstrap } from "./accounts.js";
 import { policyFromConfig } from "./policy.js";
 import { createGateway } from "./server.js";
 import { PoolWatcher, topUpRefArgs } from "./watcher.js";
@@ -27,6 +28,8 @@ const cfg = {
   settlement: required(env, "SETTLEMENT"),
   kghsSac: required(env, "KGHS_SAC"),
   smartAccountWasmHashes: (env.SMART_ACCOUNT_WASM_HASHES?.split(",") ?? SMART_ACCOUNT_WASM).map((s) => s.trim()),
+  // Optional lock-down of who the relay pays to end a taxi trip (comma-separated C… / G… addresses).
+  taxiDrivers: (env.TAXI_DRIVERS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 };
 const submitter = channelsSubmitter(required(env, "CHANNELS_BASE_URL"), required(env, "CHANNELS_API_KEY"));
 const simSource = required(env, "SIM_SOURCE");
@@ -47,6 +50,24 @@ const gateway = createGateway({
   anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
   kghs,
   relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
+  // Render fronts services with Cloudflare: XFF reaching the app is "<client-supplied…>, <real client>, <Cloudflare edge>",
+  // so the real client is the 2nd entry from the right (measured on qns7: hops=1 keyed on a Cloudflare IP, 172.70.x.x).
+  trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 2),
+  deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
+  issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
+  issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
+  opsInviteCode: env.OPS_INVITE_CODE || undefined,
+  // Demo validator self-enrolment: needs DEMO_VALIDATOR_ENROL=1, DEMO_OPERATOR (G…) and a funder key
+  // (FUNDER_SECRET, else the pool key) that pays each device account's 2 XLM base reserve.
+  ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)
+    ? {
+        enrolmentEnabled: true,
+        demoOperator: env.DEMO_OPERATOR,
+        accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
+        enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
+        enrolPerDay: Number(env.ENROL_PER_DAY ?? 200),
+      }
+    : {}),
   log,
 });
 
@@ -61,6 +82,10 @@ if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
     assetCode: kghs.code,
     assetIssuer: kghs.issuer,
     statePath: env.WATCHER_STATE ?? path.resolve("data/pool-watcher.json"),
+    getTransaction: async (hash) => {
+      const tx = await server.getTransaction(hash);
+      return { status: tx.status };
+    },
     log,
     async credit(payment, ref) {
       const call = await prepareSponsoredCall({

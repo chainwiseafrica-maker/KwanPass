@@ -2,7 +2,7 @@
  * What the public relay will pay fees for. Contract auth is still enforced
  * on-chain; this policy only stops the sponsor fund paying for arbitrary calls.
  */
-import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Address, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 
 export interface RelayPolicy {
   /** contract id -> allowed function names */
@@ -13,6 +13,14 @@ export interface RelayPolicy {
   smartAccountFunctions: Set<string>;
   maxAuthEntries: number;
   maxFuncBytes: number;
+  /** TaxiTariff.pay_trip guard rails (G-03). `contract` is the TaxiTariff id. */
+  taxi?: {
+    contract: string;
+    /** If non-empty, only these drivers (C… or G…) are sponsored. Otherwise any approved passkey wallet. */
+    drivers: Set<string>;
+    maxMetres: number;
+    maxWaitSecs: number;
+  };
 }
 
 export type PolicyDecision =
@@ -46,7 +54,12 @@ export async function checkHostFunction(
     const fn = args.functionName.toString();
     const allowed = policy.contracts[contract];
     if (allowed) {
-      return allowed.has(fn) ? { ok: true, kind: "invoke", contract, fn } : { ok: false, reason: `function ${fn} is not sponsored` };
+      if (!allowed.has(fn)) return { ok: false, reason: `function ${fn} is not sponsored` };
+      if (policy.taxi && contract === policy.taxi.contract && fn === "pay_trip") {
+        const refused = await checkPayTrip(policy.taxi, args.args, wasmOf, policy.smartAccountWasmHashes);
+        if (refused) return { ok: false, reason: refused };
+      }
+      return { ok: true, kind: "invoke", contract, fn };
     }
     if (StrKey.isValidContract(contract) && policy.smartAccountFunctions.has(fn)) {
       const hash = await wasmOf(contract);
@@ -63,34 +76,61 @@ export async function checkHostFunction(
   return { ok: false, reason: `${kind} is not sponsored` };
 }
 
+/** pay_trip(driver, card, version, mode, metres, wait_secs, trip_hash): returns a refusal reason or null. */
+async function checkPayTrip(
+  taxi: NonNullable<RelayPolicy["taxi"]>,
+  args: xdr.ScVal[],
+  wasmOf: WasmLookup,
+  approvedWasm: Set<string>,
+): Promise<string | null> {
+  if (args.length !== 7) return "pay_trip needs 7 arguments";
+  let driver: string;
+  try {
+    driver = scValToNative(args[0]) as string;
+  } catch {
+    return "pay_trip driver is not an address";
+  }
+  const metres = Number(scValToNative(args[4]));
+  const wait = Number(scValToNative(args[5]));
+  if (!Number.isFinite(metres) || metres < 0 || metres > taxi.maxMetres) return `pay_trip metres must be 0..${taxi.maxMetres}`;
+  if (!Number.isFinite(wait) || wait < 0 || wait > taxi.maxWaitSecs) return `pay_trip wait_secs must be 0..${taxi.maxWaitSecs}`;
+  if (taxi.drivers.size > 0) return taxi.drivers.has(driver) ? null : "driver is not on the sponsored driver list";
+  // Default: a KwanPass passkey wallet (approved smart-account wasm), never a bare account.
+  const hash = StrKey.isValidContract(driver) ? await wasmOf(driver) : null;
+  return hash && approvedWasm.has(hash) ? null : "driver must be a KwanPass passkey wallet";
+}
+
 export function policyFromConfig(cfg: {
   fareEngine: string;
   taxiTariff: string;
   settlement: string;
   kghsSac: string;
   smartAccountWasmHashes: string[];
+  /** Optional comma-free list of sponsored taxi drivers (TAXI_DRIVERS). Empty = any approved passkey wallet. */
+  taxiDrivers?: string[];
 }): RelayPolicy {
   return {
     contracts: {
-      [cfg.fareEngine]: new Set(["tap", "tap_seq", "tap_batch", "top_up", "owner_block_card", "owner_withdraw"]),
-      [cfg.taxiTariff]: new Set(["pay_trip"]),
+      // Exactly the functions the web app sends through the relay (apps/web/src/device-tx.ts,
+      // NfcTapPanel.tsx, passkey.ts). Anything else (tap, top_up, KGHS transfer, admin calls) is paid
+      // by whoever calls it. ops_* need the scoped on-chain ops role; the contract checks it.
+      [cfg.fareEngine]: new Set(["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]),
+      [cfg.taxiTariff]: new Set(["pay_trip", "authorize_tap"]),
       [cfg.settlement]: new Set(["withdraw", "withdraw_amount"]),
-      [cfg.kghsSac]: new Set(["transfer"]),
     },
     smartAccountWasmHashes: new Set(cfg.smartAccountWasmHashes.map((h) => h.toLowerCase())),
+    // Wallet-maintenance calls on the rider's own smart account. `execute` (arbitrary inner call),
+    // `upgrade` and policy changes are NOT sponsored: no KwanPass flow uses them (G-02).
     smartAccountFunctions: new Set([
       "add_context_rule",
       "remove_context_rule",
       "add_signer",
       "remove_signer",
-      "add_policy",
-      "remove_policy",
       "update_context_rule_name",
       "update_context_rule_valid_until",
-      "execute",
-      "upgrade",
     ]),
     maxAuthEntries: 8,
     maxFuncBytes: 16_384,
+    taxi: { contract: cfg.taxiTariff, drivers: new Set(cfg.taxiDrivers ?? []), maxMetres: 200_000, maxWaitSecs: 7_200 },
   };
 }

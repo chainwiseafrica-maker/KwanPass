@@ -1,3 +1,5 @@
+> **Superseded (28 November 2026).** This describes the v1 payment API and demo signer, which were removed. The live stack is the gateway, the SEP-24 anchor and the static site defined in `render.yaml` and `render.anchor.yaml`; see the README.
+
 # Hosting the judge demo
 
 One Render Blueprint serves the web app, the payment API, and the demo signer. The repository stays private. Signing keys stay in the API and signer environment.

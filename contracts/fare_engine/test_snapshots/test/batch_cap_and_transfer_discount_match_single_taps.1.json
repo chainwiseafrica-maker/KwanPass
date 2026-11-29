@@ -231,7 +231,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
-              "function_name": "top_up",
+              "function_name": "top_up_ref",
               "args": [
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4"
@@ -241,6 +241,9 @@
                 },
                 {
                   "i128": "1000000000"
+                },
+                {
+                  "bytes": "0000000000000000000000000000000000000000000000000000000000000003"
                 }
               ]
             }
@@ -277,7 +280,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
-              "function_name": "top_up",
+              "function_name": "top_up_ref",
               "args": [
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4"
@@ -287,6 +290,9 @@
                 },
                 {
                   "i128": "1000000000"
+                },
+                {
+                  "bytes": "0000000000000000000000000000000000000000000000000000000000000004"
                 }
               ]
             }
@@ -1376,6 +1382,60 @@
               "key": {
                 "vec": [
                   {
+                    "symbol": "PayRef"
+                  },
+                  {
+                    "bytes": "0000000000000000000000000000000000000000000000000000000000000003"
+                  }
+                ]
+              },
+              "durability": "persistent",
+              "val": {
+                "u64": "70"
+              }
+            }
+          },
+          "ext": "v0"
+        },
+        "live_until": 518400
+      },
+      {
+        "entry": {
+          "last_modified_ledger_seq": 0,
+          "data": {
+            "contract_data": {
+              "ext": "v0",
+              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
+              "key": {
+                "vec": [
+                  {
+                    "symbol": "PayRef"
+                  },
+                  {
+                    "bytes": "0000000000000000000000000000000000000000000000000000000000000004"
+                  }
+                ]
+              },
+              "durability": "persistent",
+              "val": {
+                "u64": "71"
+              }
+            }
+          },
+          "ext": "v0"
+        },
+        "live_until": 518400
+      },
+      {
+        "entry": {
+          "last_modified_ledger_seq": 0,
+          "data": {
+            "contract_data": {
+              "ext": "v0",
+              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
+              "key": {
+                "vec": [
+                  {
                     "symbol": "Spent"
                   },
                   {
@@ -1902,6 +1962,14 @@
               "map": [
                 {
                   "key": {
+                    "symbol": "capped"
+                  },
+                  "val": {
+                    "bool": false
+                  }
+                },
+                {
+                  "key": {
                     "symbol": "charged"
                   },
                   "val": {
@@ -1914,6 +1982,14 @@
                   },
                   "val": {
                     "bool": false
+                  }
+                },
+                {
+                  "key": {
+                    "symbol": "fare"
+                  },
+                  "val": {
+                    "i128": "50000000"
                   }
                 },
                 {
@@ -1953,6 +2029,14 @@
               "map": [
                 {
                   "key": {
+                    "symbol": "capped"
+                  },
+                  "val": {
+                    "bool": true
+                  }
+                },
+                {
+                  "key": {
                     "symbol": "charged"
                   },
                   "val": {
@@ -1965,6 +2049,14 @@
                   },
                   "val": {
                     "bool": true
+                  }
+                },
+                {
+                  "key": {
+                    "symbol": "fare"
+                  },
+                  "val": {
+                    "i128": "40000000"
                   }
                 },
                 {

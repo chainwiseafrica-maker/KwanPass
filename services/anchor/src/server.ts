@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
+import { withdrawToMomo, WITHDRAW_OFF, type Treasury } from "./cash.js";
 import { newReference, settle, toPesewas, type DepositDeps } from "./deposits.js";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
-import { depositPage, simplePage } from "./page.js";
+import { depositPage, ICON_SVG, simplePage, withdrawPage } from "./page.js";
 import { verifyPaystackSignature } from "./paystack.js";
 
 export interface AnchorServerDeps extends DepositDeps {
@@ -12,12 +14,23 @@ export interface AnchorServerDeps extends DepositDeps {
   sessionSecret: string;
   paystackSecret: string;
   testMode: boolean;
+  /** stellar.expert base for the success link, e.g. https://stellar.expert/explorer/testnet (default) */
+  explorerBase?: string;
+  /** Checked before any money is requested from the rider. Unset = no check (tests). */
+  canReceive?: (account: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Badge label for the Stellar network, e.g. "Testnet". Leave unset on mainnet. */
+  networkLabel?: string;
+  /** Set only when a Paystack test key and the issuer seed are both configured. */
+  withdrawEnabled?: boolean;
+  /** Burns KGHS (a payment to the issuer) before the Paystack test transfer. */
+  treasury?: Treasury;
 }
 
 const payBody = z.object({
   session: z.string(),
   amount: z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter an amount like 10.00"),
-  method: z.enum(["momo", "card"]),
+  method: z.enum(["momo", "card", "test_card"]),
+  test_card: z.object({ number: z.string(), cvv: z.string(), expiry_month: z.string(), expiry_year: z.string() }).optional(),
   provider: z.enum(["mtn", "vod", "atl"]).optional(),
   phone: z.string().optional(),
   email: z.string().email("Enter a valid email"),
@@ -35,6 +48,12 @@ async function raw(req: IncomingMessage, limit = 256 * 1024): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+let archivo: Buffer | undefined;
+/** Archivo (variable, latin), served from this origin so the page loads no external font. SIL OFL 1.1. */
+function archivoFont(): Buffer {
+  return (archivo ??= readFileSync(new URL("./assets/archivo-latin-wght.woff2", import.meta.url)));
+}
+
 function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -43,7 +62,7 @@ function html(res: ServerResponse, status: number, body: string) {
   res.writeHead(status, {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors *",
+    "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors *",
   });
   res.end(body);
 }
@@ -54,6 +73,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const c = verifyJwt(deps.sessionSecret, s);
     if (c.aud !== "kwanpass-sep24-session" || typeof c.sub !== "string") throw Object.assign(new Error("Invalid session"), { status: 401 });
     return c.sub;
+  };
+
+  const pageBase = {
+    testMode: deps.testMode,
+    explorer: deps.explorerBase ?? "https://stellar.expert/explorer/testnet",
+    network: deps.networkLabel,
   };
 
   async function interactive(url: URL, res: ServerResponse) {
@@ -67,18 +92,28 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     }
     if (!hasAudience(claims, "sep24_interactive") || claims.jti !== txId) return html(res, 401, simplePage("Invalid link", "This link does not match the transaction."));
     const tx = await deps.platform.getTransaction(txId);
+    if (tx.kind === "withdraw") {
+      if (!deps.withdrawEnabled || !deps.treasury) return html(res, 200, simplePage("Cash-out is off", WITHDRAW_OFF));
+      const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
+      return html(res, 200, withdrawPage({ session: sessionFor(txId), amount, testMode: deps.testMode, network: deps.networkLabel }));
+    }
     if (tx.kind !== "deposit") return html(res, 400, simplePage("Not supported", "Only deposits are handled on this page."));
     if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
       return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
     }
-    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", testMode: deps.testMode }));
+    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", ...pageBase }));
   }
 
   async function pay(body: z.infer<typeof payBody>) {
     const txId = txOfSession(body.session);
     const tx = await deps.platform.getTransaction(txId);
     const amount = Number(body.amount).toFixed(2);
-    if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GH₵1 and GH₵1,000"), { status: 400 });
+    if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GHS 1 and GHS 1,000"), { status: 400 });
+    if (deps.canReceive && (tx.status === "incomplete" || tx.status === "pending_user_transfer_start")) {
+      // Never charge before we know the KGHS can land: a refund on mobile money is slow and manual.
+      const receivable = tx.destination_account ? await deps.canReceive(tx.destination_account) : { ok: false as const, reason: "This top-up has no destination account." };
+      if (!receivable.ok) throw Object.assign(new Error(`${receivable.reason} Nothing was charged.`), { status: 409 });
+    }
     if (tx.status === "incomplete") {
       await deps.platform.rpc("request_offchain_funds", {
         transaction_id: txId,
@@ -89,13 +124,24 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         amount_expected: { amount },
       });
     } else if (tx.status === "pending_user_transfer_start") {
-      if (tx.amount_in && Number(tx.amount_in.amount) !== Number(amount)) throw Object.assign(new Error(`Pay exactly GH₵${tx.amount_in.amount} for this top-up`), { status: 400 });
+      if (tx.amount_in && Number(tx.amount_in.amount) !== Number(amount)) throw Object.assign(new Error(`Pay exactly GHS ${tx.amount_in.amount} for this top-up`), { status: 400 });
     } else {
       throw Object.assign(new Error(`This top-up is ${tx.status}`), { status: 409 });
     }
     const reference = newReference(txId);
     deps.store.insert({ reference, transaction_id: txId, amount, method: body.method });
     const metadata = { sep24_transaction_id: txId, card: tx.memo };
+    if (body.method === "test_card") {
+      // Test-mode-only direct charge, so the hosted-checkout flow can be exercised without a browser.
+      if (!deps.testMode || process.env.TEST_DIRECT_CARD !== "1" || !body.test_card) {
+        deps.store.transition(reference, ["awaiting_payment"], "failed", { detail: "test_card disabled" });
+        throw Object.assign(new Error("Direct test-card charges are disabled"), { status: 403 });
+      }
+      const charge = await deps.paystack.chargeCard({ email: body.email, amount: toPesewas(amount), reference, card: body.test_card, metadata });
+      deps.log("paystack_charge", { reference, channel: "card", status: charge.data?.status, message: charge.message });
+      if (!charge.data) throw new Error(charge.message);
+      return { reference, next: "poll", status: charge.data.status, display_text: charge.data.gateway_response ?? charge.message };
+    }
     if (body.method === "card") {
       const init = await deps.paystack.initialize({
         email: body.email,
@@ -120,18 +166,58 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     return { reference, next: st === "send_otp" ? "otp" : "poll", status: st, display_text: charge.data.display_text ?? charge.message };
   }
 
+  const withdrawBody = z.object({
+    session: z.string(),
+    phone: z.string(),
+    provider: z.enum(["MTN", "VOD", "ATL"]),
+  });
+
+  async function withdraw(body: z.infer<typeof withdrawBody>) {
+    if (!deps.withdrawEnabled || !deps.treasury) throw Object.assign(new Error(WITHDRAW_OFF), { status: 503 });
+    const txId = txOfSession(body.session);
+    const tx = await deps.platform.getTransaction(txId);
+    if (tx.kind !== "withdraw") throw Object.assign(new Error("This is not a withdraw."), { status: 400 });
+    const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
+    const paid = await withdrawToMomo(
+      { treasury: deps.treasury, paystack: deps.paystack },
+      { amountGhs: amount, phone: body.phone, provider: body.provider, reference: `wd_${txId}` },
+    );
+    await deps.platform.rpc("notify_onchain_funds_received", {
+      transaction_id: txId,
+      stellar_transaction_id: paid.burnHash,
+      message: "KGHS burned",
+    });
+    await deps.platform.rpc("notify_offchain_funds_sent", {
+      transaction_id: txId,
+      external_transaction_id: paid.transferCode,
+      message: "Paystack test transfer started. No real cedis moved.",
+    });
+    return { burnHash: paid.burnHash, transferCode: paid.transferCode, supply: paid.supply.toString() };
+  }
+
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", deps.publicUrl);
       const p = url.pathname;
       if (req.method === "GET" && p === "/health") return json(res, 200, { ok: true });
+      if (req.method === "GET" && p === "/sep24/assets/archivo.woff2") {
+        res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+        return void res.end(archivoFont());
+      }
+      if (req.method === "GET" && p === "/sep24/assets/icon.svg") {
+        res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" });
+        return void res.end(ICON_SVG);
+      }
       if (req.method === "GET" && p === "/sep24/interactive") return await interactive(url, res);
       if (req.method === "GET" && p === "/sep24/resume") {
         const session = url.searchParams.get("session") ?? "";
-        txOfSession(session);
-        return html(res, 200, depositPage({ session, amount: "", card: "", testMode: deps.testMode }));
+        const txId = txOfSession(session);
+        // Read-only: show the card and amount again when Paystack's hosted checkout sends the rider back.
+        const tx = await deps.platform.getTransaction(txId).catch(() => undefined);
+        return html(res, 200, depositPage({ session, amount: tx?.amount_in?.amount ?? tx?.amount_expected?.amount ?? "", card: tx?.memo ?? "", resume: true, ...pageBase }));
       }
       if (req.method === "POST" && p === "/sep24/pay") return json(res, 200, await pay(payBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
+      if (req.method === "POST" && p === "/sep24/withdraw") return json(res, 200, await withdraw(withdrawBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
       if (req.method === "POST" && p === "/sep24/otp") {
         const b = otpBody.parse(JSON.parse((await raw(req)).toString("utf8")));
         const txId = txOfSession(b.session);

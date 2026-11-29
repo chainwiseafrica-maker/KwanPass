@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { capLeft, capShare } from "./cap-progress";
-import { formatMoney } from "./display";
+import { formatKghs, formatMoney, formatMoneyShort, KGHS_NOTE } from "./display";
 
 export type { GlyphKind } from "./glyph";
 export { Glyph } from "./glyph";
@@ -27,6 +27,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
     return (
       <section className="panel cap" data-testid="cap-progress" aria-busy="true" aria-label="Daily cap">
         <p className="eyebrow">Bus and train today</p>
+        <p className="hint">Bus and train share a daily cap. A taxi is charged in full and does not use this cap.</p>
         <div className="skeleton bar" />
         <div className="skeleton-line" />
       </section>
@@ -39,6 +40,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         <p className="eyebrow">Daily cap</p>
         <strong>{formatMoney(left)} left</strong>
       </div>
+      <p className="hint">A taxi is charged in full and does not use this cap.</p>
       <div
         className={`cap-track ${tone}`}
         role="progressbar"
@@ -55,8 +57,23 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         <span>{formatMoney(cap)}</span>
       </div>
       <p className="hint">
-        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train. A taxi is charged in full and does not use this cap.
+        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train.
       </p>
     </section>
   );
+}
+
+/**
+ * The one way to print an amount. `ghs` is the rider-facing unit (fares, balances, payouts); `kghs` is the on-chain
+ * unit and is only for the wallet page, top-up confirmations and transaction details. `short` rounds to 2 decimals
+ * for dashboards; the default keeps exact meter precision (for example a 7 m taxi quote).
+ */
+export function Money({ value, unit = "ghs", short = false }: { value: bigint; unit?: "ghs" | "kghs"; short?: boolean }) {
+  const text = unit === "kghs" ? formatKghs(value) : short ? formatMoneyShort(value) : formatMoney(value);
+  return <span className="money" translate="no">{text}</span>;
+}
+
+/** Small note for screens that show both units. */
+export function KghsNote() {
+  return <p className="hint kghs-note" data-testid="kghs-note">{KGHS_NOTE}</p>;
 }

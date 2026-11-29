@@ -1,0 +1,11 @@
+target
+node_modules
+**/node_modules
+.git
+.stellar-cli
+.env
+.env.*
+**/dist
+**/data
+deploy/.env
+deploy/generated

@@ -6,7 +6,11 @@ business server, which replaces the SDF reference server:
 
 - `GET /sep24/interactive` – the interactive deposit page (verifies the platform's
   `sep24_interactive` JWT), Paystack checkout: **mobile money** (`/charge`) or **card**
-  (Paystack hosted checkout).
+  (Paystack hosted checkout). The page follows the app's Daylight Kente design (docs/DESIGN.md
+  §5.10): quick amounts, MoMo number masking and Ghana-network detection, a five-step status
+  timeline, and a success card with the Stellar tx and an explorer link. It is one self-contained
+  HTML response (inline CSS/JS) that loads nothing from other hosts: Archivo is served from
+  `/sep24/assets/archivo.woff2` (SIL OFL 1.1) and the CSP stays `default-src 'self'`.
 - Payment is confirmed **server-side only**: `GET /transaction/verify/:reference` (status poll,
   card return) and the `charge.success` **webhook** (`x-paystack-signature` HMAC-SHA512,
   then re-verified). Amount + currency must match exactly.

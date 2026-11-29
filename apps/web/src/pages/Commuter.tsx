@@ -4,7 +4,7 @@ import {
   ECONOMICS,
   MAX_HISTORY_DAYS,
   utcMidnightMs,
-  encodeCardPayload,
+  encodeCardChallenge,
   loadHistory,
   parseCardId,
   readBalance,
@@ -12,31 +12,34 @@ import {
   readSpentToday,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { initiateTopUp, paymentStatus } from "../api";
-import { apiPath } from "../endpoints";
+import { gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
-import { ensureFreshCard } from "../fresh-session";
 import { useClients } from "../useClients";
-import { formatMoney, formatWhen } from "../display";
+import { formatKghs, formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
+import { formatHero } from "../display";
 import { CountUp, useTilt } from "../motion";
-import { CapMeter } from "../ui";
+import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
+import { Link } from "react-router-dom";
+import { onboarded } from "../onboarding";
 
 const amounts = ["20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
   const [cardText, setCardText] = useState(readDemoCard);
-  const [card, setCard] = useState(() => {
+  const [card, setCard] = useState<bigint | null>(() => {
     try {
-      return parseCardId(readDemoCard());
+      const text = readDemoCard();
+      return text ? parseCardId(text) : null;
     } catch {
-      return 1001n;
+      return null;
     }
   });
+  const [nonce, setNonce] = useState("");
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [spent, setSpent] = useState<bigint | null>(null);
@@ -52,8 +55,6 @@ export function CommuterPage() {
   const [creditedGhs, setCreditedGhs] = useState<string | null>(null);
   const [qr, setQr] = useState("");
   const [ghs, setGhs] = useState("50");
-  const [demoCap, setDemoCap] = useState<string | null>(null);
-  const [method, setMethod] = useState<"momo" | "card">("momo");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
@@ -61,34 +62,32 @@ export function CommuterPage() {
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "pending" | "confirmed">("idle");
   const [checkout, setCheckout] = useState<string | null>(null);
-  const [sandbox, setSandbox] = useState(true);
+  const [balanceBefore, setBalanceBefore] = useState<bigint | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [topUpSheet, setTopUpSheet] = useState(false);
   const [selected, setSelected] = useState<HistoryEntry | null>(null);
   const balanceSlow = useWake(balance === null && !balanceError);
   const paymentSlow = useWake(phase === "pending", 2000);
 
-  const payload = useMemo(() => encodeCardPayload(card), [card]);
+  const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
 
   useEffect(() => {
+    if (!showQr || card === null) return;
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    setNonce(Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(""));
+  }, [showQr, card]);
+
+  useEffect(() => {
+    if (!payload) {
+      setQr("");
+      return;
+    }
     QRCode.toDataURL(payload, { margin: 1, width: 336 }).then(setQr).catch(() => setQr(""));
   }, [payload]);
 
   useEffect(() => {
-    let stop = false;
-    fetch(apiPath("/api/health"))
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { demo?: boolean; maxTopUp?: string } | null) => {
-        if (!stop && body?.demo && body.maxTopUp) setDemoCap(body.maxTopUp);
-      })
-      .catch(() => undefined);
-    return () => {
-      stop = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!clients) return;
+    if (!clients || card === null) return;
     let cancelled = false;
     readCfg(clients).then((cfg) => { if (!cancelled) setDailyCap(cfg.daily_cap); }).catch(() => undefined);
     const refresh = () => {
@@ -112,7 +111,7 @@ export function CommuterPage() {
 
   // Earlier days are read once per card, not on the 12 s poll. The poll keeps today fresh.
   useEffect(() => {
-    if (!clients) return;
+    if (!clients || card === null) return;
     let cancelled = false;
     setPast([]);
     setEarlierLoading(true);
@@ -128,11 +127,6 @@ export function CommuterPage() {
     const timer = window.setTimeout(start, 1500);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [clients, card]);
-
-  useEffect(() => {
-    if (!clients) return;
-    void ensureFreshCard(clients).catch(() => undefined);
-  }, [clients]);
 
   function applyCard(value: string) {    const parsed = parseCardId(value);
     setCardText(parsed.toString());
@@ -177,55 +171,63 @@ export function CommuterPage() {
     return () => window.removeEventListener(DEMO_CARD_EVENT, onCard);
   }, []);
 
+  // SEP-24: the anchor pays KGHS to the pool, then the pool watcher credits this card with
+  // top_up_ref. We wait for the anchor to complete, then for the on-chain balance to move.
   useEffect(() => {
-    if (!paymentRef || phase !== "pending") return;
+    if (!paymentRef || phase !== "pending" || !clients || card === null) return;
     let stop = false;
     const tick = async () => {
       try {
-        const status = await paymentStatus(paymentRef);
-        if (stop || status.status === "pending" || status.status === "processing") return;
-        if (status.status === "credited" && status.tx_hash) {
-          setPhase("confirmed");
-          signal("ok");
-          setTopUpSheet(true);
-          setCreditedGhs(ghs);
-          setCelebrate(true);
-          window.setTimeout(() => setCelebrate(false), 1700);
-          setTxHash(status.tx_hash);
-          setMessage(`Added GHS ${ghs}.`);
-          if (clients) {
-            setBalance(await readBalance(clients, card));
-            setHistory(await loadHistory(clients, card));
-          }
+        const status = await topUpStatus(clients, paymentRef);
+        if (stop) return;
+        if (status.status === "error" || status.status === "expired") {
+          setPhase("idle");
+          setBad(`The top-up ended with status ${status.status}.`);
           return;
         }
-        setPhase("idle");
-        setBad("The payment was declined.");
+        if (status.status !== "completed") return;
+        const now = await readBalance(clients, card);
+        if (stop || (balanceBefore !== null && now <= balanceBefore)) return;
+        setBalance(now);
+        setPhase("confirmed");
+        signal("ok");
+        setTopUpSheet(true);
+        setCreditedGhs(ghs);
+        setCelebrate(true);
+        window.setTimeout(() => setCelebrate(false), 1700);
+        setTxHash(status.stellar_transaction_id ?? null);
+        setMessage(`Added GHS ${ghs}.`);
+        setHistory(await loadHistory(clients, card));
       } catch {
-        // The next poll retries while Testnet is still confirming.
+        // The next poll retries while the anchor and Testnet are still confirming.
       }
     };
     void tick();
-    const timer = window.setInterval(() => void tick(), 2000);
+    const timer = window.setInterval(() => void tick(), 3000);
     return () => {
       stop = true;
       window.clearInterval(timer);
     };
-  }, [paymentRef, phase, clients, card, ghs]);
+  }, [paymentRef, phase, clients, card, ghs, balanceBefore]);
 
   async function topUp() {
+    if (!clients || card === null) return;
     setBusy(true);
     setBad(null);
     setMessage(null);
     setTxHash(null);
+    // Open the window inside the click so the browser allows it, then point it at the anchor.
+    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
     try {
-      const result = await initiateTopUp({ card: card.toString(), amount: ghs, method });
-      setPaymentRef(result.payment_ref);
-      setSandbox(result.sandbox);
-      setCheckout(result.confirmation_url);
+      setBalanceBefore(await readBalance(clients, card));
+      const result = await startTopUp(clients, card, `${Number(ghs).toFixed(2)}`);
+      if (popup) popup.location.href = result.url;
+      setPaymentRef(result.id);
+      setCheckout(result.url);
       setPhase("pending");
-      setMessage(result.sandbox ? "Approve the payment to credit the card." : "Finish the deposit. The balance updates when it clears.");
+      setMessage("Finish the payment in the KwanPass anchor window. The balance updates when it clears.");
     } catch (error) {
+      popup?.close();
       setBad(error instanceof Error ? error.message : "Top up failed.");
     } finally {
       setBusy(false);
@@ -244,6 +246,12 @@ export function CommuterPage() {
       lede="Your balance, today's cap, and every trip on this card."
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      {!onboarded() ? (
+        <aside className="start-callout" data-testid="start-callout" aria-label="Get your own card">
+          <p><strong>New to KwanPass?</strong> Get your own card: a passkey wallet, a card linked to it, and a first top-up in about two minutes.</p>
+          <Link className="button" to="/start">Get your card</Link>
+        </aside>
+      ) : null}
       <div className="ride-board">
         <div className="stack">
           <div className="tilt-clip">
@@ -259,12 +267,12 @@ export function CommuterPage() {
               <span className="chip" aria-hidden="true" />
             </span>
             <p className="eyebrow">Balance</p>
-            <p className="balance" data-testid="balance" aria-busy={balance === null && !balanceError}>
+            <p className="balance" data-testid="balance" data-balance={balance !== null ? formatHero(balance) : undefined} aria-label={balance !== null ? `${formatHero(balance)} GHS` : undefined} aria-busy={balance === null && !balanceError}>
               {balance === null && !balanceError ? <span className="skeleton balance-skel" /> : null}
               {balanceError ? <span className="balance-error">Unavailable</span> : null}
               {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
             </p>
-            <p className="number">{card.toString()}</p>
+            <p className="number">{card === null ? "No card yet" : card.toString()}</p>
             <p className="hint">Tap to present. Bus and train share {formatMoney(dailyCap)} today.</p>
             <span key={pulse} className="ripple" aria-hidden="true" />
             <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
@@ -305,7 +313,7 @@ export function CommuterPage() {
           {showQr ? (
             qr ? (
               <div className="qr">
-                <img alt={`QR code for KwanPass card ${card.toString()}`} src={qr} />
+                <img alt={`QR code for KwanPass card ${card?.toString() ?? ""}`} src={qr} />
               </div>
             ) : (
               <div className="skeleton-line" aria-hidden="true" />
@@ -326,13 +334,8 @@ export function CommuterPage() {
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
             <p className="hint">
-              Add money with MoMo or card. The balance updates when the payment is confirmed.
-              {demoCap ? ` Top-ups on this service stop at GHS ${demoCap}.` : ""}
+              Add money with MoMo or card through the KwanPass anchor (Stellar SEP-24). The balance updates when the payment is confirmed on-chain.
             </p>
-            <div className="segment" role="group" aria-label="Payment method">
-              <button type="button" data-testid="method-momo" aria-pressed={method === "momo"} onClick={() => setMethod("momo")}>MoMo</button>
-              <button type="button" data-testid="method-card" aria-pressed={method === "card"} onClick={() => setMethod("card")}>Card</button>
-            </div>
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
                 <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
@@ -341,15 +344,12 @@ export function CommuterPage() {
                 </button>
               ))}
             </div>
-            <button className="button xl wide" type="button" data-testid="topup" disabled={busy || phase === "pending"} onClick={() => void topUp()}>
+            <button className="button xl wide" type="button" data-testid="topup" disabled={busy || phase === "pending" || !gatewayEnabled(clients)} onClick={() => void topUp()}>
               {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Add GHS ${ghs}`}
             </button>
             {phase === "pending" ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
-            {phase === "pending" && checkout && sandbox ? (
-              <iframe className="sandbox-frame" title="Payment checkout" data-testid="sandbox-frame" src={checkout} />
-            ) : null}
-            {phase === "pending" && checkout && !sandbox ? (
-              <a href={checkout} target="_blank" rel="noreferrer">Continue at the anchor</a>
+            {phase === "pending" && checkout ? (
+              <a href={checkout} target="_blank" rel="noreferrer">Reopen the payment window</a>
             ) : null}
           </section>
           {phase === "confirmed" && txHash ? (
@@ -361,16 +361,19 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added GHS {creditedGhs ?? ghs}</h2>
+                <h2 id="topup-title">Added KGHS {creditedGhs ?? ghs}</h2>
                 <p><span className="badge">Confirmed</span></p>
                 <dl>
-                  <dt>Amount</dt>
+                  <dt>You paid</dt>
                   <dd>GHS {ghs}</dd>
+                  <dt>Added to card</dt>
+                  <dd>KGHS {creditedGhs ?? ghs}</dd>
                   <dt>Method</dt>
-                  <dd>{method === "momo" ? "MoMo" : "Card"}</dd>
+                  <dd>KwanPass anchor (SEP-24)</dd>
                   <dt>Card</dt>
-                  <dd>{card.toString()}</dd>
+                  <dd>{card?.toString()}</dd>
                 </dl>
+                <KghsNote />
                 <TxLink hash={txHash} />
               </article>
             </SheetFrame>
@@ -413,6 +416,7 @@ export function TransferCallout({ saved }: { saved: bigint | null }) {
 function tripRows(entry: HistoryEntry): Array<[string, string]> {
   const rows: Array<[string, string]> = [
     ["Amount", `${entry.kind === "topup" ? "+" : "−"}${formatMoney(entry.amount)}`],
+    ["On Stellar", `${entry.kind === "topup" ? "+" : "−"}${formatKghs(entry.amount)} (1 KGHS = GHS 1)`],
     ["When", formatWhen(entry.at) || "Pending time"],
     ["Transfer discount", entry.discounted ? "Applied" : "None"],
   ];

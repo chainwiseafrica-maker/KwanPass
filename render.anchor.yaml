@@ -83,23 +83,22 @@ services:
       - key: SEP45_WEB_AUTH_CONTRACT_ID
         value: CD3LA6RKF5D2FN2R2L57MWXLBRSEWWENE74YBEFZSSGNJRJGICFGQXMX
       - key: KGHS_ISSUER
-        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+        value: GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC
       - key: DISTRIBUTION_ACCOUNT
-        value: GCZY4WHQRFIB7MRBAGKSSH6JIP4OEWKSPOZMPO7CY6IKD3C2E27ZU4VA
+        value: GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X
       - key: SEP10_ACCOUNT
         value: GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U
       - key: ORG_URL
         value: https://kwanpass-web-rpq9.onrender.com
+      - key: KWANPASS_STACK
+        value: stellar-temp
+      # Pinned after first deploy (suffix qns7). fromService here formed a cycle
+      # with PLATFORM_HOST on the business server and left the first Blueprint sync
+      # in error, so the anchor started without BUSINESS_HOST_NAME.
       - key: BUSINESS_HOST_NAME
-        fromService:
-          name: kwanpass-anchor-biz
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
+        value: kwanpass-anchor-biz-qns7.onrender.com
       - key: BUSINESS_PRIVATE_HOST
-        fromService:
-          name: kwanpass-anchor-biz
-          type: web
-          property: host
+        value: kwanpass-anchor-biz-qns7
       - key: DATA_HOST
         fromDatabase:
           name: kwanpass-anchor-db
@@ -156,13 +155,13 @@ services:
         - pnpm-lock.yaml
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: ANCHOR_DB
         value: /var/data/anchor.sqlite
       - key: HORIZON_URL
         value: https://horizon-testnet.stellar.org
       - key: KGHS_ISSUER
-        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+        value: GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC
       - key: PLATFORM_HOST
         fromService:
           name: kwanpass-anchor
@@ -202,9 +201,11 @@ services:
         - pnpm-lock.yaml
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: WATCHER_STATE
         value: /var/data/pool-watcher.json
+      - key: ISSUED_CARDS
+        value: /var/data/issued-cards.json
       - key: RPC_URL
         value: https://soroban-testnet.stellar.org
       - key: HORIZON_URL
@@ -212,29 +213,32 @@ services:
       - key: SIM_SOURCE
         value: GDC3G6GF5L5HPDGTYHYUHQR6MHYIWUZWBER42ZMOK7XK5II4SPR44ZWD
       - key: FARE_ENGINE
-        value: CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675
+        value: CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR
       - key: TAXI_TARIFF
-        value: CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB
+        value: CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5
       - key: SETTLEMENT
-        value: CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB
+        value: CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5
       - key: KGHS_SAC
-        value: CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP
+        value: CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE
       - key: KGHS_CODE
         value: KGHS
       - key: KGHS_ISSUER
-        value: GA4ECCOKMPQUHLE7L45NV2L55J5GODKM7GBVTAMAN6ZFRMV3HVS5VDUH
+        value: GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC
       - key: RELAY_PER_MINUTE
         value: "30"
+      # Demo validator self-enrolment (POST /api/validators/enrol). The funder key is POOL_SECRET (sync: false above).
+      - key: DEMO_VALIDATOR_ENROL
+        value: "0"
+      - key: DEMO_OPERATOR
+        value: GDMQVTFQDKUPQKYPFFEG3UU7VQHTRJWFMQIP6STDKQVCEYA2P6SZYFBU
       - key: ANCHOR_HOME_DOMAIN
         fromService:
           name: kwanpass-anchor
           type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # Pinned after first deploy. fromService here cycled with GATEWAY_HOST on the static site.
       - key: WEB_HOSTS
-        fromService:
-          name: kwanpass-web-stellar
-          type: web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
+        value: kwanpass-web-stellar-qns7.onrender.com,kwanpass-web-rpq9.onrender.com
       - key: CHANNELS_BASE_URL
         sync: false
       - key: CHANNELS_API_KEY
@@ -244,6 +248,8 @@ services:
       - key: POOL_SECRET
         sync: false
       - key: CARD_PROOF_SECRET
+        sync: false
+      - key: OPS_INVITE_CODE
         sync: false
 
   - type: web
@@ -271,6 +277,9 @@ services:
       - path: /*
         name: Permissions-Policy
         value: geolocation=(self), microphone=(), camera=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     envVars:
       - key: NODE_VERSION
         value: "22"

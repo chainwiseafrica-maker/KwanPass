@@ -14,13 +14,12 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
-import { demoReady, requestCashout, type CashoutResult } from "../api";
-import { formatClock, formatMoney, formatWhen } from "../display";
+import { formatClock, formatKghs, formatMoney, formatMoneyShort, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
-import { connectWallet } from "../wallet";
+import { useSignIn } from "../signin";
+import { SignInPanel } from "./SignInPanel";
 import { Glyph, type GlyphKind } from "../ui";
-import { CashoutReceipt } from "./CashoutReceipt";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 import { EarningsChart, type ChartCopy } from "./EarningsChart";
@@ -35,6 +34,7 @@ const revenueCopy: ChartCopy = {
 
 const feedKey = (event: LedgerActivity, index: number) => `${event.txHash}-${event.name}-${event.at}-${event.card ?? ""}-${index}`;
 
+const OpsDesk = lazy(() => import("./OpsDesk").then((mod) => ({ default: mod.OpsDesk })));
 const SettlementBoard = lazy(() => import("./SettlementSplit").then((mod) => ({ default: mod.SettlementBoard })));
 
 const empty: TodaySummary = {
@@ -131,17 +131,14 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
 
 export function OpsPage() {
   const { clients, error: configError } = useClients();
-  const [demo, setDemo] = useState(true);
-  const [address, setAddress] = useState<string | null>(null);
+  const auth = useSignIn(clients, "ops");
+  // OpsAdmin signs admin calls with an external wallet; a passkey operator uses the fraud desk.
+  const address = auth.signer?.kind === "wallet" ? auth.signer.address : null;
   const [summary, setSummary] = useState<TodaySummary>(empty);
   const [pending, setPending] = useState({ operator: 0n, driver: 0n, union: 0n, platform: 0n });
   const [feed, setFeed] = useState<LedgerActivity[]>([]);
   const [updated, setUpdated] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
-  const [ready, setReady] = useState<string | null>(null);
-  const [phone, setPhone] = useState("0244123456");
-  const [cashBusy, setCashBusy] = useState(false);
-  const [receipt, setReceipt] = useState<CashoutResult | null>(null);
   const [selected, setSelected] = useState<LedgerActivity | null>(null);
   const [week, setWeek] = useState<DayEarnings[] | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -201,34 +198,6 @@ export function OpsPage() {
     };
   }, [clients]);
 
-  useEffect(() => {
-    demoReady().then(setReady).catch(() => setReady("The signer is not available."));
-  }, []);
-
-  async function cashOut() {
-    setCashBusy(true);
-    setBad(null);
-    setReceipt(null);
-    try {
-      const result = await requestCashout({ role: "operator", phone });
-      setReceipt(result);
-      await refresh();
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "Cash out failed.");
-    } finally {
-      setCashBusy(false);
-    }
-  }
-
-  async function connect() {
-    try {
-      setAddress(await connectWallet());
-      setDemo(false);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "The wallet did not connect.");
-    }
-  }
-
   const waiting = !updated && !bad;
   const slow = useWake(waiting);
 
@@ -247,14 +216,14 @@ export function OpsPage() {
         </div>
         {waiting ? <WakeNotice show={slow} kind="ledger" /> : null}
         <div className="metrics" aria-busy={waiting}>
-          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoney(summary.revenue))}</strong></article>
+          <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoneyShort(summary.revenue))}</strong></article>
           <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
           <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
           <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
-          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoney(summary.discountValue)}`)}</strong></article>
-          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoney(summary.operator))}</strong></article>
-          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoney(summary.driver))}</strong></article>
-          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoney(summary.union + summary.platform))}</strong></article>
+          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoneyShort(summary.discountValue)}`)}</strong></article>
+          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoneyShort(summary.operator))}</strong></article>
+          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoneyShort(summary.driver))}</strong></article>
+          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoneyShort(summary.union + summary.platform))}</strong></article>
         </div>
         <section className="panel stack" aria-label="Revenue this week">
           <h2>Last 7 days</h2>
@@ -288,7 +257,7 @@ export function OpsPage() {
                         {event.discounted ? <span className="badge">Discount</span> : null}
                       </span>
                     </button>
-                    <strong>{formatMoney(event.amount)}</strong>
+                    <strong>{formatMoneyShort(event.amount)}</strong>
                     <TxLink hash={event.txHash} />
                   </li>
                 );
@@ -302,6 +271,7 @@ export function OpsPage() {
                   hash={selected.txHash}
                   rows={[
                     ["Amount", formatMoney(selected.amount)],
+                    ["On Stellar", `${formatKghs(selected.amount)} (1 KGHS = GHS 1)`],
                     ["When", formatWhen(selected.at) || "Pending time"],
                     ["Transfer discount", selected.discounted ? "Applied" : "None"],
                     ...(selected.card !== undefined ? [["Card", selected.card.toString()] as [string, string]] : []),
@@ -316,58 +286,39 @@ export function OpsPage() {
             <table className="data-table">
               <caption className="visually-hidden">Pending settlement</caption>
               <tbody>
-                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{figure(updated, bad, formatMoney(pending.operator))}</td></tr>
-                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoney(pending.driver))}</td></tr>
-                <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoney(pending.union))}</td></tr>
-                <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoney(pending.platform))}</td></tr>
+                <tr><th scope="row">Operator</th><td className="num" data-testid="pending-operator">{figure(updated, bad, formatMoneyShort(pending.operator))}</td></tr>
+                <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoneyShort(pending.driver))}</td></tr>
+                <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.union))}</td></tr>
+                <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.platform))}</td></tr>
               </tbody>
             </table>
           </section>
           <section className="panel stack">
             <h2>Operator cash out</h2>
-            {demo ? (
-              <p className="lock-note" data-testid="ops-cashout">Cash out sends a balance to MoMo. On Stellar Testnet that payout is simulated, and it stays off this page.</p>
-            ) : (
-              <>
-                <label>
-                  MoMo number
-                  <input data-testid="ops-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                </label>
-                <button className="button" type="button" disabled={cashBusy} onClick={() => void cashOut()}>
-                  {cashBusy ? "Submitting…" : "Cash out to MoMo"}
-                </button>
-                {receipt ? <CashoutReceipt result={receipt} /> : null}
-              </>
-            )}
-          </section>
-          <details className="fold">
-            <summary>Advanced</summary>
-            <p className="ops-lock" data-testid="ops-locked">
-              These controls stay with the operator wallet. Fares and taps keep running on Stellar Testnet.
+            <p className="hint" data-testid="ops-cashout">
+              The operator withdraws KGHS on-chain to its own wallet (sign in with that wallet below). Turning KGHS into cedis needs a
+              licensed off-ramp partner, which is not available on Testnet.
             </p>
-            <label className="check">
-              <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
-              Sign from this service
-            </label>
-            <p className="hint">Turn this off to connect the operator wallet and edit fares.</p>
-            {!demo && ready ? <Banner kind="warn">{ready}</Banner> : null}
-            <button className="button secondary" type="button" onClick={() => void connect()}>
-              {address ? `Wallet ${address.slice(0, 4)}…${address.slice(-4)}` : "Connect operator wallet"}
-            </button>
-          </details>
+          </section>
+          <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
         </div>
         </div>
+        {clients && auth.signer?.kind === "passkey" ? (
+          <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading the fraud desk" />}>
+            <OpsDesk clients={clients} address={auth.signer.address} onDone={() => void refresh()} />
+          </Suspense>
+        ) : null}
         <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
           <SettlementBoard feed={feed} />
         </Suspense>
         {clients ? <AdminSettings clients={clients} /> : null}
-        {demo ? null : !clients && !configError ? (
+        {!clients && !configError ? (
           <div className="ops-admin-grid" aria-busy="true" aria-label="Loading network controls">
             <div className="panel skeleton-block" />
             <div className="panel skeleton-block" />
             <div className="panel skeleton-block" />
           </div>
-        ) : clients ? <OpsAdmin clients={clients} demo={demo} address={address} onDone={() => void refresh()} /> : null}
+        ) : clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} /> : null}
       </div>
     </Shell>
   );

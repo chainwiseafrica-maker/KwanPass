@@ -79,3 +79,13 @@ explorer_tx() {
 explorer_contract() {
   printf 'https://stellar.expert/explorer/testnet/contract/%s\n' "$1"
 }
+
+# 32-byte payment ref, unique per card and amount, as hex for top_up_ref.
+payment_ref_for() {
+  python3 -c 'import sys; print(int(sys.argv[1]).to_bytes(32, "big").hex())' "$1"
+}
+
+# tap_seq returns a JSON object. The charged field is the stroops taken.
+charged_of() {
+  python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["charged"])'
+}

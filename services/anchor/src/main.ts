@@ -1,16 +1,19 @@
 import path from "node:path";
 import { Asset, Networks } from "@stellar/stellar-sdk";
+import { cashOutReady, horizonTreasury } from "./cash.js";
 import { loadEnv, required } from "./env.js";
 import { Paystack } from "./paystack.js";
 import { PlatformClient } from "./platform.js";
 import { createAnchorServer } from "./server.js";
-import { horizonPayer } from "./stellar.js";
+import { horizonPayer, horizonReceivable } from "./stellar.js";
 import { DepositStore } from "./store.js";
 
 const env = loadEnv();
 const log = (event: string, data: Record<string, unknown>) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
 const issuer = required(env, "KGHS_ISSUER");
 const paystackSecret = required(env, "PAYSTACK_SECRET_KEY");
+const asset = new Asset("KGHS", issuer);
+const withdrawEnabled = cashOutReady({ PAYSTACK_SECRET_KEY: paystackSecret, ISSUER_SECRET: env.ISSUER_SECRET });
 const port = Number(env.ANCHOR_PORT ?? 8092);
 const server = createAnchorServer({
   store: new DepositStore(env.ANCHOR_DB ?? path.resolve("data/anchor.sqlite")),
@@ -20,8 +23,19 @@ const server = createAnchorServer({
     horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
     networkPassphrase: Networks.TESTNET,
     distributionSecret: required(env, "DISTRIBUTION_SECRET"),
-    asset: new Asset("KGHS", issuer),
+    asset,
   }),
+  canReceive: horizonReceivable({ horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org", asset }),
+  withdrawEnabled,
+  treasury: withdrawEnabled
+    ? horizonTreasury({
+        horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+        networkPassphrase: Networks.TESTNET,
+        issuerSecret: env.ISSUER_SECRET ?? "",
+        distributionSecret: required(env, "DISTRIBUTION_SECRET"),
+        asset,
+      })
+    : undefined,
   assetId: `stellar:KGHS:${issuer}`,
   log,
   publicUrl: (env.BUSINESS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ""),
@@ -30,6 +44,9 @@ const server = createAnchorServer({
   sessionSecret: required(env, "ANCHOR_SESSION_SECRET"),
   paystackSecret,
   testMode: paystackSecret.startsWith("sk_test_"),
+  // The anchor pays with Networks.TESTNET above; point the success link at the matching explorer.
+  explorerBase: "https://stellar.expert/explorer/testnet",
+  networkLabel: "Testnet",
 });
 // 0.0.0.0 so the Anchor Platform container can reach /callbacks via host.docker.internal.
 server.listen(port, env.ANCHOR_HOST ?? "0.0.0.0", () => log("anchor_listening", { port }));

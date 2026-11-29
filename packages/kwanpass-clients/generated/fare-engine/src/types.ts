@@ -9,8 +9,19 @@ export interface TapEvent {
     card: bigint;
     mode: number;
     km?: number;
+    /**
+     * Amount actually taken from the card.
+     */
     charged?: bigint;
     discounted?: boolean;
+    /**
+     * Posted fare before the cap.
+     */
+    fare?: bigint;
+    /**
+     * The cap reduced this ride. `charged` is 0 once the cap is already full.
+     */
+    capped?: boolean;
   };
 }
 
@@ -82,10 +93,18 @@ export interface TapBatchEvent {
  * Struct: TapResult
  */
 export interface TapResult {
+  /**
+   * True when the cap reduced this ride, including a free ride after the cap is full.
+   */
+  capped: boolean;
   card: bigint;
   charged: bigint;
   client_seq: bigint;
   discounted: boolean;
+  /**
+   * Posted fare before the cap. Zero on a duplicate.
+   */
+  fare: bigint;
   status: TapStatus;
 }
 
@@ -131,6 +150,17 @@ export interface CardBoundEvent {
 }
 
 /**
+ * The admin granted or removed the scoped operations role.
+ */
+export interface OpsRoleSetEvent {
+  name: "OpsRoleSet";
+  data: {
+    who: string;
+    enabled?: boolean;
+  };
+}
+
+/**
  * Struct: ValidatorReg
  */
 export interface ValidatorReg {
@@ -149,5 +179,29 @@ export interface CardWithdrawEvent {
     amount?: bigint;
   };
 }
-    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | CardWithdrawEvent;
+
+/**
+ * An operations-role holder blocked or unblocked a card.
+ */
+export interface OpsCardBlockEvent {
+  name: "OpsCardBlock";
+  data: {
+    card: bigint;
+    by?: string;
+    blocked?: boolean;
+  };
+}
+
+/**
+ * An operations-role holder switched a registered validator on or off.
+ */
+export interface OpsValidatorActiveEvent {
+  name: "OpsValidatorActive";
+  data: {
+    validator: string;
+    by?: string;
+    active?: boolean;
+  };
+}
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | OpsRoleSetEvent | CardWithdrawEvent | OpsCardBlockEvent | OpsValidatorActiveEvent;
     
