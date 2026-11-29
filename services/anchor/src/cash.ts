@@ -1,3 +1,4 @@
+import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { Paystack } from "./paystack.js";
 
 /** On-chain KGHS supply. mint increases it, burn decreases it, both by the exact amount. */
@@ -8,6 +9,18 @@ export interface Treasury {
 }
 
 const STROOPS = 10_000_000n;
+
+export const WITHDRAW_OFF =
+  "KGHS is spent on fares. Mobile-money cash-out stays off until a Paystack test key and the issuer key are configured.";
+export const WITHDRAW_ON =
+  "Withdraw KGHS to mobile money through SEP-24. Paystack test mode does not move real cedis.";
+
+/** Advertise SEP-24 withdraw only for a test Paystack key plus the KGHS issuer seed. */
+export function cashOutReady(env: { PAYSTACK_SECRET_KEY?: string; ISSUER_SECRET?: string }): boolean {
+  const pay = env.PAYSTACK_SECRET_KEY ?? "";
+  const issuer = env.ISSUER_SECRET ?? "";
+  return pay.startsWith("sk_test_") && /^S[A-Z2-7]{55}$/.test(issuer);
+}
 
 export function ghsToStroops(amount: string): bigint {
   const [whole, frac = ""] = amount.split(".");
@@ -58,4 +71,46 @@ export async function withdrawToMomo(
 
 async function treasuryOrThrow(treasury: Treasury): Promise<bigint> {
   return treasury.supply();
+}
+
+function stroopsToAmount(stroops: bigint): string {
+  const whole = stroops / STROOPS;
+  const frac = (stroops % STROOPS).toString().padStart(7, "0");
+  return `${whole}.${frac}`;
+}
+
+/** Classic KGHS: paying the issuer burns, and the issuer paying out mints. */
+export function horizonTreasury(opts: {
+  horizonUrl: string;
+  networkPassphrase: string;
+  issuerSecret: string;
+  distributionSecret: string;
+  asset: Asset;
+}): Treasury {
+  const server = new Horizon.Server(opts.horizonUrl);
+  const issuer = Keypair.fromSecret(opts.issuerSecret);
+  const distribution = Keypair.fromSecret(opts.distributionSecret);
+  async function pay(from: Keypair, to: string, stroops: bigint): Promise<string> {
+    const account = await server.loadAccount(from.publicKey());
+    const tx = new TransactionBuilder(account, { fee: "1000", networkPassphrase: opts.networkPassphrase })
+      .addOperation(Operation.payment({ destination: to, asset: opts.asset, amount: stroopsToAmount(stroops) }))
+      .setTimeout(120)
+      .build();
+    tx.sign(from);
+    const sent = await server.submitTransaction(tx);
+    return sent.hash;
+  }
+  return {
+    async supply() {
+      const account = await server.loadAccount(issuer.publicKey());
+      const line = account.balances.find((balance) => {
+        const row = balance as { asset_code?: string; asset_issuer?: string; balance?: string };
+        return row.asset_code === opts.asset.code && row.asset_issuer === opts.asset.issuer;
+      }) as { balance?: string } | undefined;
+      if (!line?.balance) return 0n;
+      return ghsToStroops(line.balance.replace("-", ""));
+    },
+    mint: (stroops) => pay(issuer, distribution.publicKey(), stroops),
+    burn: (stroops) => pay(distribution, issuer.publicKey(), stroops),
+  };
 }

@@ -82,45 +82,48 @@ OPERATOR_PENDING_BEFORE="$(read_pending "$OPERATOR1")"
 UNION_PENDING_BEFORE="$(read_pending "$UNION1")"
 PLATFORM_PENDING_BEFORE="$(read_pending "$PLATFORM")"
 
-echo "top_up card $CARD by $TOP_UP stroops"
+echo "top_up_ref card $CARD by $TOP_UP stroops"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source pool \
   -- \
-  top_up \
-  --admin_or_relayer "$POOL" \
+  top_up_ref \
+  --payer "$POOL" \
   --card "$CARD" \
-  --amount "$TOP_UP"
+  --amount "$TOP_UP" \
+  --payment_ref "$(payment_ref_for "$CARD$TOP_UP")"
 TOPUP_TX="$LAST_HASH"
 
-echo "bus tap (mode 1, flat 5 GHS)"
+echo "bus tap_seq (mode 1, flat 5 GHS)"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source validator1 \
   -- \
-  tap \
+  tap_seq \
   --validator "$VALIDATOR1" \
   --card "$CARD" \
   --mode 1 \
-  --km 3
+  --km 3 \
+  --client_seq 1
 BUS_TX="$LAST_HASH"
-BUS_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
+BUS_CHARGED="$(printf '%s' "$LAST_OUT" | charged_of)"
 
-echo "train tap (mode 2, 8 GHS, 50% off inside 60 minutes of the bus tap)"
+echo "train tap_seq (mode 2, 8 GHS, 50% off inside 60 minutes of the bus tap)"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source validator1 \
   -- \
-  tap \
+  tap_seq \
   --validator "$VALIDATOR1" \
   --card "$CARD" \
   --mode 2 \
-  --km 3
+  --km 3 \
+  --client_seq 2
 TRAIN_TX="$LAST_HASH"
-TRAIN_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
+TRAIN_CHARGED="$(printf '%s' "$LAST_OUT" | charged_of)"
 
 echo "bind card $CARD to a rider and authorize driver1 for this trip"
 fund_if_needed rider1

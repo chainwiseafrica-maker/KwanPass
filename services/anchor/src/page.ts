@@ -180,6 +180,48 @@ ${STEP("credited", "Card credited", "", "todo")}
 </body></html>`;
 }
 
+export function withdrawPage(input: { session: string; amount: string; testMode: boolean; network?: string }): string {
+  const amount = esc(/^\d+(\.\d+)?$/.test(input.amount) ? Number(input.amount).toFixed(2) : input.amount || "");
+  const badge = [input.network ?? "", input.testMode ? "Paystack test mode" : ""].filter(Boolean).join(" · ");
+  const cfg = jsonForScript({ session: input.session, amount });
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Withdraw to mobile money · KwanPass</title><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><style>${PAGE_CSS}</style></head><body>
+<div class="shell"><div class="weave" aria-hidden="true"></div><main id="main">
+<header class="top"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true">${MARK}</svg>KwanPass</div>${badge ? `<span class="badge">${esc(badge)}</span>` : ""}</header>
+<section class="panel"><h1 id="t" style="margin:0 0 8px;font-size:1.5rem">Withdraw to mobile money</h1>
+<p style="margin:0 0 12px;color:var(--muted)">Burn KGHS, then Paystack sends a test transfer. No real cedis move.</p>
+<p style="margin:0 0 12px">Amount <strong>${amount || "—"} GHS</strong></p>
+<form id="wd">
+<label class="lbl" for="phone">MoMo number</label>
+<input class="in" id="phone" name="phone" inputmode="numeric" value="0551234987" autocomplete="tel">
+<label class="lbl" for="provider">Network</label>
+<select class="in" id="provider" name="provider"><option>MTN</option><option>VOD</option><option>ATL</option></select>
+<button class="btn" id="go" type="submit">Withdraw in test mode</button>
+<p class="err" id="err" hidden></p>
+</form>
+<section id="done" hidden><h2 style="margin:0 0 8px">Withdraw sent</h2><p id="done-body"></p></section>
+</section></main></div>
+<script type="application/json" id="cfg">${cfg}</script>
+<script>
+var cfg = JSON.parse(document.getElementById("cfg").textContent);
+document.getElementById("wd").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var err = document.getElementById("err");
+  err.hidden = true;
+  fetch("withdraw", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session: cfg.session, phone: document.getElementById("phone").value, provider: document.getElementById("provider").value }) })
+    .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+    .then(function (out) {
+      if (!out.ok) { err.hidden = false; err.textContent = (out.body && out.body.message) || "Withdraw did not finish."; return; }
+      document.getElementById("wd").hidden = true;
+      document.getElementById("done").hidden = false;
+      document.getElementById("done-body").textContent = "Burn " + out.body.burnHash + ". Paystack test transfer " + out.body.transferCode + ". No real cedis moved.";
+    })
+    .catch(function () { err.hidden = false; err.textContent = "Withdraw did not finish."; });
+});
+</script>
+</body></html>`;
+}
+
 export function simplePage(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · KwanPass</title>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml"><style>${PAGE_CSS}</style></head><body><div class="shell"><div class="weave" aria-hidden="true"></div><main id="main">

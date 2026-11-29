@@ -12,11 +12,9 @@ items:
         methods:
           - mobile_money
           - card
-      # The business server can burn KGHS and call a Paystack test-mode MoMo transfer
-      # (services/anchor/src/cash.ts). The interactive page still completes deposits only,
-      # so the platform must not advertise a withdraw the rider cannot finish here.
+      # Rendered by the anchor start scripts. true only when PAYSTACK_SECRET_KEY is sk_test_ and ISSUER_SECRET is set.
       withdraw:
-        enabled: false
+        enabled: __WITHDRAW_ENABLED__
         min_amount: 1
         max_amount: 1000
         methods:

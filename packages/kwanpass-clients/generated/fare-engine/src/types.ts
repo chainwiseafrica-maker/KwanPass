@@ -9,8 +9,19 @@ export interface TapEvent {
     card: bigint;
     mode: number;
     km?: number;
+    /**
+     * Amount actually taken from the card.
+     */
     charged?: bigint;
     discounted?: boolean;
+    /**
+     * Posted fare before the cap.
+     */
+    fare?: bigint;
+    /**
+     * The cap reduced this ride. `charged` is 0 once the cap is already full.
+     */
+    capped?: boolean;
   };
 }
 
@@ -82,10 +93,18 @@ export interface TapBatchEvent {
  * Struct: TapResult
  */
 export interface TapResult {
+  /**
+   * True when the cap reduced this ride, including a free ride after the cap is full.
+   */
+  capped: boolean;
   card: bigint;
   charged: bigint;
   client_seq: bigint;
   discounted: boolean;
+  /**
+   * Posted fare before the cap. Zero on a duplicate.
+   */
+  fare: bigint;
   status: TapStatus;
 }
 

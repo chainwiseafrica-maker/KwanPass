@@ -168,7 +168,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
-              "function_name": "top_up",
+              "function_name": "top_up_ref",
               "args": [
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4"
@@ -178,6 +178,9 @@
                 },
                 {
                   "i128": "200000000"
+                },
+                {
+                  "bytes": "0000000000000000000000000000000000000000000000000000000000000005"
                 }
               ]
             }
@@ -692,6 +695,33 @@
               "durability": "persistent",
               "val": {
                 "i128": "200000000"
+              }
+            }
+          },
+          "ext": "v0"
+        },
+        "live_until": 518400
+      },
+      {
+        "entry": {
+          "last_modified_ledger_seq": 0,
+          "data": {
+            "contract_data": {
+              "ext": "v0",
+              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXI7N",
+              "key": {
+                "vec": [
+                  {
+                    "symbol": "PayRef"
+                  },
+                  {
+                    "bytes": "0000000000000000000000000000000000000000000000000000000000000005"
+                  }
+                ]
+              },
+              "durability": "persistent",
+              "val": {
+                "u64": "80"
               }
             }
           },

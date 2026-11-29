@@ -66,9 +66,10 @@ export async function submitTopUp(
   signer: AccountSigner,
   card: bigint,
   amount: bigint,
-): Promise<Submitted<void>> {
-  const tx = await clients.fare.top_up(
-    { admin_or_relayer: signer.publicKey ?? "", card, amount },
+  paymentRef: Uint8Array = crypto.getRandomValues(new Uint8Array(32)),
+): Promise<Submitted<boolean>> {
+  const tx = await clients.fare.top_up_ref(
+    { payer: signer.publicKey ?? "", card, amount, payment_ref: paymentRef },
     writeOptions(signer),
   );
   return submit(tx, signer);
