@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mintForDeposit, withdrawToMomo, type Treasury } from "./cash.js";
+import { Keypair } from "@stellar/stellar-sdk";
+import { cashOutReady, mintForDeposit, withdrawToMomo, WITHDRAW_OFF, WITHDRAW_ON, type Treasury } from "./cash.js";
 import { Paystack } from "./paystack.js";
 
 function memoryTreasury(start = 0n): Treasury & { log: string[] } {
@@ -37,6 +38,17 @@ function paystack(calls: string[]) {
   };
   return new Paystack("sk_test_example", fetchImpl);
 }
+
+describe("withdraw advertisement", () => {
+  it("stays off unless a Paystack test key and the issuer seed are both set", () => {
+    expect(cashOutReady({})).toBe(false);
+    expect(cashOutReady({ PAYSTACK_SECRET_KEY: "sk_test_x" })).toBe(false);
+    expect(cashOutReady({ PAYSTACK_SECRET_KEY: "sk_live_x", ISSUER_SECRET: Keypair.random().secret() })).toBe(false);
+    expect(cashOutReady({ PAYSTACK_SECRET_KEY: "sk_test_x", ISSUER_SECRET: Keypair.random().secret() })).toBe(true);
+    expect(WITHDRAW_OFF).toMatch(/stays off/);
+    expect(WITHDRAW_ON).toMatch(/test mode/);
+  });
+});
 
 describe("KGHS supply and Paystack test transfer", () => {
   it("mints a deposit into supply and burns the same amount on withdraw", async () => {

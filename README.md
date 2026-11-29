@@ -38,7 +38,7 @@ flowchart LR
 
   rider -->|MoMo or card| anchor -->|KGHS to pool| gw
   gw -->|top_up_ref| fare
-  val -->|tap or tap_batch| fare
+  val -->|tap_seq or tap_batch| fare
   drv -->|pay_trip| taxi
   taxi -->|debit_for_taxi| fare
   taxi -->|settle_instant| settle
@@ -54,20 +54,26 @@ The 20 GHS daily cap is bus and train only. A taxi is charged in full from the c
 
 ## Canonical Testnet
 
-Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. The ids below are the live v2 deployment. `apps/web/public/kwanpass.staging.json` is the single source the app reads; if this table and that file ever differ, the file wins.
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. The ids below are the friendbot deployment of the wasm that exports `tap_seq` and `top_up_ref` only. `apps/web/public/kwanpass.staging.json` is the single source the app reads; if this table and that file ever differ, the file wins.
 
 | Contract | Id |
 |---|---|
-| KGHS SAC | [CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP](https://stellar.expert/explorer/testnet/contract/CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP) |
-| Settlement | [CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB](https://stellar.expert/explorer/testnet/contract/CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB) |
-| FareEngine | [CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675](https://stellar.expert/explorer/testnet/contract/CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675) |
-| TaxiTariff | [CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB](https://stellar.expert/explorer/testnet/contract/CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB) |
+| KGHS SAC | [CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE](https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE) |
+| Settlement | [CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5](https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5) |
+| FareEngine | [CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR](https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR) |
+| TaxiTariff | [CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5](https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5) |
+
+Wasm hashes: FareEngine `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` (20,613 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes), TaxiTariff `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` (10,701 bytes).
+
+### Previous deployment (v2, 28 Nov 2026)
+
+KGHS SAC `CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP`, Settlement `CAMZM3IGT37DF2AWA2AEV6BBRPQOBD7WWUYP62KLTBIMW2Q2CFL4DBGB`, FareEngine `CD4S42QGTDGPTTP7JPZMMRTFSTXIYGAWSK3FXUIAKVUXZWWBWT6O3675`, TaxiTariff `CBJPZS3SJZLMZYQYRCRCT6E3UCBFUDFRHSXSL5WNFUKFCJJPBGFCR6TB`.
 
 ### Previous deployment (v1, kept for the recorded rides below)
 
 KGHS SAC `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ`, Settlement `CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3`, FareEngine `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`, TaxiTariff `CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2`. The rides listed under "Live Testnet rides" ran on these ids.
 
-Transaction hashes from setup and the canonical rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw) for these ids. It needs the local Testnet identities.
+Transaction hashes from the v1 setup and rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It needs the local Testnet identities for the deployment in `.env.testnet`.
 
 Live Testnet rides on the v1 ids, each linked on Stellar Expert:
 
@@ -97,7 +103,7 @@ The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md
 
 ## Public demo
 
-`render.yaml` and `render.anchor.yaml` are the Blueprints. The qns7 stack is built from the `feat/render-deploy` branch: `kwanpass-web-stellar` (static site), `kwanpass-gateway`, and the Anchor Platform with its KwanPass business server. The repository and the live services stay private to the team. Everything runs on Stellar Testnet with Paystack in test mode.
+`render.yaml` and `render.anchor.yaml` are the Blueprints. The qns7 stack is built from the `feat/render-deploy` branch, not from `main`: `kwanpass-web-stellar` (static site), `kwanpass-gateway`, and the Anchor Platform with its KwanPass business server. That branch has to be updated, and the gateway env vars rebuilt, before the live site uses the contract ids in this file. The repository and the live services stay private to the team. Everything runs on Stellar Testnet with Paystack in test mode.
 
 - App: https://kwanpass-web-stellar-qns7.onrender.com
 - Gateway health: https://kwanpass-gateway-qns7.onrender.com/api/health
@@ -125,12 +131,12 @@ Testnet KGHS stands in for cedis. A production deployment needs:
 
 - A licensed bank or EMI to custody the real cedi float under the Payment Systems and Services Act, 2019 (Act 987). KwanPass does not hold customer cedis.
 - Audited contracts, with fare and block admin at that institution.
-- A licensed MoMo anchor via SEP-24. The anchor calls the same signed webhook this API already checks, and the relayer then calls `FareEngine::top_up`.
+- A licensed MoMo anchor via SEP-24. The anchor calls the same signed webhook this API already checks, and the relayer then calls `FareEngine::top_up_ref`.
 - NFC validators on the vehicle. The web app's QR scan is the stand-in.
 
 ## Layout
 
-- `contracts/fare_engine` — pool, caps, discount, `tap`, `tap_batch`.
+- `contracts/fare_engine` — pool, caps, discount, `tap_seq`, `tap_batch`.
 - `contracts/taxi_tariff` — versioned meter, `quote`, `pay_trip`.
 - `contracts/settlement` — bps splits, accrual, instant taxi credit, `withdraw`.
 - `packages/kwanpass-clients` — TypeScript bindings and fare helpers.

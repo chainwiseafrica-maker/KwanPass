@@ -5,10 +5,12 @@ extern crate std;
 use super::*;
 use settlement::test_token::{TestToken, TestTokenClient};
 use settlement::{Settlement, SettlementClient};
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use soroban_sdk::{
     testutils::{storage::Persistent, Address as _, Events, Ledger},
     token::TokenClient,
-    Address, Env, Event, InvokeError,
+    Address, BytesN, Env, Event, InvokeError,
 };
 
 fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
@@ -110,8 +112,38 @@ fn row(card: u64, mode: u32, km: u32, client_seq: u64) -> TapItem {
     }
 }
 
+static SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_seq() -> u64 {
+    SEQ.fetch_add(1, Ordering::Relaxed)
+}
+
+fn payment_ref(env: &Env, n: u64) -> BytesN<32> {
+    let mut bytes = [0u8; 32];
+    bytes[24..32].copy_from_slice(&n.to_be_bytes());
+    BytesN::from_array(env, &bytes)
+}
+
 fn fund(world: &World, card: u64, amount: i128) {
-    world.fare.top_up(&world.payer, &card, &amount);
+    let reference = payment_ref(world.env, next_seq());
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &card, &amount, &reference));
+}
+
+fn ride(world: &World, validator: &Address, card: u64, mode: u32, km: u32) -> i128 {
+    world
+        .fare
+        .tap_seq(validator, &card, &mode, &km, &next_seq())
+        .charged
+}
+
+macro_rules! try_ride {
+    ($world:expr, $validator:expr, $card:expr, $mode:expr, $km:expr) => {
+        $world
+            .fare
+            .try_tap_seq($validator, &$card, &$mode, &$km, &next_seq())
+    };
 }
 
 #[test]
@@ -123,16 +155,10 @@ fn daily_cap_hit_exactly_then_exceeded() {
     cfg.bus_fare = 50_000_000;
     world.fare.set_cfg(&world.admin, &cfg);
     fund(&world, 1, 200_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &1, &MODE_BUS, &0),
-        50_000_000
-    );
-    assert_eq!(
-        world.fare.tap(&world.validator, &1, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 1, MODE_BUS, 0), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 1, MODE_BUS, 0), 50_000_000);
     assert_eq!(world.fare.balance(&1), 100_000_000);
-    assert_eq!(world.fare.tap(&world.validator, &1, &MODE_BUS, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 1, MODE_BUS, 0), 0);
     assert_eq!(world.fare.balance(&1), 100_000_000);
     assert_eq!(world.fare.spent_today(&1), 100_000_000);
 }
@@ -146,17 +172,11 @@ fn daily_cap_partial_then_rejected() {
     cfg.bus_fare = 50_000_000;
     world.fare.set_cfg(&world.admin, &cfg);
     fund(&world, 2, 200_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &2, &MODE_BUS, &4),
-        50_000_000
-    );
-    assert_eq!(
-        world.fare.tap(&world.validator, &2, &MODE_BUS, &4),
-        30_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 2, MODE_BUS, 4), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 2, MODE_BUS, 4), 30_000_000);
     assert_eq!(world.fare.balance(&2), 120_000_000);
     assert!(world.settle.pending(&world.operator) > 0);
-    assert_eq!(world.fare.tap(&world.validator, &2, &MODE_BUS, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 2, MODE_BUS, 0), 0);
     assert_eq!(world.fare.balance(&2), 120_000_000);
     assert_eq!(world.fare.spent_today(&2), 80_000_000);
 }
@@ -172,14 +192,8 @@ fn cap_remainder_charges_the_rest_then_the_next_tap_is_free() {
     cfg.bus_fare = 50_000_000;
     world.fare.set_cfg(&world.admin, &cfg);
     fund(&world, 7, 1_000_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &7, &MODE_BUS, &0),
-        50_000_000
-    );
-    assert_eq!(
-        world.fare.tap(&world.validator, &7, &MODE_BUS, &0),
-        30_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 7, MODE_BUS, 0), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 7, MODE_BUS, 0), 30_000_000);
     assert_eq!(world.fare.spent_today(&7), 80_000_000);
     let free = world.fare.tap_seq(&world.validator, &7, &MODE_BUS, &0, &1);
     let emitted = Tap {
@@ -214,18 +228,12 @@ fn new_day_resets_the_cap() {
     cfg.bus_fare = 50_000_000;
     world.fare.set_cfg(&world.admin, &cfg);
     fund(&world, 3, 200_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &3, &MODE_BUS, &0),
-        50_000_000
-    );
-    assert_eq!(world.fare.tap(&world.validator, &3, &MODE_BUS, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 3, MODE_BUS, 0), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 3, MODE_BUS, 0), 0);
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + 86_400;
     });
-    assert_eq!(
-        world.fare.tap(&world.validator, &3, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 3, MODE_BUS, 0), 50_000_000);
     assert_eq!(world.fare.balance(&3), 100_000_000);
 }
 
@@ -237,34 +245,28 @@ fn train_window_bounds() {
     fund(&world, 11, 1_000_000_000);
     fund(&world, 12, 1_000_000_000);
     assert_eq!(
-        world.fare.tap(&world.validator, &12, &MODE_TRAIN, &0),
+        ride(&world, &world.validator, 12, MODE_TRAIN, 0),
         80_000_000
     );
 
-    assert_eq!(
-        world.fare.tap(&world.validator, &10, &MODE_BUS, &2),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 10, MODE_BUS, 2), 50_000_000);
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + 3_600;
     });
     assert_eq!(
-        world.fare.tap(&world.validator, &10, &MODE_TRAIN, &2),
+        ride(&world, &world.validator, 10, MODE_TRAIN, 2),
         40_000_000
     );
 
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START;
     });
-    assert_eq!(
-        world.fare.tap(&world.validator, &11, &MODE_BUS, &2),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 11, MODE_BUS, 2), 50_000_000);
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + 3_601;
     });
     assert_eq!(
-        world.fare.tap(&world.validator, &11, &MODE_TRAIN, &2),
+        ride(&world, &world.validator, 11, MODE_TRAIN, 2),
         80_000_000
     );
 }
@@ -276,15 +278,12 @@ fn blocked_card_is_rejected() {
     fund(&world, 20, 100_000_000);
     world.fare.set_card_blocked(&world.admin, &20, &true);
     assert_contract_err(
-        world.fare.try_tap(&world.validator, &20, &MODE_BUS, &0),
+        try_ride!(&world, &world.validator, 20, MODE_BUS, 0),
         Error::CardBlocked,
     );
     assert_eq!(world.fare.balance(&20), 100_000_000);
     world.fare.set_card_blocked(&world.admin, &20, &false);
-    assert_eq!(
-        world.fare.tap(&world.validator, &20, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 20, MODE_BUS, 0), 50_000_000);
 }
 
 #[test]
@@ -293,24 +292,21 @@ fn unregistered_and_inactive_validators_are_rejected() {
     let world = world(&env);
     fund(&world, 21, 100_000_000);
     assert_contract_err(
-        world.fare.try_tap(&world.stranger, &21, &MODE_BUS, &0),
+        try_ride!(&world, &world.stranger, 21, MODE_BUS, 0),
         Error::NotRegistered,
     );
     world
         .fare
         .register_validator(&world.admin, &world.stranger, &world.operator, &false);
     assert_contract_err(
-        world.fare.try_tap(&world.stranger, &21, &MODE_BUS, &0),
+        try_ride!(&world, &world.stranger, 21, MODE_BUS, 0),
         Error::InactiveValidator,
     );
     assert_eq!(world.fare.balance(&21), 100_000_000);
     world
         .fare
         .register_validator(&world.admin, &world.stranger, &world.operator, &true);
-    assert_eq!(
-        world.fare.tap(&world.stranger, &21, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.stranger, 21, MODE_BUS, 0), 50_000_000);
 }
 
 #[test]
@@ -323,15 +319,12 @@ fn insufficient_balance_does_not_spend_the_cap() {
     world.fare.set_cfg(&world.admin, &cfg);
     fund(&world, 22, 1);
     assert_contract_err(
-        world.fare.try_tap(&world.validator, &22, &MODE_BUS, &0),
+        try_ride!(&world, &world.validator, 22, MODE_BUS, 0),
         Error::InsufficientBalance,
     );
     assert_eq!(world.fare.balance(&22), 1);
     fund(&world, 22, 50_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &22, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 22, MODE_BUS, 0), 50_000_000);
 }
 
 #[test]
@@ -377,7 +370,7 @@ fn tap_requires_validator_auth() {
     );
     let fare = FareEngineClient::new(&env, &fare_id);
     let validator = Address::generate(&env);
-    assert!(fare.try_tap(&validator, &1, &MODE_BUS, &0).is_err());
+    assert!(fare.try_tap_seq(&validator, &1, &MODE_BUS, &0, &1).is_err());
 }
 
 #[test]
@@ -393,11 +386,8 @@ fn taxi_debit_skips_the_daily_cap() {
         world.fare.try_debit_for_taxi(&world.stranger, &30, &10),
         Error::Unauthorized,
     );
-    assert_eq!(
-        world.fare.tap(&world.validator, &30, &MODE_BUS, &0),
-        50_000_000
-    );
-    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_BUS, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 30, MODE_BUS, 0), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 30, MODE_BUS, 0), 0);
 
     let taxi = Address::generate(&env);
     world.fare.set_taxi_tariff(&world.admin, &taxi);
@@ -408,8 +398,8 @@ fn taxi_debit_skips_the_daily_cap() {
         500_000_000 - 50_000_000 - 216_000_000
     );
     // The bus cap is unchanged, so later bus and train taps are free.
-    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_BUS, &0), 0);
-    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_TRAIN, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 30, MODE_BUS, 0), 0);
+    assert_eq!(ride(&world, &world.validator, 30, MODE_TRAIN, 0), 0);
 
     world.fare.set_card_blocked(&world.admin, &30, &true);
     assert_contract_err(
@@ -436,11 +426,8 @@ fn taxi_debit_rejects_a_short_balance_without_touching_the_cap() {
     );
     assert_eq!(world.fare.balance(&31), 10);
     fund(&world, 31, 50_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &31, &MODE_BUS, &0),
-        50_000_000
-    );
-    assert_eq!(world.fare.tap(&world.validator, &31, &MODE_BUS, &0), 0);
+    assert_eq!(ride(&world, &world.validator, 31, MODE_BUS, 0), 50_000_000);
+    assert_eq!(ride(&world, &world.validator, 31, MODE_BUS, 0), 0);
     assert_eq!(world.fare.balance(&31), 10);
 }
 
@@ -449,10 +436,7 @@ fn bus_tap_forwards_the_fare_to_settlement() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 40, 50_000_000);
-    assert_eq!(
-        world.fare.tap(&world.validator, &40, &MODE_BUS, &9),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 40, MODE_BUS, 9), 50_000_000);
     assert_eq!(world.fare.balance(&40), 0);
     let operator = world.settle.pending(&world.operator);
     assert!(operator > 0);
@@ -509,10 +493,7 @@ fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
     cfg.daily_cap = 50_000_000;
     world.fare.set_cfg(&world.admin, &cfg);
     // Card 63 has already spent the whole cap.
-    assert_eq!(
-        world.fare.tap(&world.validator, &63, &MODE_BUS, &0),
-        50_000_000
-    );
+    assert_eq!(ride(&world, &world.validator, 63, MODE_BUS, 0), 50_000_000);
     let before = owed(&world);
 
     let batch = taps_of(
@@ -654,7 +635,7 @@ fn batch_requires_validator_auth() {
 ///
 /// Host meter for this invocation (native registration; WASM instructions are
 /// checked by the Testnet simulation):
-/// instructions 37_523_608, mem_bytes 7_415_071, footprint 381,
+/// instructions 41_989_759, mem_bytes 8_666_271, footprint 381,
 /// write_entries 167, write_bytes 21_036, contract_events_size_bytes 10_040.
 /// Caps used here: 400_000_000 instructions, 41_943_040 mem bytes,
 /// 400 footprint entries, 200 writes, 132_096 write bytes, 16_384 event bytes.
@@ -676,8 +657,8 @@ fn max_batch_charges_every_row_once() {
     let resources = env.cost_estimate().resources();
     let footprint =
         resources.memory_read_entries + resources.write_entries + resources.disk_read_entries;
-    assert_eq!(resources.instructions, 37_523_608);
-    assert_eq!(resources.mem_bytes, 7_415_071);
+    assert_eq!(resources.instructions, 41_989_759);
+    assert_eq!(resources.mem_bytes, 8_666_271);
     assert_eq!(footprint, 381);
     assert_eq!(resources.write_entries, 167);
     assert_eq!(resources.write_bytes, 21_036);
@@ -763,7 +744,7 @@ fn balance_spent_and_tap_seen_live_for_thirty_days() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 42, 200_000_000);
-    world.fare.tap(&world.validator, &42, &MODE_BUS, &1);
+    ride(&world, &world.validator, 42, MODE_BUS, 1);
     let taps = taps_of(&env, &[row(42, MODE_TRAIN, 2, 9)]);
     let results = world.fare.tap_batch(&world.validator, &taps);
     assert_eq!(results.get(0).unwrap().status, TapStatus::Ok);
@@ -857,7 +838,7 @@ fn owner_blocks_a_lost_card_and_recovers_the_balance() {
     world.fare.owner_block_card(&owner, &11);
     assert!(world.fare.card_blocked(&11));
     assert_contract_err(
-        world.fare.try_tap(&world.validator, &11, &MODE_BUS, &1),
+        try_ride!(&world, &world.validator, 11, MODE_BUS, 1),
         Error::CardBlocked,
     );
     // Balance is still recoverable from a blocked card.
@@ -993,13 +974,13 @@ fn ops_role_switches_a_validator_without_moving_its_revenue() {
     assert_eq!(reg.operator, world.operator);
     fund(&world, 3, 100_000_000);
     assert_contract_err(
-        world.fare.try_tap(&world.validator, &3, &MODE_BUS, &0),
+        try_ride!(&world, &world.validator, 3, MODE_BUS, 0),
         Error::InactiveValidator,
     );
     world
         .fare
         .ops_set_validator_active(&ops, &world.validator, &true);
-    world.fare.tap(&world.validator, &3, &MODE_BUS, &0);
+    ride(&world, &world.validator, 3, MODE_BUS, 0);
     assert_contract_err(
         world
             .fare

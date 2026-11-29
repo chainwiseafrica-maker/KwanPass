@@ -692,12 +692,6 @@ impl FareEngine {
         .publish(&env);
     }
 
-    pub fn top_up(env: Env, admin_or_relayer: Address, card: u64, amount: i128) {
-        admin_or_relayer.require_auth();
-        bump_instance(&env);
-        credit_card(&env, &admin_or_relayer, card, amount);
-    }
-
     /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
     /// receipt id. A second call with the same ref moves nothing and returns
     /// false, so a replayed webhook can never credit twice, even if the API's
@@ -823,21 +817,6 @@ impl FareEngine {
         require_admin(&env, &admin);
         env.deployer()
             .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash));
-    }
-
-    pub fn tap(env: Env, validator: Address, card: u64, mode: u32, km: u32) -> i128 {
-        validator.require_auth();
-        bump_instance(&env);
-        let reg = active_validator(&env, &validator);
-        let priced = match charge_tap(&env, card, mode) {
-            Ok(priced) => priced,
-            Err(status) => fail(&env, status_error(status)),
-        };
-        if priced.charged > 0 {
-            push_to_settlement(&env, &reg.operator, priced.charged);
-        }
-        publish_tap(&env, card, mode, km, &priced);
-        priced.charged
     }
 
     /// Settle many offline taps. One bad row returns a status and does not

@@ -34,15 +34,16 @@ if [[ ! "$AMOUNT" =~ ^[0-9]+$ ]] || [[ "$AMOUNT" -le 0 ]]; then
 fi
 
 for card in $(seq 1001 1040); do
-  echo "top_up card $card by $AMOUNT stroops"
+  echo "top_up_ref card $card by $AMOUNT stroops"
   run_stellar stellar contract invoke \
     --network "$STELLAR_NETWORK" \
     --source pool \
     --id "$FARE_ENGINE" \
     -- \
-    top_up \
-    --admin_or_relayer "$POOL" \
+    top_up_ref \
+    --payer "$POOL" \
     --card "$card" \
-    --amount "$AMOUNT"
+    --amount "$AMOUNT" \
+    --payment_ref "$(payment_ref_for "2${card}${AMOUNT}")"
   echo "card $card tx ${LAST_HASH:-pending}"
 done

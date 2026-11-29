@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { WITHDRAW_OFF, type Treasury } from "./cash.js";
 import { settle, toPesewas, EXPIRY_GRACE_SECONDS, type DepositDeps } from "./deposits.js";
 import { SubmitRejected, horizonPayer, raiseTerminalSubmit, type Lookup, type Payer, type PreparedPayment } from "./stellar.js";
 import { Account, Asset, Keypair, Networks } from "@stellar/stellar-sdk";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
-import { verifyPaystackSignature, type Paystack } from "./paystack.js";
+import { Paystack, verifyPaystackSignature } from "./paystack.js";
 import type { PlatformClient } from "./platform.js";
 import { DepositStore } from "./store.js";
 
@@ -430,5 +431,138 @@ describe("anchor submit errors", () => {
     expect(prepares).toBe(1);
     expect(row?.stellar_tx).toBe("landed");
     expect(row?.state).toBe("completed");
+  });
+});
+
+describe("SEP-24 interactive withdraw", () => {
+  const SECRET = "s".repeat(32);
+
+  function memoryTreasury(start: bigint): Treasury & { supplyNow: () => bigint } {
+    let supply = start;
+    return {
+      supplyNow: () => supply,
+      async supply() {
+        return supply;
+      },
+      async mint(stroops) {
+        supply += stroops;
+        return "mint-hash";
+      },
+      async burn(stroops) {
+        supply -= stroops;
+        return "burn-hash";
+      },
+    };
+  }
+
+  function testPaystack(trace: string[]) {
+    const fetchImpl: typeof fetch = async (url) => {
+      const path = String(url);
+      if (path.endsWith("/transferrecipient")) {
+        trace.push("recipient");
+        return new Response(JSON.stringify({ status: true, message: "ok", data: { recipient_code: "RCP_test" } }), { status: 200 });
+      }
+      if (path.endsWith("/transfer")) {
+        trace.push("transfer");
+        return new Response(JSON.stringify({ status: true, message: "ok", data: { transfer_code: "TRF_test", reference: "r", status: "success" } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: false, message: "unexpected", data: null }), { status: 404 });
+    };
+    return new Paystack("sk_test_x", fetchImpl);
+  }
+
+  it("stays off when the Paystack test key and issuer seed are not both configured", async () => {
+    const { createAnchorServer } = await import("./server.js");
+    const { signJwt } = await import("./jwt.js");
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdraw", status: "incomplete", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
+        rpc: async () => ({}),
+      } as never,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+      withdrawEnabled: false,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const token = signJwt(SECRET, { aud: "sep24_interactive", jti: "t1" }, 60);
+      const html = await (await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`)).text();
+      expect(html).toContain(WITHDRAW_OFF);
+      expect(html).not.toContain("Withdraw to mobile money");
+      const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+      const denied = await fetch(`${base}/sep24/withdraw`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ session, phone: "0551234987", provider: "MTN" }),
+      });
+      expect(denied.status).toBe(503);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("burns KGHS, calls the mocked Paystack test transfer, then updates the transaction", async () => {
+    const { createAnchorServer } = await import("./server.js");
+    const { signJwt } = await import("./jwt.js");
+    const trace: string[] = [];
+    const treasury = memoryTreasury(500_000_000n);
+    const originalBurn = treasury.burn.bind(treasury);
+    treasury.burn = async (stroops, ref) => {
+      trace.push("burn");
+      return originalBurn(stroops, ref);
+    };
+    const rpc: string[] = [];
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdraw", status: "pending_user_transfer_start", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
+        rpc: async (method: string) => {
+          rpc.push(method);
+          trace.push(method);
+          return {};
+        },
+      } as never,
+      paystack: testPaystack(trace),
+      treasury,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+      withdrawEnabled: true,
+      networkLabel: "Testnet",
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const token = signJwt(SECRET, { aud: "sep24_interactive", jti: "t1" }, 60);
+      const page = await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`);
+      const html = await page.text();
+      expect(page.status).toBe(200);
+      expect(html).toContain("Withdraw to mobile money");
+      expect(html).toContain("0551234987");
+      expect(html).toContain("No real cedis move");
+      const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+      const res = await fetch(`${base}/sep24/withdraw`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ session, phone: "0551234987", provider: "MTN" }),
+      });
+      const body = (await res.json()) as { burnHash: string; transferCode: string; supply: string };
+      expect(res.status).toBe(200);
+      expect(body).toMatchObject({ burnHash: "burn-hash", transferCode: "TRF_test", supply: "400000000" });
+      expect(treasury.supplyNow()).toBe(400_000_000n);
+      expect(trace).toEqual(["burn", "recipient", "transfer", "notify_onchain_funds_received", "notify_offchain_funds_sent"]);
+      expect(rpc).toEqual(["notify_onchain_funds_received", "notify_offchain_funds_sent"]);
+    } finally {
+      server.close();
+    }
   });
 });

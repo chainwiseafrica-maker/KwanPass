@@ -19,12 +19,21 @@ export ANCHOR_URL="https://${ANCHOR_HOST_NAME}"
 BUSINESS_URL="https://${BUSINESS_HOST_NAME}"
 
 mkdir -p /tmp/kwanpass-config
+# Same rule as cashOutReady in services/anchor/src/cash.ts.
+withdraw_enabled=false
+redemption='KGHS is spent on fares. Mobile-money cash-out stays off until a Paystack test key and the issuer key are configured.'
+if [[ "${PAYSTACK_SECRET_KEY:-}" == sk_test_* ]] && [[ "${ISSUER_SECRET:-}" =~ ^S[A-Z2-7]{55}$ ]]; then
+  withdraw_enabled=true
+  redemption='Withdraw KGHS to mobile money through SEP-24. Paystack test mode does not move real cedis.'
+fi
 render() {
   sed -e "s|\${KGHS_ISSUER}|${KGHS_ISSUER}|g" \
       -e "s|\${DISTRIBUTION_ACCOUNT}|${DISTRIBUTION_ACCOUNT}|g" \
       -e "s|\${SEP10_ACCOUNT}|${SEP10_ACCOUNT}|g" \
       -e "s|\${ANCHOR_URL}|${ANCHOR_URL}|g" \
-      -e "s|https://kwanpass-web-rpq9.onrender.com|${ORG_URL:-https://kwanpass-web-rpq9.onrender.com}|g" "$1" > "$2"
+      -e "s|https://kwanpass-web-rpq9.onrender.com|${ORG_URL:-https://kwanpass-web-rpq9.onrender.com}|g" \
+      -e "s|__WITHDRAW_ENABLED__|${withdraw_enabled}|g" \
+      -e "s|__REDEMPTION_INSTRUCTIONS__|${redemption}|g" "$1" > "$2"
 }
 render /kwanpass/config/assets.yaml.template /tmp/kwanpass-config/assets.yaml
 render /kwanpass/config/stellar.toml.template /tmp/kwanpass-config/stellar.toml
