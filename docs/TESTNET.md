@@ -1,8 +1,112 @@
 # Testnet record
 
-The app and `packages/kwanpass-clients` point at the canonical deployment below. Earlier sections are previous runs. Their signing seeds were not kept, so they are not reused.
+The app and `packages/kwanpass-clients` point at the 29 Nov 2026 deployment below. Earlier sections are previous runs. Their signing seeds were not kept, so they are not reused.
 
-## Canonical deployment
+## Canonical deployment (29 Nov 2026)
+
+Friendbot-funded identities. `scripts/testnet-setup.sh` exited 0, then `scripts/testnet-demo.sh` exited 0. The deployed FareEngine wasm exports `tap_seq` and `top_up_ref` and does not export `tap` or `top_up`. Seeds stay in `.stellar-cli/` and are not committed.
+
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`.
+
+| Wasm | Hash | Bytes |
+|---|---|---|
+| FareEngine | `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` | 20613 |
+| Settlement | `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` | 9210 |
+| TaxiTariff | `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` | 10701 |
+
+| Contract | Id | Explorer |
+|---|---|---|
+| KGHS SAC | `CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE` | https://stellar.expert/explorer/testnet/contract/CBPEHOG3JMYMP62SQIZCBCYOOWELHXAQT2KU34ORNLBIDAAZCZKIS2QE |
+| Settlement | `CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5` | https://stellar.expert/explorer/testnet/contract/CBHJEFN2MZS5UMSER3JKEKSVYFPNU4F2EEFZZNLBVE7PTD3R3TG32HZ5 |
+| FareEngine | `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR` | https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR |
+| TaxiTariff | `CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5` | https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5 |
+
+| Role | Account |
+|---|---|
+| Admin | `GD2NU6QJXVPPODWKZBEWLNM4AFAD7DDKSXEOUYWCJVXLZLY4FQBVYSAX` |
+| Issuer | `GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC` |
+| Pool | `GDG5AFZJAV5ZKMBOYDKGNDPQDM5WR7IMAERA6RMLYFNIHMFNPDZDGX7U` |
+| Validator | `GCP5FLHB27ZZLCMSO2KPX3CHR3BCW5TDWTHYGBL36VSTUXZ7YVETNVBZ` |
+| Operator | `GDMQVTFQDKUPQKYPFFEG3UU7VQHTRJWFMQIP6STDKQVCEYA2P6SZYFBU` |
+| Driver | `GAZJPJTCKDS2LVZVIMEPAY3WQ34MWN4KLTNNEF2NLEUIAFB5AHJFVWGF` |
+| Union | `GDEKDFTIVXNOT4ABU7CFYMYIZM7OLHK2DDJA2K27TCMV5U3JPGC2UDJF` |
+| Platform | `GAYELDPHFCQCBMRR4UWG6IG22ASEVVP5DQM32FLKBBQTE6UTAP54OFOE` |
+
+| Step | Hash |
+|---|---|
+| Issue KGHS to the pool | `1747158f96ef2b54a3995f4b2f9aa7b59b0a8983a0f7877e4bd45dd69786dc00` |
+| Deploy KGHS SAC | `be6b04e21fe6bc5da01a0ef7936d655186d643b02eb3bb76ffafbe3ea528e3e7` |
+| Deploy Settlement | `1471e27c0afec611c5dfe9fdc423ae4a59f9dc58aad5ba1b289c76bb7e96db01` |
+| Deploy FareEngine | `18019f0404a84b8d3bdd1da6baed96992db05e17e60465ffb5bfd45423f0a419` |
+| Deploy TaxiTariff | `4dd7b76d6b2afe75fea7900823c46896bee5433e70e20b56bc93c012552c8250` |
+| Link callers | `2d23de3fb00d9a4534fce593b0c3967122eeb781bd939da8f996c0fad17a5c8c` |
+| Set union | `8af1f6dd679749666ec88658f73e78ede2edf870efbc35c15a52040a0e88250a` |
+| Link taxi tariff | `24a7fb0652918a6dca65f3e6238ce44d97e26ab2060bc90740ca335b69cea14c` |
+| Bus/train split | `9f38534cd70075dab22f8f83fee97a289d6b5e7e14845310c0bb37054dead1e4` |
+| Taxi split | `ab920bbfe4a171285ece82e077a658b75c5dd5d267abbf036d9dde7ae9f04e86` |
+| Taxi operator | `faf48e77b53f5e5daa3474ca9c5a552371239e29e613eec36da8b6a2d1b798c8` |
+| Register validator | `946b5c0665960ebfcda742c930739ae3454688fe9080ba06ac7b4af0263b760c` |
+| Set tariff | `bf61803e6139dc1f094af69d8442d3e3e6bc1aa77cc78615cd69679abc2fd722` |
+
+`scripts/testnet-demo.sh` on card 1001. Bus charged 50,000,000 stroops, discounted train 40,000,000, taxi 106,000,000. A stranger `pay_trip` was rejected and the card balance did not move.
+
+| Step | Hash |
+|---|---|
+| `top_up_ref` 100 GHS | `af4e41e0eb1b1a0e0499673363be49d99d3ddcb16086aa12a579fa95637eac05` |
+| `tap_seq` bus, client_seq 1 | `f919ddcf6d181c87186f95fb16025004a696e7610e61e7a41ebde645d95e86a7` |
+| `tap_seq` train, client_seq 2 | `021f6855549a93ce430650cad3405cd7a3883edaad4233ab4a1ea0f93c58aaac` |
+| `pay_trip` taxi | `631e4bc26ef21256607d4665b6c9002bb67a6fdd8510157231c05f73a6a36889` |
+| Driver withdraw | `eb57f9ef1223dc341b5cc9bd5215628c6ed5c2c62e936014b61b0d2f41ad8144` |
+| Operator withdraw | `62d690307f14118b29e42287a363c5bf5c30b35c812f4dd678eaeb627b02303b` |
+| Union withdraw | `f88a3ed934757ecfd525bb94f01f4b8083d822608082fa7ff97fbebb0fb5cf8d` |
+| Platform withdraw | `5957c2b025ddf711f4762a9c799384a4d353bc65c9d44e51bb609359f22e3b7b` |
+
+`scripts/refill-demo-cards.sh 2000000000` credited cards 1001–1040 with 200 GHS (2,000,000,000 stroops) each. Card 1001 also still holds the unspent part of the demo top-up. Every call returned `true`.
+
+| Card | Top-up hash |
+|---|---|
+| 1001 | `2e88c342e2aeda54241ab921e6e6d015f13b6787ddeee9af1dc278d757015bff` |
+| 1002 | `21087e3d48432c42ddce2d9183efee4b860402fd5083e1bf3aa590ed493ddb01` |
+| 1003 | `dade99307a903642028a2f8219002718c292497a06ff874e2326d22c52bc3bc2` |
+| 1004 | `bfb55aa38eadfa17a59afa82d8a0a7a2032c3b9bd212875b04c5a8e560297f90` |
+| 1005 | `3891e5ba6f0b13db7bfb178a3b859675608975572bafcc95c2b93bdf5690c56e` |
+| 1006 | `17edece3daa72beb8d9d69bec81d0cac966f7c9315e07fd5fd60ad8be58767d2` |
+| 1007 | `8640dbb50221272a3e6e13ad3716834291a8457cd3f96c1f55adae28963ad42e` |
+| 1008 | `e5ff5c56587bf228b6369cc7d57f927ce2f7a6a946385c8581798c0d240216c7` |
+| 1009 | `318bf07a4f0bea1f4758e875c762a34d3e77369fd2e967ef2634203c71f458b5` |
+| 1010 | `2d38c121bd2f35e46ed3072823ef620ca5311d4f93df5fb0c62fb25f1fbfed6f` |
+| 1011 | `7d9c90779f25226ba03a2f50f558ddbd6e58ad83d77dc900500d01439674c40b` |
+| 1012 | `17a42a9138793af657ac67211aa17cf5cf60838a064e3115eb81f9f6e46e2640` |
+| 1013 | `951c013a9ea89951d2124b566547f1200d2c7ca1ed5df650272ad968f01c5d96` |
+| 1014 | `41af1c13b51f37ddb10bf9578db51b4be65499e6b28fcaf0f5404c87888e1f38` |
+| 1015 | `ca2c0d088c73426955ad970d77a4247af25e5664d3d504b5690a2f8011b0f561` |
+| 1016 | `eb4232d473eb42c2c9083dbcc9c4e265bbb72e364f4780dcd44e1175dcb6c156` |
+| 1017 | `ec07d4966cfc9e3015566c91d9430c7c5cd3b93872626ca781f7c9581ff5eef2` |
+| 1018 | `6c2e81ff0599b006c7097e05c607610b8d1ed0bb80f0ac367028002ca42e115c` |
+| 1019 | `60c1f87bfa2ba59491ddc57f8b38cc9c8711efd8d78d02b1d46e163c64125c65` |
+| 1020 | `b8ed1ff36d723028bed1bde22beb5c92abf370a5302a981676b4a8343978a0d3` |
+| 1021 | `30bc0b35398b08cb4d92d360b012d11535ce356ea048e5b2b6b36c77d238d1f1` |
+| 1022 | `d43ea6f1109c63255b614979960adbf0ead2d1f2dfc072d3bfdadc0d5f2e534f` |
+| 1023 | `4a554a235a33933c4a084457e30cdc9472829f889d811ad6ceb373a5bf5ac199` |
+| 1024 | `5b09dc02bcb2c561611bcadfbc8f9ec81fd51a6bfeac84694f30b6b2db55b07f` |
+| 1025 | `2ddef4861d3c638c8488ae3967f97fe573864fbe6595e2f1cb56dd471d71a7b3` |
+| 1026 | `451f01af5fd421447a9e405978ad63db14cac1e4f30f769c6ae3ab8ebed5db44` |
+| 1027 | `9f62db1310a197a71d7ec69235e4ca808d3f57193bc896b6cefd0a9e8203b4b7` |
+| 1028 | `c1d522307cbc3382dbc5732e6879ec50025f7423fb9223fe1444b5eca3c5d7d3` |
+| 1029 | `4c9e69f70d65fad9dc6dd4a47ac39430dcbf6a9797f26055afb804fe5c884f16` |
+| 1030 | `c8d4d7bc215f1d170960bd419494e218a9c621440a503fde20f8270d661fbccb` |
+| 1031 | `4d19c36192e327e9dc398f609cd653c7059bb486935e01b17689bfacf1d44c2f` |
+| 1032 | `a0249359ed0c66bf733c41f2de33248251037eb180f8ae14e446e7782bc3a26b` |
+| 1033 | `aa97c0f47e67bbf42b2b9437c7d2cefd613da6e852d416efeeb315cb6ae711da` |
+| 1034 | `fb99d7da5cfa915394025787972282eb3145bc44ecd5792d431318ef7a991b43` |
+| 1035 | `20b6cdac4de01bb42a126ba6ea390b19ff2b36b97e535f205fa7c6c7ccf5e029` |
+| 1036 | `e7eac4892474d5b00a3e8aafa71e87db1935231079e985419d6f90bbe7fccfa2` |
+| 1037 | `4c8e7e3abc4efbadf24b6834aa46d29fd9d06e25c6db6483e8cf42a79dc61a07` |
+| 1038 | `d29c816fce97199d8186714d23370a17e596ae65b27d506300d2b2504e2f7cdf` |
+| 1039 | `3e746592f24ac1b98419459e62010bac2c92b73119e64436de6b4f7d1aa073b3` |
+| 1040 | `d423bda325536afa73faf07dafdbc9c22fa57be1b6868709f2a4d1e071d46496` |
+
+## Previous canonical deployment (26 Nov 2026)
 
 Run on 2026-11-26 against Stellar Testnet (passphrase `Test SDF Network ; September 2015`, RPC `https://soroban-testnet.stellar.org`). `scripts/testnet-setup.sh` exited 0. Signing seeds live outside git. `scripts/export-demo-env.sh <demo.env>` restores `.env`, `.env.testnet`, the public config, and the Stellar CLI identities.
 
@@ -28,7 +132,7 @@ The KGHS SAC and the role accounts below are unchanged. Settlement, FareEngine, 
 | Union | `GAMBFJ7M2D2DUYGHPBSSJV45MX7AX7JKXOAQKEFYT6D3DHLKJJNWRKII` |
 | Platform | `GABR7UGHG4Q2RHD3C5UO2UNQC6SF5DHTYD6IK3TZIG3J6EHXRDSZFHUN` |
 
-The transactions below deployed the KGHS asset and the first copy of the three contracts. The ids in force are the contract table above.
+The transactions below deployed the KGHS asset and the first copy of the three contracts. The ids in this section are that 26 Nov set, not the 29 Nov deployment at the top of this file.
 
 | Step | Hash |
 |---|---|
