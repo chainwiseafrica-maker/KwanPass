@@ -78,11 +78,20 @@ void Address;
 
 describe("ops role relay", () => {
   it("sponsors the scoped ops calls (the contract checks the role)", async () => {
-    for (const fn of ["ops_set_card_blocked", "ops_set_validator_active"]) {
+    for (const fn of ["ops_set_card_blocked", "ops_set_validator_active", "ops_refund"]) {
       expect(await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).toMatchObject({ ok: true, fn });
     }
     expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_ops"), [], noWasm)).ok).toBe(false);
     expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_card_blocked"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "upgrade"), [], noWasm)).ok).toBe(false);
+  });
+  it("sponsors owner_set_recovery and still refuses a caller-chosen refund destination", async () => {
+    expect(await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "owner_set_recovery"), [], noWasm)).toMatchObject({
+      ok: true,
+      kind: "invoke",
+      fn: "owner_set_recovery",
+    });
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "ops_refund_to"), [], noWasm)).ok).toBe(false);
   });
 });
 
@@ -132,7 +141,7 @@ describe("relay allowlist is exactly what the app calls (G-02, G-03)", () => {
     for (const fn of ["tap", "top_up", "top_up_ref", "bind_card", "set_ops", "set_cfg", "owner_transfer"]) {
       expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(false);
     }
-    for (const fn of ["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]) {
+    for (const fn of ["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "owner_set_recovery", "ops_set_card_blocked", "ops_set_validator_active", "ops_refund"]) {
       expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(true);
     }
   });

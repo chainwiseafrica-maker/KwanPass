@@ -54,7 +54,7 @@ The 20 GHS daily cap is bus and train only. A taxi is charged in full from the c
 
 ## Canonical Testnet
 
-Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. The ids below are the friendbot deployment of the wasm that exports `tap_seq` and `top_up_ref` only. `apps/web/public/kwanpass.staging.json` is the single source the app reads; if this table and that file ever differ, the file wins.
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. The ids below are the friendbot deployment. Each contract exports `upgrade` (admin only, no timelock), so a wasm change keeps these ids. `apps/web/public/kwanpass.staging.json` is the single source the app reads; if this table and that file ever differ, the file wins.
 
 | Contract | Id |
 |---|---|
@@ -63,7 +63,9 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 | FareEngine | [CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR](https://stellar.expert/explorer/testnet/contract/CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR) |
 | TaxiTariff | [CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5](https://stellar.expert/explorer/testnet/contract/CCH3ZV7ZXCG434JYJ45BEJTYJUE4QHCL6RYN2722JSKXP6LU7WRM5UA5) |
 
-Wasm hashes: FareEngine `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` (20,613 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes), TaxiTariff `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` (10,701 bytes).
+Installed wasm on those ids (Soroban RPC, the 06:33 UTC build, until `upgrade` is signed): FareEngine `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` (20,613 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes), TaxiTariff `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` (10,701 bytes).
+
+Wasm built from this tree: FareEngine `bcf1053399a1d5ae171a140d3d717589b45c8df86a3ade65d736dc9f3989ab38` (22,389 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes, same hash as the installed settlement), TaxiTariff `b2a44dee203710a9a6dae4ab14c4f0924432476b237ca289d2f45ec089858125` (10,727 bytes). Installing the new FareEngine and TaxiTariff hashes needs the admin key. The ids do not change.
 
 ### Previous deployment (v2, 28 Nov 2026)
 
@@ -73,13 +75,13 @@ KGHS SAC `CB2U37M5T7XM2ORHBRX6ORBFXURVD7KLHW7QTPND2AVEEED5CODHNIOP`, Settlement 
 
 KGHS SAC `CBCEJI4RG76P5ZOR77YMWD5LVNVH2N6VKV7IZNHB2VNYBFXXFOIJNQVJ`, Settlement `CB27OP6W6GN2L55PGH3BUUKHP3XBXNR5Q6JAHJ5XTUQM236PMVYGWVF3`, FareEngine `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`, TaxiTariff `CDYQDFHXYSX5RJXE4OFBCEE6U4R6PPJSCQNO74DDDXKUHEDDUHCUH5N2`. The rides listed under "Live Testnet rides" ran on these ids.
 
-Transaction hashes from the v1 setup and rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It needs the local Testnet identities for the deployment in `.env.testnet`.
+Transaction hashes from the v1 setup and rehearsal are in `docs/TESTNET.md`. `scripts/demo-onchain.sh` is the repeatable run (top-up, bus, discounted train, `tap_batch`, replay, taxi, withdraw). FareEngine stops a batch at 37 rows. It needs the local Testnet identities for the deployment in `.env.testnet`.
 
 Live Testnet rides on the v1 ids, each linked on Stellar Expert:
 
 - [Bus tap](https://stellar.expert/explorer/testnet/tx/96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1) `96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1`
 - [Train tap with the transfer discount](https://stellar.expert/explorer/testnet/tx/1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0) `1c0aafd902796a75ecb521bc875f8f74d7c21d1c978e98d5d6c63e0f099ae1b0`
-- [40-tap batch](https://stellar.expert/explorer/testnet/tx/adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4) `adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4`
+- [40-tap batch on the v1 ids, before the 37-row cap](https://stellar.expert/explorer/testnet/tx/adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4) `adf63b788b5d37a5f30d0b6aa427d1fd8919a275fbe6917af689f477d514d9c4`
 - [Replay, all duplicates](https://stellar.expert/explorer/testnet/tx/4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3) `4af13b4ba468d03b34a570e6425fa1df2af3677c497697eada9bb9e056094ab3`
 - [Taxi 21.60 KGHS, driver paid 21.06](https://stellar.expert/explorer/testnet/tx/1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5) `1b565c30fe15a16c421f8372bcde1bc21c8c7adc57f133f837d336929327f0a5`
 

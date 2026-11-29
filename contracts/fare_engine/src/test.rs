@@ -914,7 +914,7 @@ fn only_the_bound_owner_can_block_or_withdraw() {
 }
 
 #[test]
-fn owner_blocks_a_lost_card_and_recovers_the_balance() {
+fn owner_blocks_a_lost_card_and_cannot_withdraw() {
     let env = Env::default();
     let world = world(&env);
     let owner = Address::generate(&env);
@@ -926,17 +926,15 @@ fn owner_blocks_a_lost_card_and_recovers_the_balance() {
         try_ride!(&world, &world.validator, 11, MODE_BUS, 1),
         Error::CardBlocked,
     );
-    // Balance is still recoverable from a blocked card.
-    world.fare.owner_withdraw(&owner, &11, &owner, &60_000_000);
-    assert_eq!(world.fare.balance(&11), 40_000_000);
-    let token = TokenClient::new(&env, &settlement_token(&world));
-    assert_eq!(token.balance(&owner), 60_000_000);
     assert_contract_err(
         world
             .fare
-            .try_owner_withdraw(&owner, &11, &owner, &50_000_000),
-        Error::InsufficientBalance,
+            .try_owner_withdraw(&owner, &11, &owner, &60_000_000),
+        Error::CardBlocked,
     );
+    assert_eq!(world.fare.balance(&11), 100_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 0);
 }
 
 fn settlement_token(world: &World) -> Address {
@@ -1072,4 +1070,178 @@ fn ops_role_switches_a_validator_without_moving_its_revenue() {
             .try_ops_set_validator_active(&ops, &world.stranger, &true),
         Error::NotRegistered,
     );
+}
+
+/// A stolen passkey is the owner. The fraud desk's block must stop
+/// `owner_withdraw` from paying that passkey's chosen address.
+#[test]
+fn blocked_owner_withdraw_is_refused() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    let thief = Address::generate(&env);
+    let ops = Address::generate(&env);
+    fund(&world, 81, 100_000_000);
+    world.fare.bind_card(&world.admin, &81, &owner);
+    world.fare.set_ops(&world.admin, &ops, &true);
+    world.fare.ops_set_card_blocked(&ops, &81, &true);
+    assert!(world.fare.card_blocked(&81));
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&owner, &81, &thief, &100_000_000),
+        Error::CardBlocked,
+    );
+    assert_eq!(world.fare.balance(&81), 100_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&thief), 0);
+    assert_eq!(token.balance(&owner), 0);
+}
+
+/// An open card still pays the address the owner chooses.
+#[test]
+fn unblocked_owner_withdraw_still_pays_the_chosen_address() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    let payout = Address::generate(&env);
+    fund(&world, 82, 100_000_000);
+    world.fare.bind_card(&world.admin, &82, &owner);
+    assert!(!world.fare.card_blocked(&82));
+    world.fare.owner_withdraw(&owner, &82, &payout, &40_000_000);
+    assert_eq!(world.fare.balance(&82), 60_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&payout), 40_000_000);
+    assert_eq!(token.balance(&owner), 0);
+}
+
+fn bind_funded(world: &World, card: u64, amount: i128) -> (Address, Address) {
+    let owner = Address::generate(world.env);
+    let ops = Address::generate(world.env);
+    fund(world, card, amount);
+    world.fare.bind_card(&world.admin, &card, &owner);
+    world.fare.set_ops(&world.admin, &ops, &true);
+    (owner, ops)
+}
+
+/// The recovery address is chosen by the owner, and only while the card is open.
+/// Ops and admin cannot point it at an address they pick.
+#[test]
+fn recovery_address_requires_the_owner_and_is_rejected_while_blocked() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 83, 50_000_000);
+    let cold = Address::generate(&env);
+    let thief = Address::generate(&env);
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_set_recovery(&world.stranger, &83, &thief),
+        Error::NotOwner,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&ops, &83, &thief),
+        Error::NotOwner,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&world.admin, &83, &thief),
+        Error::NotOwner,
+    );
+    world.fare.owner_set_recovery(&owner, &83, &cold);
+    world.fare.owner_set_recovery(&owner, &83, &thief);
+    world.fare.owner_set_recovery(&owner, &83, &cold);
+    world.fare.ops_set_card_blocked(&ops, &83, &true);
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&owner, &83, &thief),
+        Error::CardBlocked,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&ops, &83, &thief),
+        Error::NotOwner,
+    );
+}
+
+/// Ops sends the whole balance to the recovery address stored before the block.
+/// There is no destination argument. A second call does not pay again.
+#[test]
+fn ops_refund_pays_the_prebound_recovery_once() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 84, 80_000_000);
+    let first = Address::generate(&env);
+    let recovery = Address::generate(&env);
+    world.fare.owner_set_recovery(&owner, &84, &first);
+    world.fare.owner_set_recovery(&owner, &84, &recovery);
+    world.fare.ops_set_card_blocked(&ops, &84, &true);
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&owner, &84, &world.stranger, &80_000_000),
+        Error::CardBlocked,
+    );
+    assert_contract_err(
+        world.fare.try_ops_refund(&world.stranger, &84),
+        Error::Unauthorized,
+    );
+    assert_contract_err(world.fare.try_ops_refund(&owner, &84), Error::Unauthorized);
+    assert_eq!(world.fare.balance(&84), 80_000_000);
+
+    world.fare.ops_refund(&ops, &84);
+    let emitted = CardRefund {
+        card: 84,
+        to: recovery.clone(),
+        by: ops.clone(),
+        amount: 80_000_000,
+    }
+    .to_xdr(&env, &world.fare.address);
+    let events = env.events().all();
+    assert!(
+        events.events().iter().any(|event| event == &emitted),
+        "refund should emit CardRefund to the pre-bound recovery address"
+    );
+    assert_eq!(world.fare.balance(&84), 0);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&recovery), 80_000_000);
+    assert_eq!(token.balance(&first), 0);
+    assert_eq!(token.balance(&owner), 0);
+    assert_eq!(token.balance(&world.stranger), 0);
+
+    assert_contract_err(world.fare.try_ops_refund(&ops, &84), Error::InvalidAmount);
+    assert_eq!(world.fare.balance(&84), 0);
+    assert_eq!(token.balance(&recovery), 80_000_000);
+}
+
+/// Admin may refund. The tokens still go only to the pre-bound recovery address.
+#[test]
+fn admin_refund_pays_the_prebound_recovery() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 85, 25_000_000);
+    let recovery = Address::generate(&env);
+    world.fare.owner_set_recovery(&owner, &85, &recovery);
+    world.fare.ops_set_card_blocked(&ops, &85, &true);
+    world.fare.ops_refund(&world.admin, &85);
+    assert_eq!(world.fare.balance(&85), 0);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&recovery), 25_000_000);
+    assert_eq!(token.balance(&world.admin), 0);
+    assert_eq!(token.balance(&ops), 0);
+}
+
+/// A block with no recovery address does not let ops pick a destination.
+#[test]
+fn refund_without_a_recovery_address_is_refused() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 86, 70_000_000);
+    world.fare.ops_set_card_blocked(&ops, &86, &true);
+    assert_contract_err(world.fare.try_ops_refund(&ops, &86), Error::NotRegistered);
+    assert_contract_err(
+        world.fare.try_ops_refund(&world.admin, &86),
+        Error::NotRegistered,
+    );
+    assert_eq!(world.fare.balance(&86), 70_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 0);
+    assert_eq!(token.balance(&ops), 0);
 }

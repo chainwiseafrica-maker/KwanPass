@@ -150,6 +150,20 @@ export interface CardBoundEvent {
 }
 
 /**
+ * Ops or admin moved the whole balance to the recovery address stored before the block.
+ * The caller does not choose `to`.
+ */
+export interface CardRefundEvent {
+  name: "CardRefund";
+  data: {
+    card: bigint;
+    to?: string;
+    by?: string;
+    amount?: bigint;
+  };
+}
+
+/**
  * The admin granted or removed the scoped operations role.
  */
 export interface OpsRoleSetEvent {
@@ -203,5 +217,5 @@ export interface OpsValidatorActiveEvent {
     active?: boolean;
   };
 }
-    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | OpsRoleSetEvent | CardWithdrawEvent | OpsCardBlockEvent | OpsValidatorActiveEvent;
+    export type ContractEvent = TapEvent | TopUpEvent | TapBatchEvent | CardBoundEvent | CardRefundEvent | OpsRoleSetEvent | CardWithdrawEvent | OpsCardBlockEvent | OpsValidatorActiveEvent;
     
