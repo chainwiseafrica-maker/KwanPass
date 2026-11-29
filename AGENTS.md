@@ -14,7 +14,17 @@ Read `PROGRESS.md` first. Update it last.
 
 ## Read next
 
-Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: the first `docs/contracts/*.md` in filename order whose status is `todo`. Skip `status: template`. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
+Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: the first `docs/contracts/*.md` in filename order whose status is `todo`. Skip `status: template`. Architecture: `docs/architecture.md`. Audit: `docs/AUDIT.md`. Tests: `tests/README.md`. Product overview: `README.md`.
+
+## Rules next to the code
+
+- `contracts/RULES.md` — auth, storage TTL, amounts, upgrades.
+- `apps/web/RULES.md` — the PWA. There is no `frontend/` directory.
+- Gateway allowlist: `services/gateway/src/policy.ts`. Anchor cash-out gate: `services/anchor/src/cash.ts`.
+
+## Skills
+
+Resume: `.cursor/skills/kwanpass-continue/SKILL.md`. Stage skills: `.cursor/skills/test-driven-development/SKILL.md`, `.cursor/skills/spec-driven-development/SKILL.md`, `.cursor/skills/planning-and-task-breakdown/SKILL.md`, `.cursor/skills/browser-testing/SKILL.md`, `.cursor/skills/security-and-hardening/SKILL.md`, `.cursor/skills/code-simplification/SKILL.md`, `.cursor/skills/code-review/SKILL.md`.
 
 ## Never touch
 

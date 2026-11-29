@@ -7,7 +7,7 @@ Run from the repo root after `pnpm install --frozen-lockfile`.
 | Layer | Command | Where | What red means |
 |---|---|---|---|
 | Rust format | `cargo fmt --all --check` | workspace members | A `.rs` file is not formatted. First step of `pnpm check`, so later steps do not run. |
-| Contract tests | `cargo test --workspace` | `contracts/fare_engine`, `contracts/taxi_tariff` (`test.rs` and `e2e.rs`), `contracts/settlement` | An on-chain rule failed. On 29 Nov 2026 this was 30 + 11 + 11 passed. `contracts/kwanpass` is excluded in the root `Cargo.toml` and does not run. |
+| Contract tests | `cargo test --workspace` | `contracts/fare_engine`, `contracts/taxi_tariff` (`test.rs` and `e2e.rs`), `contracts/settlement` | An on-chain rule failed. On 29 Nov 2026, `main` at `b4bf3e5`: fare_engine 33 passed, settlement 13 passed, taxi_tariff 14 passed. `contracts/kwanpass` is excluded in the root `Cargo.toml` and does not run. |
 | Wasm size | CI contracts job only | `target/wasm32v1-none/release/*.wasm` | A contract wasm is over 128 KiB. Needs the Stellar CLI 30.0.1, the same pin as CI. Not part of `pnpm check`. |
 | Types | `pnpm -r typecheck` | `@kwanpass/web`, `@kwanpass/gateway`, `@kwanpass/anchor`, `@kwanpass/clients` | `tsc --noEmit` failed. |
 | Unit | `pnpm -r test` | Vitest in those four packages | A TypeScript test failed. |
