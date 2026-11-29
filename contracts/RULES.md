@@ -10,7 +10,7 @@ Do not add an entry point that moves KGHS, binds a card, registers a validator, 
 
 `tap_seq` and `tap_batch` authorize the validator, not the card holder. A card id is a bearer value. Do not treat a new tap path as safe because the UI scanned a QR.
 
-`owner_withdraw` currently succeeds on a blocked card. A change to that rule needs a failing test first. See `docs/AUDIT.md`.
+`owner_withdraw` returns `CardBlocked` on a blocked card. The owner stores one recovery address with `owner_set_recovery` while the card is open. That call is the owner, and it returns `CardBlocked` after the block. `ops_refund` is ops or admin, takes no destination, and pays the stored address once. A missing address is `NotRegistered`. A second call is `InvalidAmount`. See `docs/AUDIT.md`.
 
 ## Amounts
 

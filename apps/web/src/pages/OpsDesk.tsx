@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { explainError, parseCardId, readValidator, type KwanpassClients } from "@kwanpass/clients";
 import { enrolOps } from "../gateway";
-import { hasOpsRole, opsSetCardBlocked, opsSetValidatorActive } from "../passkey";
+import { hasOpsRole, opsRefund, opsSetCardBlocked, opsSetValidatorActive } from "../passkey";
+import { explainRefundError } from "../recovery";
+import { RefundButton } from "../recovery-field";
 import { Banner, TxLink } from "./Shell";
 
 type Notice = { ok: boolean; text: string; hash?: string } | null;
@@ -13,7 +15,7 @@ type Notice = { ok: boolean; text: string; hash?: string } | null;
  * The role can block or unblock cards and switch registered validators on or off. Fares,
  * splits, card binding and upgrades stay with the admin key.
  */
-export function OpsDesk({ clients, address, onDone }: { clients: KwanpassClients; address: string; onDone: () => void }) {
+export function OpsDesk({ clients, address, onDone, preview = false }: { clients: KwanpassClients; address: string; onDone: () => void; preview?: boolean }) {
   const [role, setRole] = useState<boolean | null>(null);
   const [code, setCode] = useState("");
   const [cardText, setCardText] = useState("");
@@ -25,11 +27,17 @@ export function OpsDesk({ clients, address, onDone }: { clients: KwanpassClients
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (preview) {
+      setRole(true);
+      setCardText("9001");
+      setCardBlocked(true);
+      return;
+    }
     let stop = false;
     setRole(null);
     hasOpsRole(clients, address).then((ok) => { if (!stop) setRole(ok); }).catch(() => { if (!stop) setRole(false); });
     return () => { stop = true; };
-  }, [clients, address]);
+  }, [clients, address, preview]);
 
   let card: bigint | null = null;
   try {
@@ -39,13 +47,16 @@ export function OpsDesk({ clients, address, onDone }: { clients: KwanpassClients
   }
 
   useEffect(() => {
-    if (card === null) { setCardBlocked(null); return; }
+    if (preview || card === null) {
+      if (!preview) setCardBlocked(null);
+      return;
+    }
     let stop = false;
     const timer = window.setTimeout(() => {
       clients.fare.card_blocked({ card: card! }).then((tx) => { if (!stop) setCardBlocked(Boolean(tx.result)); }).catch(() => undefined);
     }, 300);
     return () => { stop = true; window.clearTimeout(timer); };
-  }, [clients, card]);
+  }, [clients, card, preview]);
 
   useEffect(() => {
     if (!/^G[A-Z2-7]{55}$/.test(validator)) { setReg(null); return; }
@@ -124,6 +135,18 @@ export function OpsDesk({ clients, address, onDone }: { clients: KwanpassClients
               })}>
                 {busy === "block" ? "Confirm with your passkey…" : "Block"}
               </button>
+              <RefundButton
+                busy={busy === "refund"}
+                disabled={busy !== null || card === null || cardBlocked !== true}
+                onRefund={() => void run("refund", async () => {
+                  try {
+                    const hash = await opsRefund(clients, address, card!);
+                    return { ok: true, text: `Refunded card ${card} to the recovery address the owner stored. This desk cannot choose a different address.`, hash };
+                  } catch (error) {
+                    throw new Error(explainRefundError(error), { cause: error });
+                  }
+                })}
+              />
               <button className="button secondary grow" type="button" data-testid="desk-unblock" disabled={busy !== null || card === null || cardBlocked === false} onClick={() => void run("unblock", async () => {
                 const hash = await opsSetCardBlocked(clients, address, card!, false);
                 setCardBlocked(false);
@@ -132,6 +155,7 @@ export function OpsDesk({ clients, address, onDone }: { clients: KwanpassClients
                 {busy === "unblock" ? "Confirm with your passkey…" : "Unblock"}
               </button>
             </div>
+            <p className="hint" data-testid="desk-refund-hint">Refund is available once the card is blocked. It pays the whole balance to the recovery address the owner saved. This desk cannot type a different address.</p>
           </form>
           <form className="stack" aria-labelledby="desk-validator" onSubmit={(event) => event.preventDefault()}>
             <h3 id="desk-validator">Validator</h3>

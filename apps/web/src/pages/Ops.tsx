@@ -132,6 +132,7 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
 export function OpsPage() {
   const { clients, error: configError } = useClients();
   const auth = useSignIn(clients, "ops");
+  const previewRefund = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "refund";
   // OpsAdmin signs admin calls with an external wallet; a passkey operator uses the fraud desk.
   const address = auth.signer?.kind === "wallet" ? auth.signer.address : null;
   const [summary, setSummary] = useState<TodaySummary>(empty);
@@ -303,9 +304,14 @@ export function OpsPage() {
           <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
         </div>
         </div>
-        {clients && auth.signer?.kind === "passkey" ? (
+        {clients && (auth.signer?.kind === "passkey" || previewRefund) ? (
           <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading the fraud desk" />}>
-            <OpsDesk clients={clients} address={auth.signer.address} onDone={() => void refresh()} />
+            <OpsDesk
+              clients={clients}
+              address={auth.signer?.kind === "passkey" ? auth.signer.address : "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED"}
+              onDone={() => void refresh()}
+              preview={previewRefund}
+            />
           </Suspense>
         ) : null}
         <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>

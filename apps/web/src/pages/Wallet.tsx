@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { bindCard, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
-import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, withdrawFromCard } from "../passkey";
+import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
+import { explainRecoveryError, explainWithdrawError, parseRecoveryAddress } from "../recovery";
+import { RecoveryAddressField } from "../recovery-field";
 import { useClients } from "../useClients";
 import { KghsNote } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
@@ -32,7 +34,11 @@ export function WalletPage() {
   const [note, setNote] = useState<{ kind: "ok" | "bad" | "warn"; text: string; hash?: string } | null>(null);
   const [amount, setAmount] = useState("10.00");
   const [refund, setRefund] = useState("");
+  const [recovery, setRecovery] = useState("");
   const nfcAbort = useRef<AbortController | null>(null);
+  const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("preview") : null;
+  const previewBlocked = preview === "recovery-blocked";
+  const previewOpen = preview === "recovery" || previewBlocked;
 
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
   let card: bigint | null = null;
@@ -43,11 +49,21 @@ export function WalletPage() {
   }
 
   useEffect(() => {
-    if (!clients || !ready) return;
+    if (!clients || !ready || previewOpen) return;
     void restorePasskeyWallet(clients).then(setWallet);
-  }, [clients, ready]);
+  }, [clients, ready, previewOpen]);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const owner = "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED";
+    setWallet(owner);
+    setCardText("9001");
+    setRecovery(previewBlocked ? "GD2NU6QJXVPPODWKZBEWLNM4AFAD7DDKSXEOUYWCJVXLZLY4FQBVYSAX" : "");
+    setState({ balance: 42_500_000n, owner, blocked: previewBlocked });
+  }, [previewOpen, previewBlocked]);
 
   async function refresh() {
+    if (previewOpen) return;
     if (!clients || card === null) return;
     try {
       const [balance, owner, blocked] = await Promise.all([
@@ -63,8 +79,8 @@ export function WalletPage() {
 
   useEffect(() => {
     void refresh();
-    if (card !== null) localStorage.setItem(CARD_KEY, card.toString());
-  }, [clients, cardText]);
+    if (!previewOpen && card !== null) localStorage.setItem(CARD_KEY, card.toString());
+  }, [clients, cardText, previewOpen]);
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {
     setBusy(label);
@@ -204,22 +220,48 @@ export function WalletPage() {
 
         {mine && card !== null ? (
           <>
+            <RecoveryAddressField
+              value={recovery}
+              blocked={Boolean(state?.blocked)}
+              busy={busy === "recovery"}
+              locked={busy !== null}
+              onChange={setRecovery}
+              onSave={() => clients && void run("recovery", async () => {
+                const address = parseRecoveryAddress(recovery);
+                try {
+                  const hash = await setRecoveryAddress(clients, wallet!, card!, address);
+                  return { text: `Recovery address saved. Ops can refund only to ${address.slice(0, 4)}…${address.slice(-4)}.`, hash };
+                } catch (error) {
+                  throw new Error(explainRecoveryError(error), { cause: error });
+                }
+              })}
+            />
             <button className="button danger wide" type="button" data-testid="freeze-card" disabled={busy !== null || state?.blocked} onClick={() => clients && void run("freeze", async () => ({
-              text: "Card frozen. Nobody can ride on it now; your balance is safe.",
+              text: "Card frozen. Nobody can ride on it now. Ops can refund the balance only to the recovery address you saved.",
               hash: await freezeCard(clients, wallet!, card!),
             }))}>
               {busy === "freeze" ? "Confirm with your passkey…" : state?.blocked ? "Card is frozen" : "Freeze lost card"}
             </button>
-            <label>
-              Move balance to my wallet (KGHS)
-              <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
-            </label>
-            <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("refund", async () => ({
-              text: `Moved KGHS ${refund} from the card to your wallet.`,
-              hash: await withdrawFromCard(clients, wallet!, card!, parseGhs(refund)),
-            }))}>
-              {busy === "refund" ? "Confirm with your passkey…" : "Move to wallet"}
-            </button>
+            {state?.blocked ? (
+              <p className="hint" data-testid="withdraw-blocked">A frozen card cannot move its balance. Ops refunds the whole balance to the recovery address you saved.</p>
+            ) : (
+              <>
+                <label>
+                  Move balance to my wallet (KGHS)
+                  <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
+                </label>
+                <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("withdraw", async () => {
+                  try {
+                    const hash = await withdrawFromCard(clients, wallet!, card!, parseGhs(refund));
+                    return { text: `Moved KGHS ${refund} from the card to your wallet.`, hash };
+                  } catch (error) {
+                    throw new Error(explainWithdrawError(error), { cause: error });
+                  }
+                })}>
+                  {busy === "withdraw" ? "Confirm with your passkey…" : "Move to wallet"}
+                </button>
+              </>
+            )}
           </>
         ) : null}
       </section>

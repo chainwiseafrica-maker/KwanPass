@@ -93,9 +93,15 @@ export async function freezeCard(clients: KwanpassClients, owner: string, card: 
   return passkeySubmit(clients, tx);
 }
 
-/** Move stored value from the card back into the rider's wallet (works on a frozen card). */
+/** Move stored value off an open card. A blocked card returns CardBlocked; ops refunds the stored recovery address. */
 export async function withdrawFromCard(clients: KwanpassClients, owner: string, card: bigint, amount: bigint): Promise<string> {
   const tx = await clients.fare.owner_withdraw({ owner, card, to: owner, amount }, simOptions(clients));
+  return passkeySubmit(clients, tx);
+}
+
+/** Owner names the only address ops may refund this card to. Rejected while the card is blocked. */
+export async function setRecoveryAddress(clients: KwanpassClients, owner: string, card: bigint, recovery: string): Promise<string> {
+  const tx = await clients.fare.owner_set_recovery({ owner, card, recovery }, simOptions(clients));
   return passkeySubmit(clients, tx);
 }
 
@@ -166,5 +172,11 @@ export async function opsSetCardBlocked(clients: KwanpassClients, ops: string, c
 
 export async function opsSetValidatorActive(clients: KwanpassClients, ops: string, validator: string, active: boolean): Promise<string> {
   const tx = await clients.fare.ops_set_validator_active({ ops, validator, active }, simOptions(clients));
+  return passkeySubmit(clients, tx);
+}
+
+/** Pay the card's whole balance to the recovery address stored before the block. No destination argument. */
+export async function opsRefund(clients: KwanpassClients, caller: string, card: bigint): Promise<string> {
+  const tx = await clients.fare.ops_refund({ caller, card }, simOptions(clients));
   return passkeySubmit(clients, tx);
 }
