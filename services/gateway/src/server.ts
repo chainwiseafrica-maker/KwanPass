@@ -430,7 +430,7 @@ export function createGateway(deps: GatewayDeps): Server {
       if (e instanceof z.ZodError) return send(res, 400, { success: false, error: "BAD_REQUEST", message: e.issues[0]?.message ?? "Bad request." }, origin);
       const message = e instanceof Error ? e.message : String(e);
       log("gateway_error", { message: message.replace(/S[A-Z2-7]{55}/g, "S***") });
-      send(res, 502, { success: false, error: "UPSTREAM", message: message.slice(0, 300) }, origin);
+      send(res, 502, { success: false, error: "UPSTREAM", message: "Upstream request failed." }, origin);
     }
   });
 }

@@ -341,3 +341,35 @@ describe("validator self-enrolment (W-02, W-21)", () => {
     perDay.close();
   });
 });
+
+describe("upstream errors", () => {
+  it("upstream_errors_are_not_echoed", async () => {
+    const secret = "secret-upstream-detail SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9",
+      networkPassphrase: "x",
+      simSource: Keypair.random().publicKey(),
+      fareEngine: cfg.fareEngine,
+      policy,
+      wasmOf: noWasm,
+      submitter: { submit: async () => { throw new Error(secret); } },
+      allowedOrigins: [],
+      kghs: { code: "KGHS", issuer: Keypair.random().publicKey() },
+      log: () => undefined,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/relay`, {
+      method: "POST",
+      body: JSON.stringify({ func: invokeFunc(cfg.fareEngine, "tap_seq") }),
+    });
+    const body = (await res.json()) as { error?: string; message?: string };
+    const text = JSON.stringify(body);
+    expect(res.status).toBe(502);
+    expect(body.error).toBe("UPSTREAM");
+    expect(body.message).toBe("Upstream request failed.");
+    expect(text).not.toContain("secret-upstream-detail");
+    expect(text).not.toContain("SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    server.close();
+  });
+});
