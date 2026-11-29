@@ -12,9 +12,11 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 
 | Wasm | Hash | Bytes |
 |---|---|---|
-| FareEngine | `36476aa8fce009775586651d4dd0db48c6b8df7e3b108beded60a1f361f51692` | 20613 |
+| FareEngine | `bcf1053399a1d5ae171a140d3d717589b45c8df86a3ade65d736dc9f3989ab38` | 22389 |
 | Settlement | `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` | 9210 |
-| TaxiTariff | `2175ddbaf1210df58b23c4acddc1466dc894b6cb4b57e7cd3c536ec38b5c6bb3` | 10701 |
+| TaxiTariff | `b2a44dee203710a9a6dae4ab14c4f0924432476b237ca289d2f45ec089858125` | 10727 |
+
+The 06:33 UTC hashes were replaced in place on 29 Nov 2026. Settlement was already `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92`. FareEngine upload `ae592eaaa39aa4eb23f0f1c24c40c1d5d0cff17d32077c07f75cf164921c59b6`, upgrade `48597c5f903bbcd1da6c3c4e1c3dee60396a7f66937cafb491fc9ad76a955165`. TaxiTariff upload `30069621dc42b2629c20efbf2b88559f96c4e3147e9da791b51ab1653a97a020`, upgrade `a70fb1927e0d8ed3e80d66e42efa3bfba08fd6a541fba9b7f34b3bdbaaa1ba12`. The contract ids did not change. Verify with: `node scripts/wasm-hashes.mjs`.
 
 | Contract | Id | Explorer |
 |---|---|---|
