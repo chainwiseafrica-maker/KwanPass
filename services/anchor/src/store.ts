@@ -18,6 +18,7 @@ export interface WithdrawRow {
   burn_hash: string | null;
   transfer_code: string | null;
   error: string | null;
+  attempts: number;
   updated_at: number;
 }
 
@@ -71,6 +72,7 @@ export class DepositStore {
       burn_hash TEXT,
       transfer_code TEXT,
       error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
       updated_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS withdraw_payments (
@@ -81,6 +83,11 @@ export class DepositStore {
       id INTEGER PRIMARY KEY CHECK (id = 1),
       cursor TEXT NOT NULL
     );`);
+    try {
+      this.db.exec("ALTER TABLE withdraws ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0");
+    } catch {
+      // The column is already in the CREATE TABLE above for a new database.
+    }
     for (const col of ["pay_hash TEXT", "pay_xdr TEXT", "pay_max_time INTEGER"]) {
       try {
         this.db.exec(`ALTER TABLE deposits ADD COLUMN ${col}`);
@@ -146,12 +153,34 @@ export class DepositStore {
     return (this.db.prepare("SELECT * FROM withdraws WHERE memo = ?").get(memo) as WithdrawRow | undefined) ?? null;
   }
 
-  patchWithdraw(transactionId: string, patch: Partial<Pick<WithdrawRow, "state" | "stellar_tx" | "burn_hash" | "transfer_code" | "error">>): void {
+  patchWithdraw(transactionId: string, patch: Partial<Pick<WithdrawRow, "state" | "stellar_tx" | "burn_hash" | "transfer_code" | "error" | "attempts">>): void {
     const row = this.withdraw(transactionId);
     if (!row) return;
     this.db
-      .prepare("UPDATE withdraws SET state = ?, stellar_tx = ?, burn_hash = ?, transfer_code = ?, error = ?, updated_at = ? WHERE transaction_id = ?")
-      .run(patch.state ?? row.state, patch.stellar_tx === undefined ? row.stellar_tx : patch.stellar_tx, patch.burn_hash === undefined ? row.burn_hash : patch.burn_hash, patch.transfer_code === undefined ? row.transfer_code : patch.transfer_code, patch.error === undefined ? row.error : patch.error, Date.now(), transactionId);
+      .prepare("UPDATE withdraws SET state = ?, stellar_tx = ?, burn_hash = ?, transfer_code = ?, error = ?, attempts = ?, updated_at = ? WHERE transaction_id = ?")
+      .run(
+        patch.state ?? row.state,
+        patch.stellar_tx === undefined ? row.stellar_tx : patch.stellar_tx,
+        patch.burn_hash === undefined ? row.burn_hash : patch.burn_hash,
+        patch.transfer_code === undefined ? row.transfer_code : patch.transfer_code,
+        patch.error === undefined ? row.error : patch.error,
+        patch.attempts === undefined ? row.attempts ?? 0 : patch.attempts,
+        Date.now(),
+        transactionId,
+      );
+  }
+
+  withdrawsByState(state: WithdrawState): WithdrawRow[] {
+    return this.db.prepare("SELECT * FROM withdraws WHERE state = ?").all(state) as unknown as WithdrawRow[];
+  }
+
+  /** Counts a retryable failure without changing the withdraw state. */
+  noteWithdrawAttempt(transactionId: string, message: string): number {
+    const row = this.withdraw(transactionId);
+    if (!row) return 0;
+    const attempts = (row.attempts ?? 0) + 1;
+    this.patchWithdraw(transactionId, { attempts, error: message });
+    return attempts;
   }
 
   withdrawCursor(): string {
