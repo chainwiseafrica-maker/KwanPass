@@ -21,9 +21,9 @@ function networkOf(d){if(d.length<3)return null;for(var k in PREFIX)if(PREFIX[k]
 function amt(){var n=amountValue();return isNaN(n)&&cfg.amount?Number(cfg.amount):n}
 function refreshSummary(){
   var n=amountValue(),ok=!isNaN(n);
-  $("s-pay").textContent=ok?"GH₵"+money(n):"—";
+  $("s-pay").textContent=ok?"GHS "+money(n):"—";
   $("s-get").textContent=ok?money(n)+" KGHS":"—";
-  $("go-label").textContent=ok?"Pay GH₵"+money(n):"Pay";
+  $("go-label").textContent=ok?"Pay GHS "+money(n):"Pay";
   var chips=document.querySelectorAll("input[name=quick]");
   for(var i=0;i<chips.length;i++)chips[i].checked=ok&&Number(chips[i].value)===n;
 }
@@ -34,7 +34,7 @@ for(var i=0;i<chips.length;i++)chips[i].addEventListener("change",function(e){$(
 function validateAmount(){
   var n=amountValue();
   if(isNaN(n)){setErr("amount","Enter an amount like 20 or 20.50");return false}
-  if(n<1||n>1000){setErr("amount","Amount must be between GH₵1 and GH₵1,000");return false}
+  if(n<1||n>1000){setErr("amount","Amount must be between GHS 1 and GHS 1,000");return false}
   setErr("amount");return true;
 }
 function selectMethod(m){
@@ -84,7 +84,7 @@ function setStep(name,state,desc,title){
 function progressUI(on){$("progress").hidden=!on;$("form").hidden=on;$("recap").hidden=!on}
 function showRecap(){
   var n=amt();
-  if(!isNaN(n))$("recap-amt").textContent="GH₵"+money(n);
+  if(!isNaN(n))$("recap-amt").textContent="GHS "+money(n);
   var how=method==="card"?"Card via Paystack":NAMES[provider()]+" · "+fmtPhone(digits($("phone").value)).replace(/^(\d{3}) \d{3} (\d{4})$/,"$1 ••• $2");
   $("recap-how").textContent=how;
 }
@@ -109,7 +109,7 @@ function complete(tx){
   document.querySelector('[data-step="credited"]').classList.add("keep");
   var n=amt();
   var short=tx?tx.slice(0,8)+"…"+tx.slice(-8):"";
-  $("d-amt").textContent=isNaN(n)?"":"GH₵"+money(n);
+  $("d-amt").textContent=isNaN(n)?"":"GHS "+money(n);
   $("d-get").textContent=isNaN(n)?"":money(n)+" KGHS";
   var h=$("d-hash");h.textContent=short;h.setAttribute("data-tx",tx);h.setAttribute("aria-label","Stellar transaction "+tx.slice(0,8)+" to "+tx.slice(-8));
   $("d-link").href=cfg.explorer+"/tx/"+tx;
@@ -166,8 +166,8 @@ $("form").addEventListener("submit",async function(e){
     if(j.next==="otp"){setStep("approve","active","Paystack sent a code to your phone. Enter it below.","Enter the code");payText="Paystack sent a code to your phone.";$("otpform").hidden=false;$("otp").focus()}
     poll();
   }catch(err){
-    var m=String(err.message||err),exact=/Pay exactly GH₵([\d.]+)/.exec(m);
-    if(exact){$("amount").value=exact[1];refreshSummary();m="This top-up is already set to GH₵"+money(exact[1])+". Pay that amount to continue."}
+    var m=String(err.message||err),exact=/Pay exactly GHS ([\d.]+)/.exec(m);
+    if(exact){$("amount").value=exact[1];refreshSummary();m="This top-up is already set to GHS "+money(exact[1])+". Pay that amount to continue."}
     formError(m);setBusy(false);$("formerr").focus();
   }
 });
@@ -192,6 +192,6 @@ $("close").addEventListener("click",function(){window.close();setTimeout(functio
 
 refreshSummary();selectMethod("momo");
 if($("phone").value)$("phone").dispatchEvent(new Event("input"));
-if(reference){method="card";setStep("approve","active",null,"Pay on Paystack checkout");progressUI(true);$("recap-amt").textContent=cfg.amount?"GH₵"+money(cfg.amount):"";$("recap-how").textContent="Card via Paystack";stage("awaiting_payment");poll()}
+if(reference){method="card";setStep("approve","active",null,"Pay on Paystack checkout");progressUI(true);$("recap-amt").textContent=cfg.amount?"GHS "+money(cfg.amount):"";$("recap-how").textContent="Card via Paystack";stage("awaiting_payment");poll()}
 })();
 `;

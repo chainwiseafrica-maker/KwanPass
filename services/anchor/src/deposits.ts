@@ -56,7 +56,7 @@ export async function settle(deps: DepositDeps, reference: string): Promise<Depo
     if (deps.store.transition(reference, ["awaiting_payment"], "paid", { detail: `paystack ${data.channel} id ${data.id}` })) {
       await deps.platform.rpc("notify_offchain_funds_received", {
         transaction_id: row.transaction_id,
-        message: `GH₵${row.amount} received by ${data.channel}`,
+        message: `GHS ${row.amount} received by ${data.channel}`,
         external_transaction_id: reference,
         funds_received_at: new Date().toISOString(),
       });

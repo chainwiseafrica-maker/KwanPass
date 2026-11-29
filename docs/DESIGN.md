@@ -242,11 +242,11 @@ Ops page:
 
 The SEP-24 window that opens from the app (a 440px popup, also fine as a full tab). Served by the anchor business server (`services/anchor/src/page*.ts`), so it carries its own copy of the tokens.
 
-1. **Header.** Kente weave strip, KwanPass mark, and one badge: "Testnet · Paystack test mode". The forest pass shows the card number big (tabular), with "1 KGHS = GH₵1".
-2. **Amount.** Chips for 10/20/50/100, plus a free amount (GH₵1 to GH₵1,000). The summary reads You pay, Fee GH₵0.00 (the anchor's `fee_details` is 0), You get N KGHS. Nothing here is estimated.
+1. **Header.** Kente weave strip, KwanPass mark, and one badge: "Testnet · Paystack test mode". The forest pass shows the card number big (tabular), with "1 KGHS = GHS 1".
+2. **Amount.** Chips for 10/20/50/100, plus a free amount (GHS 1 to GHS 1,000). The summary reads You pay, Fee GHS 0.00 (the anchor's `fee_details` is 0), You get N KGHS. Nothing here is estimated.
 3. **Method.** Mobile money or Card, as radio cards. MoMo: network tiles (MTN, Telecel, AirtelTigo) and a number field that formats as `055 123 4987`, accepts `+233`/`233`, and switches the network from the prefix. Card: a note that checkout continues on Paystack.
 4. **Validation.** Inline, on submit (never on blur: an error shifting the button between mousedown and mouseup would swallow the tap), then live once an error shows.
-5. **Pay.** "Pay GH₵20.00" with a lock; while the request runs it spins and is `aria-busy`.
+5. **Pay.** "Pay GHS 20.00" with a lock; while the request runs it spins and is `aria-busy`.
 6. **Status timeline.** Payment requested, Approve on your phone (or Enter the code, or Paystack checkout), Payment received, KGHS sent on Stellar, Card credited. Steps follow the anchor's real states (`awaiting_payment`, `paid`/`sending`, `completed`). "Card credited" is done by the pool watcher after the anchor's payment, which this page cannot see, so it stays open and says it is automatic.
 7. **Success.** Amount, KGHS, short hash with a copy button and a Stellar Expert link, and "Back to KwanPass" (posts `kwanpass:sep24` to the opener, then closes).
 8. **Errors.** Declined or abandoned payments say so and tell the rider that nothing was sent; the form keeps its values on a request error.

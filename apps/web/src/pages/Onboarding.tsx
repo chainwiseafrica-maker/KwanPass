@@ -5,6 +5,7 @@ import { decodeCardTag, explainError, parseCardId, readBalance } from "@kwanpass
 import { bindCard, gatewayEnabled, issueCard, startTopUp, topUpStatus } from "../gateway";
 import { writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
+import { KghsNote } from "../ui";
 import { nfcSupported, watchCards } from "../nfc";
 import { loadOnboarding, saveOnboarding, shortAddress, stepFor, STEPS, type Onboarding, type Step } from "../onboarding";
 import { passkeySupported } from "../passkey-support";
@@ -213,7 +214,7 @@ export function OnboardingPage() {
             const detail =
               id === "wallet" && state.wallet ? shortAddress(state.wallet)
               : id === "card" && state.card ? `Card ${state.card}`
-              : id === "topup" && state.topupTx ? `GHS ${state.topupGhs} added`
+              : id === "topup" && state.topupTx ? `KGHS ${state.topupGhs} added`
               : id === "topup" && state.skippedTopUp ? "Skipped"
               : current ? "Now" : "Next";
             return (
@@ -358,8 +359,9 @@ export function OnboardingPage() {
             <dl className="receipt-list">
               {state.walletTx ? (<div><dt><KeyRound size={16} aria-hidden="true" /> Passkey wallet</dt><dd><TxLink hash={state.walletTx} /></dd></div>) : null}
               {state.cardTx ? (<div><dt><CreditCard size={16} aria-hidden="true" /> Card {state.card} linked</dt><dd><TxLink hash={state.cardTx} /></dd></div>) : null}
-              {state.topupTx ? (<div><dt><Wallet size={16} aria-hidden="true" /> GHS {state.topupGhs} top-up</dt><dd><TxLink hash={state.topupTx} /></dd></div>) : null}
+              {state.topupTx ? (<div><dt><Wallet size={16} aria-hidden="true" /> KGHS {state.topupGhs} top-up</dt><dd><TxLink hash={state.topupTx} /></dd></div>) : null}
             </dl>
+            <KghsNote />
             <Link className="button xl wide" to="/commuter" onClick={finish} data-testid="onboard-finish">Open my card</Link>
             <Link className="button secondary wide" to="/wallet" onClick={finish}>Freeze, refund, and wallet settings</Link>
           </section>

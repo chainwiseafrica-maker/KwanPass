@@ -55,7 +55,7 @@ await step("enter card + link with proof (bind_card via gateway)", async () => {
   await page.getByText(`Card ${CARD} now belongs to your wallet.`).waitFor({ timeout: 90000 });
   console.log("     bind tx:", await lastHash());
 });
-await step("SEP-24 top-up GH₵20 (Paystack test MoMo in popup)", async () => {
+await step("SEP-24 top-up GHS 20 (Paystack test MoMo in popup)", async () => {
   await page.getByTestId("topup-amount").fill("20.00");
   const popupP = page.waitForEvent("popup");
   await page.getByTestId("topup-start").click();
@@ -67,14 +67,14 @@ await step("SEP-24 top-up GH₵20 (Paystack test MoMo in popup)", async () => {
   await popup.locator("#done-h").waitFor({ state: "visible", timeout: 120000 });
   console.log("     anchor page: Top-up sent, KGHS tx", await popup.locator("#d-hash").getAttribute("data-tx"));
   await popup.screenshot({ path: `${shots}-sep24-done.png`, fullPage: true });
-  await page.getByText("Top-up of GH₵20.00 completed").waitFor({ timeout: 180000 });
+  await page.getByText("Top-up of KGHS 20.00 completed").waitFor({ timeout: 180000 });
   console.log("     balance:", await page.getByTestId("wallet-balance").innerText());
 });
-await step("move GH₵2 back to the wallet (owner_withdraw, passkey)", async () => {
+await step("move KGHS 2 back to the wallet (owner_withdraw, passkey)", async () => {
   await page.locator("input[placeholder]").filter({ hasNot: page.getByTestId("wallet-proof") }).last();
-  await page.getByLabel("Move balance to my wallet (GH₵)").fill("2.00");
+  await page.getByLabel("Move balance to my wallet (KGHS)").fill("2.00");
   await page.getByRole("button", { name: "Move to wallet" }).click();
-  await page.getByText("Moved GH₵2.00").waitFor({ timeout: 120000 });
+  await page.getByText("Moved KGHS 2.00").waitFor({ timeout: 120000 });
   console.log("     withdraw tx:", await lastHash(), "balance:", await page.getByTestId("wallet-balance").innerText());
 });
 await step("freeze card (owner_block_card, passkey)", async () => {
