@@ -1,6 +1,6 @@
 # KwanPass
 
-One KGHS balance for an Accra commute, on Stellar Testnet. FareEngine holds the pool and the rules, TaxiTariff meters the trip, Settlement splits the fare. The web app is a passkey PWA; the gateway relays fees; the anchor does SEP-24 with Paystack in test mode. Submit Tue 1 Dec 2026 15:00 GMT. Pitch 4 Dec. Owner: Dr Winner.
+One KGHS balance for an Accra commute, on Stellar Testnet. FareEngine holds the pool and the rules, TaxiTariff meters the trip, Settlement splits the fare. The web app is a passkey PWA; the gateway relays fees; the anchor does SEP-24 with Paystack in test mode. Internal submission freeze Tue 1 Dec 2026 15:00 GMT, hard outer limit 22:59 Accra the same day. Pitch Fri 4 Dec 2026, 12:00–17:00 GMT, at Payaza Africa, Accra. Confirm those times against the official rules page; the lead owns that confirmation. Owner: Dr Winner.
 
 Read `PROGRESS.md` first. Update it last.
 

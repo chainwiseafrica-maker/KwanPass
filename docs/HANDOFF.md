@@ -38,7 +38,7 @@ Update `PROGRESS.md` (Done with the new commit, Current, Decisions, Dead ends, B
 
 ## Deadline and cut-lines
 
-Submit Tue 1 Dec 2026 15:00 GMT. Pitch 4 Dec 2026 in Accra. The owner submits. Agents do not.
+Internal submission freeze Tue 1 Dec 2026 15:00 GMT. Hard outer limit 22:59 Accra the same day. Pitch Fri 4 Dec 2026, 12:00–17:00 GMT, at Payaza Africa, Accra. Confirm these against the official rules page; the lead owns that confirmation. The owner submits. Agents do not.
 
 `PLAN.md` §5, drop in this order if the date slips:
 
