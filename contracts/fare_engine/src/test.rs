@@ -8,7 +8,10 @@ use settlement::{Settlement, SettlementClient};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soroban_sdk::{
-    testutils::{storage::Persistent, Address as _, Events, Ledger},
+    testutils::{
+        storage::{Persistent, Temporary},
+        Address as _, Events, Ledger,
+    },
     token::TokenClient,
     Address, BytesN, Env, Event, InvokeError,
 };
@@ -480,6 +483,42 @@ fn duplicate_client_seq_never_double_charges() {
     assert_eq!(owed(&world), owed_once);
 }
 
+/// A replay key must not live for the life of the validator. Inside the window
+/// the same `client_seq` does not charge. One ledger past it, that seq is not seen.
+#[test]
+fn tap_seen_does_not_live_forever() {
+    assert!(REPLAY_LEDGERS < INSTANCE_BUMP);
+    assert!(REPLAY_LEDGERS < PERSISTENT_BUMP);
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 64, 500_000_000);
+    let seq = 77_u64;
+    let first = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(first.status, TapStatus::Ok);
+    assert_eq!(first.charged, 50_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS);
+    let inside = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(inside.status, TapStatus::Duplicate);
+    assert_eq!(inside.charged, 0);
+    assert_eq!(world.fare.balance(&64), 450_000_000);
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS + 1);
+    let later = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(later.status, TapStatus::Ok);
+    assert_eq!(later.charged, 50_000_000);
+    assert_eq!(world.fare.balance(&64), 400_000_000);
+}
+
 #[test]
 fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
     let env = Env::default();
@@ -740,7 +779,7 @@ fn late_sync_cannot_settle_more_than_one_days_cap() {
 }
 
 #[test]
-fn balance_spent_and_tap_seen_live_for_thirty_days() {
+fn balance_and_spent_live_for_thirty_days() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 42, 200_000_000);
@@ -756,11 +795,12 @@ fn balance_spent_and_tap_seen_live_for_thirty_days() {
         let spent_ttl = env.storage().persistent().get_ttl(&DataKey::Spent(42, day));
         let seen_ttl = env
             .storage()
-            .persistent()
+            .temporary()
             .get_ttl(&DataKey::TapSeen(validator, 9));
         assert!(bal_ttl >= PERSISTENT_THRESHOLD);
         assert!(spent_ttl >= PERSISTENT_THRESHOLD);
-        assert!(seen_ttl >= PERSISTENT_THRESHOLD);
+        // Replay keys are temporary and are not bumped to the 30-day persistent TTL.
+        assert_eq!(seen_ttl, REPLAY_LEDGERS);
     });
 }
 
@@ -802,6 +842,37 @@ fn top_up_ref_rejects_non_positive_amounts() {
     );
     // The failed call did not burn the ref.
     assert!(world.fare.top_up_ref(&world.payer, &7, &1, &pref(&env, 3)));
+}
+
+/// A payment ref credits once inside the window. Past the window the entry
+/// does not have to be kept, so the same ref can credit again.
+#[test]
+fn pay_ref_does_not_live_forever() {
+    let env = Env::default();
+    let world = world(&env);
+    let reference = pref(&env, 9);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS);
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &25_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS + 1);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &70, &40_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 140_000_000);
 }
 
 #[test]

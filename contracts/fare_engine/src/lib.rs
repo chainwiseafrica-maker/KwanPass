@@ -17,6 +17,12 @@ const INSTANCE_BUMP: u32 = 7 * DAY_IN_LEDGERS;
 const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
 const TEMP_BUMP: u32 = DAY_IN_LEDGERS;
 const TEMP_THRESHOLD: u32 = TEMP_BUMP - 4_096;
+/// `TapSeen` and `PayRef` live this many ledgers, then the entry is gone.
+/// Six ledger-days at the 5s assumption in `DAY_IN_LEDGERS`. A read does not
+/// extend it. This is shorter than the 7-day instance TTL, so the instance is
+/// still live when the key expires. After the window the same `client_seq`
+/// can charge again and the same payment ref can credit again.
+const REPLAY_LEDGERS: u32 = 6 * DAY_IN_LEDGERS;
 
 /// Largest `tap_batch` that stays inside the Testnet footprint cap for the
 /// heavy case: a distinct card on every row, bus mode. Each row touches about
@@ -457,22 +463,18 @@ fn active_validator(env: &Env, validator: &Address) -> ValidatorReg {
 }
 
 fn tap_was_seen(env: &Env, validator: &Address, seq: u64) -> bool {
-    let key = DataKey::TapSeen(validator.clone(), seq);
-    let seen = env.storage().persistent().has(&key);
-    if seen {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
-    }
-    seen
+    // A read must not extend the TTL. Doing so lets one retry keep the key forever.
+    env.storage()
+        .temporary()
+        .has(&DataKey::TapSeen(validator.clone(), seq))
 }
 
 fn remember_tap(env: &Env, validator: &Address, seq: u64) {
     let key = DataKey::TapSeen(validator.clone(), seq);
-    env.storage().persistent().set(&key, &true);
+    env.storage().temporary().set(&key, &true);
     env.storage()
-        .persistent()
-        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        .temporary()
+        .extend_ttl(&key, REPLAY_LEDGERS, REPLAY_LEDGERS);
 }
 
 fn note_bus(env: &Env, card: u64) {
@@ -692,10 +694,12 @@ impl FareEngine {
         .publish(&env);
     }
 
-    /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
-    /// receipt id. A second call with the same ref moves nothing and returns
-    /// false, so a replayed webhook can never credit twice, even if the API's
-    /// own database is wiped.
+    /// Idempotent top-up for `REPLAY_LEDGERS` ledgers. `payment_ref` is sha256
+    /// of the PSP / anchor / agent receipt id. A second call inside that
+    /// window moves nothing and returns false. The key is temporary and a
+    /// read does not extend it, so a validator or payer cannot grow storage
+    /// without a bound. After the window the entry is gone and the same ref
+    /// can credit again.
     pub fn top_up_ref(
         env: Env,
         payer: Address,
@@ -706,14 +710,14 @@ impl FareEngine {
         payer.require_auth();
         bump_instance(&env);
         let key = DataKey::PayRef(payment_ref);
-        if env.storage().persistent().has(&key) {
+        if env.storage().temporary().has(&key) {
             return false;
         }
         credit_card(&env, &payer, card, amount);
-        env.storage().persistent().set(&key, &card);
+        env.storage().temporary().set(&key, &card);
         env.storage()
-            .persistent()
-            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+            .temporary()
+            .extend_ttl(&key, REPLAY_LEDGERS, REPLAY_LEDGERS);
         true
     }
 
