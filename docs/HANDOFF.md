@@ -64,8 +64,6 @@ One message, batched. State the decision, your recommendation, two or three opti
 
 ## Repo quirks
 
-`.gitignore` lists `AGENTS.md` and `.cursor/`. They are tracked. `git status` shows later edits. A new file under `.cursor/` needs `git add -f`.
-
 `cargo test` rewrites `contracts/fare_engine/test_snapshots/` as a side effect and does not fail when the JSON changes. After `pnpm check`, if `git status` shows only those snapshots, run `git checkout -- contracts`. Do not commit them. See `tests/README.md`.
 
 `pnpm check:e2e` exits 1 and does not launch a browser. The Playwright scripts are not a CI suite. `tests/README.md` says why.

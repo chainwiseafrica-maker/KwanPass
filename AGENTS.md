@@ -23,5 +23,3 @@ Mainnet, real cedis, or a mainnet key. Secrets, secret keys, and any `.env` file
 ## Working rules
 
 One small unit, one commit, a test that failed before the change and passes after. Not done until `pnpm check` is green. The same error twice: stop, write it under Dead ends in `PROGRESS.md`, and escalate. The author of a change does not sign it off. A fresh reviewer gets the contract, the diff, and `pnpm check`.
-
-`.gitignore` lists `AGENTS.md` and `.cursor/`. Both are tracked. New files on those paths need `git add -f`.
