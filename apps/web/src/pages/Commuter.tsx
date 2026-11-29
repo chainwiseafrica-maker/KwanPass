@@ -4,7 +4,7 @@ import {
   ECONOMICS,
   MAX_HISTORY_DAYS,
   utcMidnightMs,
-  encodeCardPayload,
+  encodeCardChallenge,
   loadHistory,
   parseCardId,
   readBalance,
@@ -31,13 +31,15 @@ const amounts = ["20", "50", "100"];
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
   const [cardText, setCardText] = useState(readDemoCard);
-  const [card, setCard] = useState(() => {
+  const [card, setCard] = useState<bigint | null>(() => {
     try {
-      return parseCardId(readDemoCard());
+      const text = readDemoCard();
+      return text ? parseCardId(text) : null;
     } catch {
-      return 1001n;
+      return null;
     }
   });
+  const [nonce, setNonce] = useState("");
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [spent, setSpent] = useState<bigint | null>(null);
@@ -67,14 +69,25 @@ export function CommuterPage() {
   const balanceSlow = useWake(balance === null && !balanceError);
   const paymentSlow = useWake(phase === "pending", 2000);
 
-  const payload = useMemo(() => encodeCardPayload(card), [card]);
+  const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
 
   useEffect(() => {
+    if (!showQr || card === null) return;
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    setNonce(Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(""));
+  }, [showQr, card]);
+
+  useEffect(() => {
+    if (!payload) {
+      setQr("");
+      return;
+    }
     QRCode.toDataURL(payload, { margin: 1, width: 336 }).then(setQr).catch(() => setQr(""));
   }, [payload]);
 
   useEffect(() => {
-    if (!clients) return;
+    if (!clients || card === null) return;
     let cancelled = false;
     readCfg(clients).then((cfg) => { if (!cancelled) setDailyCap(cfg.daily_cap); }).catch(() => undefined);
     const refresh = () => {
@@ -98,7 +111,7 @@ export function CommuterPage() {
 
   // Earlier days are read once per card, not on the 12 s poll. The poll keeps today fresh.
   useEffect(() => {
-    if (!clients) return;
+    if (!clients || card === null) return;
     let cancelled = false;
     setPast([]);
     setEarlierLoading(true);
@@ -161,7 +174,7 @@ export function CommuterPage() {
   // SEP-24: the anchor pays KGHS to the pool, then the pool watcher credits this card with
   // top_up_ref. We wait for the anchor to complete, then for the on-chain balance to move.
   useEffect(() => {
-    if (!paymentRef || phase !== "pending" || !clients) return;
+    if (!paymentRef || phase !== "pending" || !clients || card === null) return;
     let stop = false;
     const tick = async () => {
       try {
@@ -198,7 +211,7 @@ export function CommuterPage() {
   }, [paymentRef, phase, clients, card, ghs, balanceBefore]);
 
   async function topUp() {
-    if (!clients) return;
+    if (!clients || card === null) return;
     setBusy(true);
     setBad(null);
     setMessage(null);
@@ -259,7 +272,7 @@ export function CommuterPage() {
               {balanceError ? <span className="balance-error">Unavailable</span> : null}
               {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
             </p>
-            <p className="number">{card.toString()}</p>
+            <p className="number">{card === null ? "No card yet" : card.toString()}</p>
             <p className="hint">Tap to present. Bus and train share {formatMoney(dailyCap)} today.</p>
             <span key={pulse} className="ripple" aria-hidden="true" />
             <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
@@ -300,7 +313,7 @@ export function CommuterPage() {
           {showQr ? (
             qr ? (
               <div className="qr">
-                <img alt={`QR code for KwanPass card ${card.toString()}`} src={qr} />
+                <img alt={`QR code for KwanPass card ${card?.toString() ?? ""}`} src={qr} />
               </div>
             ) : (
               <div className="skeleton-line" aria-hidden="true" />
@@ -358,7 +371,7 @@ export function CommuterPage() {
                   <dt>Method</dt>
                   <dd>KwanPass anchor (SEP-24)</dd>
                   <dt>Card</dt>
-                  <dd>{card.toString()}</dd>
+                  <dd>{card?.toString()}</dd>
                 </dl>
                 <KghsNote />
                 <TxLink hash={txHash} />

@@ -125,6 +125,50 @@ export async function signSponsoredCall(
   return out;
 }
 
+export class TransactionFailed extends Error {
+  readonly hash: string;
+  readonly outcome: "FAILED" | "TIMEOUT";
+  constructor(hash: string, outcome: "FAILED" | "TIMEOUT") {
+    super(outcome === "FAILED" ? `Transaction ${hash} failed on the ledger.` : `Transaction ${hash} was not confirmed before the timeout.`);
+    this.name = "TransactionFailed";
+    this.hash = hash;
+    this.outcome = outcome;
+  }
+}
+
+export interface TxLookup {
+  getTransaction(hash: string): Promise<{ status: string; returnValue?: xdr.ScVal }>;
+}
+
+export interface ConfirmOptions {
+  timeoutMs?: number;
+  pollMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+const DEFAULT_CONFIRM_TIMEOUT_MS = 30_000;
+const DEFAULT_CONFIRM_POLL_MS = 500;
+
+/**
+ * Poll RPC getTransaction until the hash is SUCCESS or FAILED, or the timeout
+ * elapses. NOT_FOUND keeps polling. The simulated return value is not a result.
+ */
+export async function confirmTransaction(lookup: TxLookup, hash: string, opts: ConfirmOptions = {}): Promise<{ returnValue?: xdr.ScVal }> {
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_CONFIRM_TIMEOUT_MS;
+  const pollMs = opts.pollMs ?? DEFAULT_CONFIRM_POLL_MS;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const now = opts.now ?? Date.now;
+  const deadline = now() + timeoutMs;
+  for (;;) {
+    const tx = await lookup.getTransaction(hash);
+    if (tx.status === "SUCCESS") return { returnValue: tx.returnValue };
+    if (tx.status === "FAILED") throw new TransactionFailed(hash, "FAILED");
+    if (now() >= deadline) throw new TransactionFailed(hash, "TIMEOUT");
+    await sleep(pollMs);
+  }
+}
+
 /** POST {func, auth} to the KwanPass relay (same shape the Smart Account Kit uses). */
 export async function submitToRelay(relayUrl: string, func: string, auth: string[], fetchImpl: typeof fetch = fetch): Promise<RelayResult> {
   const response = await fetchImpl(relayUrl, {
@@ -162,9 +206,14 @@ export async function sponsoredInvoke(opts: {
   args: xdr.ScVal[];
   signers: Record<string, AuthSigner>;
   fetchImpl?: typeof fetch;
+  server?: rpc.Server;
+  /** How long to wait for getTransaction after the relay returns a hash. */
+  confirm?: ConfirmOptions;
 }): Promise<RelayResult & { retval: xdr.ScVal | undefined }> {
-  const call = await prepareSponsoredCall(opts);
+  const server = opts.server ?? new rpc.Server(opts.rpcUrl, { allowHttp: opts.rpcUrl.startsWith("http://") });
+  const call = await prepareSponsoredCall({ ...opts, server });
   const auth = await signSponsoredCall(call, opts.signers);
   const result = await submitToRelay(opts.relayUrl, call.func, auth, opts.fetchImpl);
-  return { ...result, retval: call.retval };
+  const confirmed = await confirmTransaction(server, result.hash, opts.confirm);
+  return { ...result, retval: confirmed.returnValue ?? call.retval };
 }

@@ -13,8 +13,31 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32v1-none
+          components: rustfmt
+      - name: Format
+        run: cargo fmt --all --check
       - name: Contract tests
         run: cargo test --workspace
+      - name: Install Stellar CLI
+        run: |
+          curl -fsSL -o /tmp/stellar-cli.tar.gz https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf /tmp/stellar-cli.tar.gz -C /tmp
+          sudo mv /tmp/stellar /usr/local/bin/stellar
+          stellar --version
+      - name: Wasm build and size
+        run: |
+          stellar contract build
+          python3 - <<'PY'
+          import pathlib
+          limit = 128 * 1024
+          root = pathlib.Path("target/wasm32v1-none/release")
+          for name in ("fare_engine", "settlement", "taxi_tariff"):
+              path = root / f"{name}.wasm"
+              size = path.stat().st_size
+              print(f"{name}.wasm {size} bytes")
+              if size > limit:
+                  raise SystemExit(f"{path} is {size} bytes, over {limit}")
+          PY
 
   web:
     runs-on: ubuntu-latest
@@ -29,7 +52,11 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm -r typecheck
       - name: Tests
         run: pnpm -r test
+      - name: Web lint
+        run: pnpm --dir apps/web exec eslint src
       - name: Web build
         run: pnpm --dir apps/web build

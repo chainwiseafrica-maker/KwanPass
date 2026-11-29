@@ -4,9 +4,9 @@ export const OUTBOX_RESET_EVENT = "kwanpass-outbox-reset";
 
 export function readDemoCard(): string {
   try {
-    return localStorage.getItem(DEMO_CARD_KEY) || "1001";
+    return localStorage.getItem(DEMO_CARD_KEY) || "";
   } catch {
-    return "1001";
+    return "";
   }
 }
 

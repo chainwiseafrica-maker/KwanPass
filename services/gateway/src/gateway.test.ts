@@ -142,6 +142,9 @@ describe("relay allowlist is exactly what the app calls (G-02, G-03)", () => {
     expect((await checkHostFunction(policy, invokeFunc(cfg.settlement, "set_cfg"), [], noWasm)).ok).toBe(false);
     expect((await checkHostFunction(policy, invokeFunc(cfg.settlement, "withdraw"), [], noWasm)).ok).toBe(true);
     expect((await checkHostFunction(policy, invokeFunc(cfg.taxiTariff, "set_tariff"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.taxiTariff, "allow_driver"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.taxiTariff, "bind_tap"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.taxiTariff, "authorize_tap"), [], noWasm)).ok).toBe(true);
   });
   it("refuses smart-account execute, upgrade and policy changes even for an approved wallet", async () => {
     const wallet = C();
@@ -274,12 +277,21 @@ describe("validator self-enrolment (W-02, W-21)", () => {
     return { call, created, submits, known, close: () => server.close() };
   }
   it("is closed (503) unless a demo operator and account funder are configured", async () => {
-    const t = await boot({ demoOperator: undefined });
+    const t = await boot({ demoOperator: undefined, enrolmentEnabled: true });
     expect(await t.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).toMatchObject({ status: 503, body: { error: "NOT_CONFIGURED" } });
     t.close();
   });
+  it("stays closed when the operator and funder are configured until an admin enables enrolment", async () => {
+    const dev = Keypair.random().publicKey();
+    const closed = await boot({ readValidator: async () => null });
+    expect((await closed.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ enrolmentOpen: false });
+    expect(await closed.call("/api/validators/enrol", { address: dev })).toMatchObject({ status: 503, body: { error: "NOT_CONFIGURED" } });
+    expect(closed.created).toEqual([]);
+    expect(closed.submits).toEqual([]);
+    closed.close();
+  });
   it("rejects anything but a G account", async () => {
-    const t = await boot();
+    const t = await boot({ enrolmentEnabled: true });
     expect((await t.call("/api/validators/enrol", { address: C() })).status).toBe(400);
     expect((await t.call("/api/validators/status?address=nope")).status).toBe(400);
     t.close();
@@ -288,7 +300,10 @@ describe("validator self-enrolment (W-02, W-21)", () => {
     const dev = Keypair.random().publicKey();
     let reg: { operator: string; active: boolean } | null = null;
     const t = await boot({ readValidator: async () => reg });
-    expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: false, accountExists: false, ready: false, enrolmentOpen: true });
+    expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: false, accountExists: false, ready: false, enrolmentOpen: false });
+    const open = await boot({ readValidator: async () => reg, enrolmentEnabled: true });
+    expect((await open.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ enrolmentOpen: true });
+    open.close();
     reg = { operator, active: true };
     expect((await t.call(`/api/validators/status?address=${dev}`)).body).toMatchObject({ registered: true, accountExists: false, ready: false });
     t.known.add(dev);
@@ -297,7 +312,7 @@ describe("validator self-enrolment (W-02, W-21)", () => {
   });
   it("is idempotent: a ready phone creates and submits nothing; a registered phone without an account only gets the account", async () => {
     const dev = Keypair.random().publicKey();
-    const t = await boot({ readValidator: async () => ({ operator, active: true }) });
+    const t = await boot({ readValidator: async () => ({ operator, active: true }), enrolmentEnabled: true });
     const first = await t.call("/api/validators/enrol", { address: dev });
     expect(first.body.data).toMatchObject({ registered: true, accountCreated: true });
     expect(t.created).toEqual([dev]);
@@ -308,19 +323,19 @@ describe("validator self-enrolment (W-02, W-21)", () => {
     t.close();
   });
   it("never re-activates a phone an operator switched off", async () => {
-    const t = await boot({ readValidator: async () => ({ operator, active: false }) });
+    const t = await boot({ readValidator: async () => ({ operator, active: false }), enrolmentEnabled: true });
     expect(await t.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).toMatchObject({ status: 403, body: { error: "VALIDATOR_DISABLED" } });
     expect(t.created).toEqual([]);
     t.close();
   });
   it("caps sign-ups per IP and per day", async () => {
-    const perIp = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerHour: 2 });
+    const perIp = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerHour: 2, enrolmentEnabled: true });
     const codes: number[] = [];
     for (let i = 0; i < 3; i += 1) codes.push((await perIp.call("/api/validators/enrol", { address: Keypair.random().publicKey() })).status);
     expect(codes).toEqual([200, 200, 429]);
     expect((await perIp.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "198.51.100.7")).status).toBe(200);
     perIp.close();
-    const perDay = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerDay: 1 });
+    const perDay = await boot({ readValidator: async () => ({ operator, active: true }), enrolPerDay: 1, enrolmentEnabled: true });
     expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "1.1.1.1")).status).toBe(200);
     expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "2.2.2.2")).status).toBe(429);
     perDay.close();

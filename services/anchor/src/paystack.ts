@@ -71,6 +71,24 @@ export class Paystack {
     });
   }
 
+  /** Ghana MoMo recipient. Test mode accepts 0551234987 / MTN and does not pay a real wallet. */
+  async createMomoRecipient(input: { name: string; phone: string; provider: "MTN" | "VOD" | "ATL" }) {
+    if (!this.secretKey.startsWith("sk_test_")) throw new Error("MoMo cash-out in this build is Paystack test mode only.");
+    return this.call<{ recipient_code: string }>("/transferrecipient", {
+      method: "POST",
+      body: { type: "mobile_money", name: input.name, account_number: input.phone, bank_code: input.provider, currency: "GHS" },
+    });
+  }
+
+  /** Amount is pesewas. Test transfers return success and do not move real cedis. */
+  async transfer(input: { amount: number; recipient: string; reference: string; reason: string }) {
+    if (!this.secretKey.startsWith("sk_test_")) throw new Error("MoMo cash-out in this build is Paystack test mode only.");
+    return this.call<{ transfer_code: string; reference: string; status: string }>("/transfer", {
+      method: "POST",
+      body: { source: "balance", amount: input.amount, recipient: input.recipient, reference: input.reference, reason: input.reason, currency: "GHS" },
+    });
+  }
+
   async verify(reference: string) {
     return this.call<{ status: string; reference: string; amount: number; currency: string; channel: string; gateway_response: string; id: number }>(
       `/transaction/verify/${encodeURIComponent(reference)}`,

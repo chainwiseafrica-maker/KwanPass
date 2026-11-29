@@ -61,45 +61,48 @@ status_of_first() {
   python3 -c 'import json,sys; data=json.loads(sys.stdin.read()); row=data[0]; print(row.get("status", ""))' <<<"$1"
 }
 
-echo "top_up card $CARD by $TOP_UP stroops"
+echo "top_up_ref card $CARD by $TOP_UP stroops"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source pool \
   -- \
-  top_up \
-  --admin_or_relayer "$POOL" \
+  top_up_ref \
+  --payer "$POOL" \
   --card "$CARD" \
-  --amount "$TOP_UP"
+  --amount "$TOP_UP" \
+  --payment_ref "$(payment_ref_for "9$CARD$TOP_UP")"
 TOPUP_TX="$LAST_HASH"
 
-echo "bus tap"
+echo "bus tap_seq"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source validator1 \
   -- \
-  tap \
+  tap_seq \
   --validator "$VALIDATOR1" \
   --card "$CARD" \
   --mode 1 \
-  --km 3
+  --km 3 \
+  --client_seq 9001
 BUS_TX="$LAST_HASH"
-BUS_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
+BUS_CHARGED="$(printf '%s' "$LAST_OUT" | charged_of)"
 
-echo "train tap inside the bus window"
+echo "train tap_seq inside the bus window"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
   --id "$FARE_ENGINE" \
   --source validator1 \
   -- \
-  tap \
+  tap_seq \
   --validator "$VALIDATOR1" \
   --card "$CARD" \
   --mode 2 \
-  --km 3
+  --km 3 \
+  --client_seq 9002
 TRAIN_TX="$LAST_HASH"
-TRAIN_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
+TRAIN_CHARGED="$(printf '%s' "$LAST_OUT" | charged_of)"
 
 TAPS="$(batch_json "$SEQ_BASE")"
 echo "tap_batch 40 rows, client_seq ${SEQ_BASE} through $((SEQ_BASE + 39))"
@@ -124,6 +127,28 @@ run_stellar stellar contract invoke \
   --taps "$TAPS"
 REPLAY_TX="$LAST_HASH"
 REPLAY_STATUS="$(status_of_first "$LAST_OUT")"
+
+echo "bind card $CARD to a rider and authorize driver1 for this trip"
+fund_if_needed rider1
+RIDER1="$(pub rider1)"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$FARE_ENGINE" \
+  --source admin \
+  -- \
+  bind_card \
+  --admin "$ADMIN" \
+  --card "$CARD" \
+  --owner "$RIDER1"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$TAXI_TARIFF" \
+  --source rider1 \
+  -- \
+  authorize_tap \
+  --holder "$RIDER1" \
+  --card "$CARD" \
+  --driver "$DRIVER1"
 
 echo "taxi pay_trip ${METRES} metres, ${WAIT_SECS} seconds"
 run_stellar stellar contract invoke \

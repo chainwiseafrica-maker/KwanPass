@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
+import { withdrawToMomo, WITHDRAW_OFF, type Treasury } from "./cash.js";
 import { newReference, settle, toPesewas, type DepositDeps } from "./deposits.js";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
-import { depositPage, ICON_SVG, simplePage } from "./page.js";
+import { depositPage, ICON_SVG, simplePage, withdrawPage } from "./page.js";
 import { verifyPaystackSignature } from "./paystack.js";
 
 export interface AnchorServerDeps extends DepositDeps {
@@ -19,6 +20,10 @@ export interface AnchorServerDeps extends DepositDeps {
   canReceive?: (account: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Badge label for the Stellar network, e.g. "Testnet". Leave unset on mainnet. */
   networkLabel?: string;
+  /** Set only when a Paystack test key and the issuer seed are both configured. */
+  withdrawEnabled?: boolean;
+  /** Burns KGHS (a payment to the issuer) before the Paystack test transfer. */
+  treasury?: Treasury;
 }
 
 const payBody = z.object({
@@ -87,6 +92,11 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     }
     if (!hasAudience(claims, "sep24_interactive") || claims.jti !== txId) return html(res, 401, simplePage("Invalid link", "This link does not match the transaction."));
     const tx = await deps.platform.getTransaction(txId);
+    if (tx.kind === "withdraw") {
+      if (!deps.withdrawEnabled || !deps.treasury) return html(res, 200, simplePage("Cash-out is off", WITHDRAW_OFF));
+      const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
+      return html(res, 200, withdrawPage({ session: sessionFor(txId), amount, testMode: deps.testMode, network: deps.networkLabel }));
+    }
     if (tx.kind !== "deposit") return html(res, 400, simplePage("Not supported", "Only deposits are handled on this page."));
     if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
       return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
@@ -156,6 +166,35 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     return { reference, next: st === "send_otp" ? "otp" : "poll", status: st, display_text: charge.data.display_text ?? charge.message };
   }
 
+  const withdrawBody = z.object({
+    session: z.string(),
+    phone: z.string(),
+    provider: z.enum(["MTN", "VOD", "ATL"]),
+  });
+
+  async function withdraw(body: z.infer<typeof withdrawBody>) {
+    if (!deps.withdrawEnabled || !deps.treasury) throw Object.assign(new Error(WITHDRAW_OFF), { status: 503 });
+    const txId = txOfSession(body.session);
+    const tx = await deps.platform.getTransaction(txId);
+    if (tx.kind !== "withdraw") throw Object.assign(new Error("This is not a withdraw."), { status: 400 });
+    const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
+    const paid = await withdrawToMomo(
+      { treasury: deps.treasury, paystack: deps.paystack },
+      { amountGhs: amount, phone: body.phone, provider: body.provider, reference: `wd_${txId}` },
+    );
+    await deps.platform.rpc("notify_onchain_funds_received", {
+      transaction_id: txId,
+      stellar_transaction_id: paid.burnHash,
+      message: "KGHS burned",
+    });
+    await deps.platform.rpc("notify_offchain_funds_sent", {
+      transaction_id: txId,
+      external_transaction_id: paid.transferCode,
+      message: "Paystack test transfer started. No real cedis moved.",
+    });
+    return { burnHash: paid.burnHash, transferCode: paid.transferCode, supply: paid.supply.toString() };
+  }
+
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", deps.publicUrl);
@@ -178,6 +217,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         return html(res, 200, depositPage({ session, amount: tx?.amount_in?.amount ?? tx?.amount_expected?.amount ?? "", card: tx?.memo ?? "", resume: true, ...pageBase }));
       }
       if (req.method === "POST" && p === "/sep24/pay") return json(res, 200, await pay(payBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
+      if (req.method === "POST" && p === "/sep24/withdraw") return json(res, 200, await withdraw(withdrawBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
       if (req.method === "POST" && p === "/sep24/otp") {
         const b = otpBody.parse(JSON.parse((await raw(req)).toString("utf8")));
         const txId = txOfSession(b.session);

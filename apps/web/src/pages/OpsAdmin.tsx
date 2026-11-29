@@ -99,7 +99,6 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
       setNotice({ ok: false, text: explainError(error, "fare") });
     });
     // The contract ids do not change during a page view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clients]);
 
   async function run(action: () => Promise<string>, scope: "fare" | "taxi" | "settlement" = "fare") {

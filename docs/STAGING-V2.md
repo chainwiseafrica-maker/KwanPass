@@ -1,5 +1,7 @@
 # Staging v2 contracts on Stellar Testnet (28 Nov 2026)
 
+Superseded on 29 Nov 2026. The app and `apps/web/public/kwanpass.staging.json` now point at the friendbot deployment recorded in the README. This page is the record of the 28 Nov contracts.
+
 Deployed from branch `feat/v2-real-stack` (local, not pushed) with fresh identities created on the build box by `scripts/testnet-setup.sh`. Secret keys live only in `.stellar-cli/` on that box (gitignored). The canonical contracts in README.md are unchanged.
 
 | Item | Id |

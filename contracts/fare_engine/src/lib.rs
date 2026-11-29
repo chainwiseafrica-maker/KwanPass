@@ -103,6 +103,10 @@ pub struct TapResult {
     pub status: TapStatus,
     pub charged: i128,
     pub discounted: bool,
+    /// Posted fare before the cap. Zero on a duplicate.
+    pub fare: i128,
+    /// True when the cap reduced this ride, including a free ride after the cap is full.
+    pub capped: bool,
 }
 
 #[contracttype]
@@ -139,8 +143,13 @@ pub struct Tap {
     #[topic]
     pub mode: u32,
     pub km: u32,
+    /// Amount actually taken from the card.
     pub charged: i128,
     pub discounted: bool,
+    /// Posted fare before the cap.
+    pub fare: i128,
+    /// The cap reduced this ride. `charged` is 0 once the cap is already full.
+    pub capped: bool,
 }
 
 /// One event for the whole batch. Each charged tap also emits `Tap`.
@@ -341,8 +350,18 @@ fn status_error(status: TapStatus) -> Error {
     }
 }
 
+struct Priced {
+    charged: i128,
+    discounted: bool,
+    fare: i128,
+    capped: bool,
+}
+
 /// Debit one bus or train tap, or return a soft status. Ledger time only.
-fn charge_tap(env: &Env, card: u64, mode: u32) -> Result<(i128, bool), TapStatus> {
+/// The tap that reaches the cap charges `min(fare, cap - spent)`. Every later
+/// tap in that window charges 0 and succeeds with `capped`. It does not raise
+/// `Error::CapReached`.
+fn charge_tap(env: &Env, card: u64, mode: u32) -> Result<Priced, TapStatus> {
     if blocked(env, card) {
         return Err(TapStatus::Blocked);
     }
@@ -371,15 +390,26 @@ fn charge_tap(env: &Env, card: u64, mode: u32) -> Result<(i128, bool), TapStatus
     }
     let spent = read_spent(env, card);
     if spent >= cfg.daily_cap {
-        return Err(TapStatus::CapReached);
+        return Ok(Priced {
+            charged: 0,
+            discounted,
+            fare,
+            capped: true,
+        });
     }
     let room = cfg
         .daily_cap
         .checked_sub(spent)
         .unwrap_or_else(|| fail(env, Error::Overflow));
     let charged = if fare < room { fare } else { room };
+    let capped = charged < fare;
     if charged == 0 {
-        return Err(TapStatus::CapReached);
+        return Ok(Priced {
+            charged: 0,
+            discounted,
+            fare,
+            capped: true,
+        });
     }
     let balance = read_bal(env, card);
     if balance < charged {
@@ -389,7 +419,25 @@ fn charge_tap(env: &Env, card: u64, mode: u32) -> Result<(i128, bool), TapStatus
     if mode == MODE_BUS {
         note_bus(env, card);
     }
-    Ok((charged, discounted))
+    Ok(Priced {
+        charged,
+        discounted,
+        fare,
+        capped,
+    })
+}
+
+fn publish_tap(env: &Env, card: u64, mode: u32, km: u32, priced: &Priced) {
+    Tap {
+        card,
+        mode,
+        km,
+        charged: priced.charged,
+        discounted: priced.discounted,
+        fare: priced.fare,
+        capped: priced.capped,
+    }
+    .publish(env);
 }
 
 fn active_validator(env: &Env, validator: &Address) -> ValidatorReg {
@@ -644,12 +692,6 @@ impl FareEngine {
         .publish(&env);
     }
 
-    pub fn top_up(env: Env, admin_or_relayer: Address, card: u64, amount: i128) {
-        admin_or_relayer.require_auth();
-        bump_instance(&env);
-        credit_card(&env, &admin_or_relayer, card, amount);
-    }
-
     /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
     /// receipt id. A second call with the same ref moves nothing and returns
     /// false, so a replayed webhook can never credit twice, even if the API's
@@ -747,28 +789,27 @@ impl FareEngine {
                 status: TapStatus::Duplicate,
                 charged: 0,
                 discounted: false,
+                fare: 0,
+                capped: false,
             };
         }
-        let (charged, discounted) = match charge_tap(&env, card, mode) {
+        let priced = match charge_tap(&env, card, mode) {
             Ok(priced) => priced,
             Err(status) => fail(&env, status_error(status)),
         };
         remember_tap(&env, &validator, client_seq);
-        push_to_settlement(&env, &reg.operator, charged);
-        Tap {
-            card,
-            mode,
-            km,
-            charged,
-            discounted,
+        if priced.charged > 0 {
+            push_to_settlement(&env, &reg.operator, priced.charged);
         }
-        .publish(&env);
+        publish_tap(&env, card, mode, km, &priced);
         TapResult {
             client_seq,
             card,
             status: TapStatus::Ok,
-            charged,
-            discounted,
+            charged: priced.charged,
+            discounted: priced.discounted,
+            fare: priced.fare,
+            capped: priced.capped,
         }
     }
 
@@ -776,26 +817,6 @@ impl FareEngine {
         require_admin(&env, &admin);
         env.deployer()
             .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash));
-    }
-
-    pub fn tap(env: Env, validator: Address, card: u64, mode: u32, km: u32) -> i128 {
-        validator.require_auth();
-        bump_instance(&env);
-        let reg = active_validator(&env, &validator);
-        let (charged, discounted) = match charge_tap(&env, card, mode) {
-            Ok(priced) => priced,
-            Err(status) => fail(&env, status_error(status)),
-        };
-        push_to_settlement(&env, &reg.operator, charged);
-        Tap {
-            card,
-            mode,
-            km,
-            charged,
-            discounted,
-        }
-        .publish(&env);
-        charged
     }
 
     /// Settle many offline taps. One bad row returns a status and does not
@@ -819,32 +840,31 @@ impl FareEngine {
                     status: TapStatus::Duplicate,
                     charged: 0,
                     discounted: false,
+                    fare: 0,
+                    capped: false,
                 });
                 continue;
             }
             remember_tap(&env, &validator, tap.client_seq);
             match charge_tap(&env, tap.card, tap.mode) {
-                Ok((charged, discounted)) => {
+                Ok(priced) => {
                     total = total
-                        .checked_add(charged)
+                        .checked_add(priced.charged)
                         .unwrap_or_else(|| fail(&env, Error::Overflow));
-                    accepted = accepted
-                        .checked_add(1)
-                        .unwrap_or_else(|| fail(&env, Error::Overflow));
-                    Tap {
-                        card: tap.card,
-                        mode: tap.mode,
-                        km: tap.km,
-                        charged,
-                        discounted,
+                    if priced.charged > 0 {
+                        accepted = accepted
+                            .checked_add(1)
+                            .unwrap_or_else(|| fail(&env, Error::Overflow));
                     }
-                    .publish(&env);
+                    publish_tap(&env, tap.card, tap.mode, tap.km, &priced);
                     results.push_back(TapResult {
                         client_seq: tap.client_seq,
                         card: tap.card,
                         status: TapStatus::Ok,
-                        charged,
-                        discounted,
+                        charged: priced.charged,
+                        discounted: priced.discounted,
+                        fare: priced.fare,
+                        capped: priced.capped,
                     });
                 }
                 Err(status) => results.push_back(TapResult {
@@ -853,6 +873,8 @@ impl FareEngine {
                     status,
                     charged: 0,
                     discounted: false,
+                    fare: 0,
+                    capped: false,
                 }),
             }
         }
