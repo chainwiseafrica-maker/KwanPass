@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { settle, toPesewas, EXPIRY_GRACE_SECONDS, type DepositDeps } from "./deposits.js";
-import type { Lookup, Payer, PreparedPayment } from "./stellar.js";
+import { SubmitRejected, horizonPayer, raiseTerminalSubmit, type Lookup, type Payer, type PreparedPayment } from "./stellar.js";
+import { Account, Asset, Keypair, Networks } from "@stellar/stellar-sdk";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
 import { verifyPaystackSignature, type Paystack } from "./paystack.js";
 import type { PlatformClient } from "./platform.js";
@@ -342,5 +343,92 @@ describe("A-02: no charge before the destination can hold KGHS", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+function horizonError(code: string): Error {
+  return Object.assign(new Error("Horizon"), { response: { data: { extras: { result_codes: { transaction: code } } } } });
+}
+
+describe("anchor submit errors", () => {
+  it("surfaces tx_bad_seq and tx_too_late from mocked Horizon responses", async () => {
+    expect(() => raiseTerminalSubmit(horizonError("tx_bad_seq"))).toThrow(SubmitRejected);
+    expect(() => raiseTerminalSubmit(horizonError("tx_too_late"))).toThrow(SubmitRejected);
+    expect(() => raiseTerminalSubmit(horizonError("tx_bad_auth"))).not.toThrow();
+    const kp = Keypair.random();
+    const dest = Keypair.random().publicKey();
+    const codes = ["tx_bad_seq", "tx_too_late"];
+    const payer = horizonPayer({
+      horizonUrl: "http://127.0.0.1:9",
+      networkPassphrase: Networks.TESTNET,
+      distributionSecret: kp.secret(),
+      asset: new Asset("KGHS", Keypair.random().publicKey()),
+      server: {
+        loadAccount: async () => new Account(kp.publicKey(), "100"),
+        submitTransaction: async () => {
+          throw horizonError(codes.shift() ?? "tx_bad_seq");
+        },
+        transactions: () => ({
+          transaction: () => ({
+            call: async () => {
+              throw Object.assign(new Error("missing"), { response: { status: 404 } });
+            },
+          }),
+        }),
+      },
+    });
+    const prepared = await payer.prepare({ destination: dest, amount: "1.00" });
+    await expect(payer.submit(prepared.xdr)).rejects.toMatchObject({ code: "tx_bad_seq" });
+    const again = await payer.prepare({ destination: dest, amount: "1.00" });
+    await expect(payer.submit(again.xdr)).rejects.toMatchObject({ code: "tx_too_late" });
+  });
+
+  it("rebuilds with a fresh sequence after tx_too_late when the hash never applied", async () => {
+    const applied = new Set<string>();
+    let prepares = 0;
+    const payer: Payer = {
+      async prepare() {
+        prepares += 1;
+        return { hash: `h${prepares}`, xdr: `x${prepares}`, maxTime: Math.floor(Date.now() / 1000) + 120 };
+      },
+      async submit(xdr) {
+        if (xdr === "x1") throw new SubmitRejected("tx_too_late");
+        applied.add("h2");
+      },
+      async lookup(hash): Promise<Lookup> {
+        return applied.has(hash) ? "success" : "notfound";
+      },
+    };
+    const { d } = deps({ status: "success", amount: 1000 });
+    d.payer = payer;
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const row = await settle(d, "r");
+    expect(prepares).toBe(2);
+    expect(row?.state).toBe("completed");
+    expect(row?.stellar_tx).toBe("h2");
+    expect(applied.has("h1")).toBe(false);
+  });
+
+  it("does not build a second envelope when tx_bad_seq belongs to a hash that already succeeded", async () => {
+    let prepares = 0;
+    const payer: Payer = {
+      async prepare() {
+        prepares += 1;
+        return { hash: "landed", xdr: "x", maxTime: Math.floor(Date.now() / 1000) + 120 };
+      },
+      async submit() {
+        throw new SubmitRejected("tx_bad_seq");
+      },
+      async lookup(): Promise<Lookup> {
+        return "success";
+      },
+    };
+    const { d } = deps({ status: "success", amount: 1000 });
+    d.payer = payer;
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const row = await settle(d, "r");
+    expect(prepares).toBe(1);
+    expect(row?.stellar_tx).toBe("landed");
+    expect(row?.state).toBe("completed");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCardPayload, encodeCardPayload, parseCardId } from "./qr.js";
+import { decodeCardPayload, encodeCardChallenge, encodeCardPayload, parseCardId, presentationOf } from "./qr.js";
 
 describe("card QR payload", () => {
   it("round-trips a card id", () => {
@@ -16,5 +16,13 @@ describe("card QR payload", () => {
     expect(() => decodeCardPayload("kwanpass:2:1001")).toThrow(/KwanPass card/);
     expect(() => parseCardId("-1")).toThrow(/digits/);
     expect(() => parseCardId("18446744073709551616")).toThrow(/fit/);
+  });
+
+  it("treats a holder challenge or a physical tag as presented, and a typed number as not", () => {
+    expect(encodeCardChallenge(42n, "ab".repeat(8))).toBe("kwanpass:3:42:abababababababab");
+    expect(presentationOf("kwanpass:3:42:abababababababab")).toEqual({ card: 42n, nonce: "abababababababab" });
+    expect(presentationOf("kwanpass:2:42:" + "ab".repeat(16))?.card).toBe(42n);
+    expect(presentationOf("1001")).toBeNull();
+    expect(presentationOf("kwanpass:1:1001")).toBeNull();
   });
 });

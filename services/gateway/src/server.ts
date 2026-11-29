@@ -44,8 +44,14 @@ export interface GatewayDeps {
    */
   opsInviteCode?: string;
   /**
-   * Demo validator self-enrolment (POST /api/validators/enrol). Off unless `demoOperator` and `accounts` are set.
-   * The admin key registers the phone's device key for `demoOperator` and `accounts` creates its ledger account.
+   * Public validator self-enrolment. Off unless an admin sets this explicitly.
+   * A configured operator and funder are not enough: `enrolmentOpen` stays false
+   * and POST /api/validators/enrol returns 503.
+   */
+  enrolmentEnabled?: boolean;
+  /**
+   * Operator the admin key registers a phone for, when enrolment is enabled.
+   * `accounts` creates the phone's ledger account.
    */
   demoOperator?: string;
   accounts?: AccountBootstrap;
@@ -323,15 +329,16 @@ export function createGateway(deps: GatewayDeps): Server {
       const { address } = validatorAddressSchema.parse({ address: url.searchParams.get("address") ?? "" });
       const reg = await readValidator(address);
       const accountExists = deps.accounts ? await deps.accounts.exists(address) : null;
-      const enrolmentOpen = Boolean(deps.adminSecret && deps.demoOperator && deps.accounts);
+      const enrolmentOpen = deps.enrolmentEnabled === true && Boolean(deps.adminSecret && deps.demoOperator && deps.accounts);
       return [200, { address, registered: reg !== null, active: reg?.active ?? false, operator: reg?.operator ?? null, accountExists, enrolmentOpen, ready: Boolean(reg?.active && accountExists !== false) }];
     }
 
     // Self-enrol a validator phone for the demo operator. Idempotent: registers only a phone FareEngine
     // does not know (never re-activates one ops switched off, never changes its operator) and creates the
     // ledger account only when it is missing. Capped per IP per hour and per day.
+    // Closed unless an admin set enrolmentEnabled. The operator and funder alone do not open it.
     if (req.method === "POST" && url.pathname === "/api/validators/enrol") {
-      if (!deps.adminSecret || !deps.demoOperator || !deps.accounts) throw new HttpError(503, "Validator sign-up is not open on this network. An operator registers the phone in the ops desk.", "NOT_CONFIGURED");
+      if (deps.enrolmentEnabled !== true || !deps.adminSecret || !deps.demoOperator || !deps.accounts) throw new HttpError(503, "Validator sign-up is not open on this network. An operator registers the phone in the ops desk.", "NOT_CONFIGURED");
       if (limited(ip) || issueLimited(`validator:${ip}`, deps.enrolPerHour ?? 10)) throw new HttpError(429, "Too many attempts from this network. Try again in an hour.", "RATE_LIMITED");
       const { address } = validatorAddressSchema.parse(await readJson(req));
       const reg = await readValidator(address);

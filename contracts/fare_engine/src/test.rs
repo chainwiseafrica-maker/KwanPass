@@ -6,9 +6,9 @@ use super::*;
 use settlement::test_token::{TestToken, TestTokenClient};
 use settlement::{Settlement, SettlementClient};
 use soroban_sdk::{
-    testutils::{storage::Persistent, Address as _, Ledger},
+    testutils::{storage::Persistent, Address as _, Events, Ledger},
     token::TokenClient,
-    Address, Env, InvokeError,
+    Address, Env, Event, InvokeError,
 };
 
 fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
@@ -132,11 +132,9 @@ fn daily_cap_hit_exactly_then_exceeded() {
         50_000_000
     );
     assert_eq!(world.fare.balance(&1), 100_000_000);
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &1, &MODE_BUS, &0),
-        Error::CapReached,
-    );
+    assert_eq!(world.fare.tap(&world.validator, &1, &MODE_BUS, &0), 0);
     assert_eq!(world.fare.balance(&1), 100_000_000);
+    assert_eq!(world.fare.spent_today(&1), 100_000_000);
 }
 
 #[test]
@@ -158,10 +156,53 @@ fn daily_cap_partial_then_rejected() {
     );
     assert_eq!(world.fare.balance(&2), 120_000_000);
     assert!(world.settle.pending(&world.operator) > 0);
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &2, &MODE_BUS, &0),
-        Error::CapReached,
+    assert_eq!(world.fare.tap(&world.validator, &2, &MODE_BUS, &0), 0);
+    assert_eq!(world.fare.balance(&2), 120_000_000);
+    assert_eq!(world.fare.spent_today(&2), 80_000_000);
+}
+
+/// Cap 8.00, bus fare 5.00. The second tap charges the 3.00 remainder.
+/// The next tap charges 0, succeeds, and emits the full fare with a capped flag.
+#[test]
+fn cap_remainder_charges_the_rest_then_the_next_tap_is_free() {
+    let env = Env::default();
+    let world = world(&env);
+    let mut cfg = FareCfg::defaults();
+    cfg.daily_cap = 80_000_000;
+    cfg.bus_fare = 50_000_000;
+    world.fare.set_cfg(&world.admin, &cfg);
+    fund(&world, 7, 1_000_000_000);
+    assert_eq!(
+        world.fare.tap(&world.validator, &7, &MODE_BUS, &0),
+        50_000_000
     );
+    assert_eq!(
+        world.fare.tap(&world.validator, &7, &MODE_BUS, &0),
+        30_000_000
+    );
+    assert_eq!(world.fare.spent_today(&7), 80_000_000);
+    let free = world.fare.tap_seq(&world.validator, &7, &MODE_BUS, &0, &1);
+    let emitted = Tap {
+        card: 7,
+        mode: MODE_BUS,
+        km: 0,
+        charged: 0,
+        discounted: false,
+        fare: 50_000_000,
+        capped: true,
+    }
+    .to_xdr(world.env, &world.fare.address);
+    let events = world.env.events().all();
+    assert!(
+        events.events().iter().any(|event| event == &emitted),
+        "free tap should emit the full fare, charged 0, and capped"
+    );
+    assert_eq!(free.status, TapStatus::Ok);
+    assert_eq!(free.charged, 0);
+    assert!(free.capped);
+    assert_eq!(free.fare, 50_000_000);
+    assert_eq!(world.fare.balance(&7), 1_000_000_000 - 80_000_000);
+    assert_eq!(world.fare.spent_today(&7), 80_000_000);
 }
 
 #[test]
@@ -177,10 +218,7 @@ fn new_day_resets_the_cap() {
         world.fare.tap(&world.validator, &3, &MODE_BUS, &0),
         50_000_000
     );
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &3, &MODE_BUS, &0),
-        Error::CapReached,
-    );
+    assert_eq!(world.fare.tap(&world.validator, &3, &MODE_BUS, &0), 0);
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + 86_400;
     });
@@ -359,10 +397,7 @@ fn taxi_debit_skips_the_daily_cap() {
         world.fare.tap(&world.validator, &30, &MODE_BUS, &0),
         50_000_000
     );
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &30, &MODE_BUS, &0),
-        Error::CapReached,
-    );
+    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_BUS, &0), 0);
 
     let taxi = Address::generate(&env);
     world.fare.set_taxi_tariff(&world.admin, &taxi);
@@ -372,15 +407,9 @@ fn taxi_debit_skips_the_daily_cap() {
         world.fare.balance(&30),
         500_000_000 - 50_000_000 - 216_000_000
     );
-    // The bus cap is unchanged, so another bus is still rejected.
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &30, &MODE_BUS, &0),
-        Error::CapReached,
-    );
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &30, &MODE_TRAIN, &0),
-        Error::CapReached,
-    );
+    // The bus cap is unchanged, so later bus and train taps are free.
+    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_BUS, &0), 0);
+    assert_eq!(world.fare.tap(&world.validator, &30, &MODE_TRAIN, &0), 0);
 
     world.fare.set_card_blocked(&world.admin, &30, &true);
     assert_contract_err(
@@ -411,10 +440,8 @@ fn taxi_debit_rejects_a_short_balance_without_touching_the_cap() {
         world.fare.tap(&world.validator, &31, &MODE_BUS, &0),
         50_000_000
     );
-    assert_contract_err(
-        world.fare.try_tap(&world.validator, &31, &MODE_BUS, &0),
-        Error::CapReached,
-    );
+    assert_eq!(world.fare.tap(&world.validator, &31, &MODE_BUS, &0), 0);
+    assert_eq!(world.fare.balance(&31), 10);
 }
 
 #[test]
@@ -507,8 +534,10 @@ fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
         TapStatus::InsufficientBalance
     );
     assert_eq!(results.get(3).unwrap().status, TapStatus::BadMode);
-    assert_eq!(results.get(4).unwrap().status, TapStatus::CapReached);
+    assert_eq!(results.get(4).unwrap().status, TapStatus::Ok);
     assert_eq!(results.get(4).unwrap().charged, 0);
+    assert!(results.get(4).unwrap().capped);
+    assert_eq!(results.get(4).unwrap().fare, 50_000_000);
     assert_eq!(world.fare.balance(&60), 950_000_000);
     assert_eq!(world.fare.balance(&61), 1_000_000_000);
     assert_eq!(world.fare.balance(&62), 1);
@@ -542,7 +571,9 @@ fn batch_cap_and_transfer_discount_match_single_taps() {
     assert_eq!(results.get(1).unwrap().status, TapStatus::Ok);
     assert_eq!(results.get(1).unwrap().charged, 30_000_000);
     assert!(results.get(1).unwrap().discounted);
-    assert_eq!(results.get(2).unwrap().status, TapStatus::CapReached);
+    assert_eq!(results.get(2).unwrap().status, TapStatus::Ok);
+    assert_eq!(results.get(2).unwrap().charged, 0);
+    assert!(results.get(2).unwrap().capped);
     assert_eq!(world.fare.balance(&70), 920_000_000);
     assert_eq!(owed(&world), 80_000_000);
 
@@ -553,7 +584,9 @@ fn batch_cap_and_transfer_discount_match_single_taps() {
     let plain = world.fare.tap_batch(&world.validator, &full);
     assert_eq!(plain.get(0).unwrap().charged, 80_000_000);
     assert!(!plain.get(0).unwrap().discounted);
-    assert_eq!(plain.get(1).unwrap().status, TapStatus::CapReached);
+    assert_eq!(plain.get(1).unwrap().status, TapStatus::Ok);
+    assert_eq!(plain.get(1).unwrap().charged, 0);
+    assert!(plain.get(1).unwrap().capped);
 
     world.env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + 86_400;
@@ -621,8 +654,8 @@ fn batch_requires_validator_auth() {
 ///
 /// Host meter for this invocation (native registration; WASM instructions are
 /// checked by the Testnet simulation):
-/// instructions 37_522_168, mem_bytes 7_411_231, footprint 381,
-/// write_entries 167, write_bytes 21_036, contract_events_size_bytes 7_800.
+/// instructions 37_523_608, mem_bytes 7_415_071, footprint 381,
+/// write_entries 167, write_bytes 21_036, contract_events_size_bytes 10_040.
 /// Caps used here: 400_000_000 instructions, 41_943_040 mem bytes,
 /// 400 footprint entries, 200 writes, 132_096 write bytes, 16_384 event bytes.
 /// Testnet simulation of this same 40-row batch: 68_326_067 instructions,
@@ -643,12 +676,12 @@ fn max_batch_charges_every_row_once() {
     let resources = env.cost_estimate().resources();
     let footprint =
         resources.memory_read_entries + resources.write_entries + resources.disk_read_entries;
-    assert_eq!(resources.instructions, 37_522_168);
-    assert_eq!(resources.mem_bytes, 7_411_231);
+    assert_eq!(resources.instructions, 37_523_608);
+    assert_eq!(resources.mem_bytes, 7_415_071);
     assert_eq!(footprint, 381);
     assert_eq!(resources.write_entries, 167);
     assert_eq!(resources.write_bytes, 21_036);
-    assert_eq!(resources.contract_events_size_bytes, 7_800);
+    assert_eq!(resources.contract_events_size_bytes, 10_040);
     assert!(resources.instructions < 400_000_000);
     assert!(footprint <= 400);
     assert!(resources.write_entries <= 200);
@@ -692,8 +725,11 @@ fn late_sync_cannot_settle_more_than_one_days_cap() {
     }
     assert_eq!(charged, 200_000_000);
     assert_eq!(world.fare.spent_today(&80), 200_000_000);
-    assert_eq!(first.get(4).unwrap().status, TapStatus::CapReached);
-    assert_eq!(first.get(5).unwrap().status, TapStatus::CapReached);
+    assert_eq!(first.get(4).unwrap().status, TapStatus::Ok);
+    assert_eq!(first.get(4).unwrap().charged, 0);
+    assert!(first.get(4).unwrap().capped);
+    assert_eq!(first.get(5).unwrap().status, TapStatus::Ok);
+    assert!(first.get(5).unwrap().capped);
 
     env.ledger().with_mut(|ledger| {
         ledger.timestamp = DAY_START + DAY_SECONDS;
@@ -716,7 +752,9 @@ fn late_sync_cannot_settle_more_than_one_days_cap() {
     }
     assert_eq!(charged_next, 200_000_000);
     assert_eq!(world.fare.spent_today(&80), 200_000_000);
-    assert_eq!(second.get(4).unwrap().status, TapStatus::CapReached);
+    assert_eq!(second.get(4).unwrap().status, TapStatus::Ok);
+    assert!(second.get(4).unwrap().capped);
+    assert_eq!(second.get(4).unwrap().charged, 0);
     assert_eq!(world.fare.balance(&80), 1_000_000_000 - 400_000_000);
 }
 

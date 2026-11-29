@@ -125,6 +125,28 @@ run_stellar stellar contract invoke \
 REPLAY_TX="$LAST_HASH"
 REPLAY_STATUS="$(status_of_first "$LAST_OUT")"
 
+echo "bind card $CARD to a rider and authorize driver1 for this trip"
+fund_if_needed rider1
+RIDER1="$(pub rider1)"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$FARE_ENGINE" \
+  --source admin \
+  -- \
+  bind_card \
+  --admin "$ADMIN" \
+  --card "$CARD" \
+  --owner "$RIDER1"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$TAXI_TARIFF" \
+  --source rider1 \
+  -- \
+  authorize_tap \
+  --holder "$RIDER1" \
+  --card "$CARD" \
+  --driver "$DRIVER1"
+
 echo "taxi pay_trip ${METRES} metres, ${WAIT_SECS} seconds"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \

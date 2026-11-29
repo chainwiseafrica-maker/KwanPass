@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { confirmTransaction, type ConfirmOptions } from "@kwanpass/clients";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 export interface PoolPayment {
@@ -25,6 +26,9 @@ export interface WatcherDeps {
   assetIssuer: string;
   statePath: string;
   credit: (p: PoolPayment, ref: Buffer) => Promise<{ hash: string; credited: boolean }>;
+  /** RPC getTransaction. The cursor moves only after this reports SUCCESS. */
+  getTransaction: (hash: string) => Promise<{ status: string }>;
+  confirm?: ConfirmOptions;
   log: (event: string, data: Record<string, unknown>) => void;
   fetchImpl?: typeof fetch;
 }
@@ -94,6 +98,8 @@ export class PoolWatcher {
       const [payment] = parsePoolPayments([record], this.deps);
       if (payment) {
         const result = await this.deps.credit(payment, paymentRef(payment.id));
+        // A relay hash is not a credit. Failed and timed-out submits leave the cursor where it is.
+        await confirmTransaction({ getTransaction: this.deps.getTransaction }, result.hash, this.deps.confirm);
         this.processed.push(payment);
         this.deps.log("pool_topup", { op: payment.id, card: payment.card.toString(), amount: payment.amount.toString(), payment_tx: payment.txHash, topup_tx: result.hash, credited: result.credited });
         done++;

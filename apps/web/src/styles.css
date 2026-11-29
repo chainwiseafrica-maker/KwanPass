@@ -1550,6 +1550,13 @@ input[aria-invalid="true"] { border-color: var(--kola); }
 
 .ride-board { display: grid; gap: var(--space-4); }
 @media (max-width: 767px) {
+  .product .shell-body {
+    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 120px);
+  }
+  .start-callout { padding: 12px 14px; margin-bottom: 12px; gap: 8px; }
+  .start-callout p { font-size: 0.92rem; line-height: 1.35; }
+  .page-head { margin-bottom: 8px; }
+  .ride-board { gap: 12px; }
   .ride-board { display: flex; flex-flow: row wrap; }
   .ride-board > .stack { display: contents; }
   .ride-board > .stack > * { flex: 1 1 100%; }
@@ -1561,8 +1568,8 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   .ride-board .transfer-callout { order: 5; }
   .ride-board .switch-card { order: 6; }
   .ride-board .trips-panel { order: 7; }
-  .pass { padding: 14px 14px 8px; }
-  .balance { font-size: 2rem; }
+  .pass { padding: 12px 12px 6px; }
+  .balance { font-size: 1.55rem; }
   .page-head { gap: 4px; margin-bottom: var(--space-3); }
   .page-head .lede { font-size: var(--text-sm); }
   .product h1 { font-size: 1.7rem; }

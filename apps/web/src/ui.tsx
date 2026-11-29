@@ -27,6 +27,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
     return (
       <section className="panel cap" data-testid="cap-progress" aria-busy="true" aria-label="Daily cap">
         <p className="eyebrow">Bus and train today</p>
+        <p className="hint">Bus and train share a daily cap. A taxi is charged in full and does not use this cap.</p>
         <div className="skeleton bar" />
         <div className="skeleton-line" />
       </section>
@@ -39,6 +40,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         <p className="eyebrow">Daily cap</p>
         <strong>{formatMoney(left)} left</strong>
       </div>
+      <p className="hint">A taxi is charged in full and does not use this cap.</p>
       <div
         className={`cap-track ${tone}`}
         role="progressbar"
@@ -55,7 +57,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         <span>{formatMoney(cap)}</span>
       </div>
       <p className="hint">
-        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train. A taxi is charged in full and does not use this cap.
+        {formatMoney(spent)} of {formatMoney(cap)} used on bus and train.
       </p>
     </section>
   );

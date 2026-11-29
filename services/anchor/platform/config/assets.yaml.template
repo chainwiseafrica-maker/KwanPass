@@ -12,7 +12,9 @@ items:
         methods:
           - mobile_money
           - card
-      # Cash-out through the anchor is not built (the interactive page only handles deposits), so it is not advertised.
+      # The business server can burn KGHS and call a Paystack test-mode MoMo transfer
+      # (services/anchor/src/cash.ts). The interactive page still completes deposits only,
+      # so the platform must not advertise a withdraw the rider cannot finish here.
       withdraw:
         enabled: false
         min_amount: 1

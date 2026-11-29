@@ -122,6 +122,28 @@ run_stellar stellar contract invoke \
 TRAIN_TX="$LAST_HASH"
 TRAIN_CHARGED="$(printf '%s' "$LAST_OUT" | tr -d '"[:space:]')"
 
+echo "bind card $CARD to a rider and authorize driver1 for this trip"
+fund_if_needed rider1
+RIDER1="$(pub rider1)"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$FARE_ENGINE" \
+  --source admin \
+  -- \
+  bind_card \
+  --admin "$ADMIN" \
+  --card "$CARD" \
+  --owner "$RIDER1"
+run_stellar stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$TAXI_TARIFF" \
+  --source rider1 \
+  -- \
+  authorize_tap \
+  --holder "$RIDER1" \
+  --card "$CARD" \
+  --driver "$DRIVER1"
+
 echo "taxi pay_trip ${METRES} metres, ${WAIT_SECS} seconds waiting"
 run_stellar stellar contract invoke \
   --network "$STELLAR_NETWORK" \
@@ -206,3 +228,30 @@ echo "operator withdraw tx $OPERATOR_WITHDRAW_TX $(explorer_tx "$OPERATOR_WITHDR
 echo "union withdraw tx $UNION_WITHDRAW_TX $(explorer_tx "$UNION_WITHDRAW_TX")"
 echo "platform withdraw tx $PLATFORM_WITHDRAW_TX $(explorer_tx "$PLATFORM_WITHDRAW_TX")"
 echo "demo assertions passed"
+
+echo "stranger pay_trip must not debit card $CARD"
+fund_if_needed stranger1
+STRANGER="$(pub stranger1)"
+STRANGER_BEFORE="$(read_card)"
+set +e
+stellar contract invoke \
+  --network "$STELLAR_NETWORK" \
+  --id "$TAXI_TARIFF" \
+  --source stranger1 \
+  -- \
+  pay_trip \
+  --driver "$STRANGER" \
+  --card "$CARD" \
+  --version 1 \
+  --mode 1 \
+  --metres 0 \
+  --wait_secs 0 \
+  --trip_hash "0303030303030303030303030303030303030303030303030303030303030303" >/tmp/kwanpass-stranger.out 2>/tmp/kwanpass-stranger.err
+STRANGER_STATUS=$?
+set -e
+if [[ "$STRANGER_STATUS" -eq 0 ]]; then
+  echo "stranger debit succeeded" >&2
+  exit 1
+fi
+expect_eq stranger_balance "$(read_card)" "$STRANGER_BEFORE"
+echo "stranger debit rejected"

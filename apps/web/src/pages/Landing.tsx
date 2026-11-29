@@ -23,7 +23,7 @@ const security = [
 
 const questions = [
   ["What is KwanPass?", "One card for Aayalolo buses, trains, and metered taxis in Accra. You add money, then tap. The same balance pays every ride."],
-  ["How does the daily cap work?", "Bus and train share GHS 20 a day. When the cap is spent, those taps wait until 00:00 UTC. The meter on the card shows what is left."],
+  ["How does the daily cap work?", "Bus and train share GHS 20 a day. The ride that reaches the cap costs only what is left, and later bus and train taps that day are free. The meter on the card shows what is left."],
   ["When is the train half fare?", "Tap a bus, then a train within the hour, on the same card. The train fare drops from GHS 8.00 to GHS 4.00. The contract applies it."],
   ["Does a taxi use the cap?", "No. A taxi is charged in full and does not spend the bus and train cap. The fare starts at GHS 10.00, then GHS 3.00 per kilometre and GHS 0.50 per minute of waiting."],
   ["Who receives a fare?", "A bus or train fare is shared by the operator, the union, and the platform. A taxi pays the driver in that same transaction."],
@@ -128,7 +128,7 @@ export function LandingPage() {
           <p className="eyebrow">Daily cap</p>
           <h2>GHS 20 for bus and train. Then it stops.</h2>
           <p>
-            The cap is shared. A GHS 5.00 bus and a GHS 8.00 train both count. When GHS 20 is spent, the next bus or train waits for the reset at 00:00 UTC.
+            The cap is shared. A GHS 5.00 bus and a GHS 8.00 train both count. The ride that reaches GHS 20 costs only what is left. Later bus and train taps that day are free until 00:00 UTC.
           </p>
           <p>The card shows what is left, so a rider can see the day before they tap.</p>
         </article>

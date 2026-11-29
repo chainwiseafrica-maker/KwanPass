@@ -36,6 +36,15 @@ export default defineConfig({
       },
     },
   },
+  server: {
+    proxy: {
+      "/api": {
+        target: process.env.VITE_GATEWAY_ORIGIN || "https://kwanpass-gateway-qns7.onrender.com",
+        changeOrigin: true,
+        secure: true,
+      },
+    },
+  },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],

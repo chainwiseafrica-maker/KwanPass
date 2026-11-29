@@ -64,7 +64,6 @@ export function WalletPage() {
   useEffect(() => {
     void refresh();
     if (card !== null) localStorage.setItem(CARD_KEY, card.toString());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clients, cardText]);
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {

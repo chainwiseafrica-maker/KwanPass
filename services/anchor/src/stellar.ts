@@ -9,6 +9,26 @@ export interface PreparedPayment {
 
 export type Lookup = "success" | "failed" | "notfound";
 
+/** Horizon refused the envelope. The sequence is stale, or the time bound has passed. */
+export class SubmitRejected extends Error {
+  readonly code: "tx_bad_seq" | "tx_too_late";
+  constructor(code: "tx_bad_seq" | "tx_too_late") {
+    super(`Horizon rejected the envelope (${code}).`);
+    this.name = "SubmitRejected";
+    this.code = code;
+  }
+}
+
+export function horizonResultCode(error: unknown): string | undefined {
+  return (error as { response?: { data?: { extras?: { result_codes?: { transaction?: string } } } } }).response?.data?.extras?.result_codes?.transaction;
+}
+
+/** Surface tx_bad_seq and tx_too_late. Other errors stay as they are. */
+export function raiseTerminalSubmit(error: unknown): void {
+  const code = horizonResultCode(error);
+  if (code === "tx_bad_seq" || code === "tx_too_late") throw new SubmitRejected(code);
+}
+
 /**
  * Exactly-once payment primitive. `prepare` freezes a signed envelope (fixed
  * sequence number and time bounds) whose hash the caller persists BEFORE
@@ -33,9 +53,15 @@ function memoOf(memo?: string, type?: string): Memo {
 /** Seconds a prepared envelope stays valid. */
 export const PAYMENT_VALIDITY_SECONDS = 120;
 
+interface HorizonLike {
+  loadAccount(id: string): Promise<{ accountId(): string; sequenceNumber(): string }>;
+  submitTransaction(tx: unknown): Promise<unknown>;
+  transactions(): { transaction(hash: string): { call(): Promise<{ successful: boolean }> } };
+}
+
 /** Classic KGHS payment from the anchor's distribution account. */
-export function horizonPayer(opts: { horizonUrl: string; networkPassphrase: string; distributionSecret: string; asset: Asset }): Payer {
-  const server = new Horizon.Server(opts.horizonUrl);
+export function horizonPayer(opts: { horizonUrl: string; networkPassphrase: string; distributionSecret: string; asset: Asset; server?: HorizonLike }): Payer {
+  const server = (opts.server ?? new Horizon.Server(opts.horizonUrl)) as Horizon.Server;
   const kp = Keypair.fromSecret(opts.distributionSecret);
   let chain: Promise<unknown> = Promise.resolve();
   // One envelope at a time: sequence numbers come from the ledger, so two concurrent prepares would collide.
@@ -65,9 +91,9 @@ export function horizonPayer(opts: { horizonUrl: string; networkPassphrase: stri
       try {
         await server.submitTransaction(tx);
       } catch (e) {
-        // Resubmitting an applied envelope can surface as tx_bad_seq; the caller resolves it with lookup().
-        const codes = (e as { response?: { data?: { extras?: { result_codes?: { transaction?: string } } } } }).response?.data?.extras?.result_codes;
-        if (codes?.transaction === "tx_bad_seq" || codes?.transaction === "tx_too_late") return;
+        // tx_bad_seq and tx_too_late mean this envelope cannot be included.
+        // The caller looks the hash up and, when it is absent, builds a new one.
+        raiseTerminalSubmit(e);
         throw e;
       }
     },

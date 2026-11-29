@@ -38,7 +38,29 @@ export function decodeCardTag(payload: string): { card: bigint; proof: string | 
   if (v1) return { card: parseCardId(v1[1]), proof: null };
   const v2 = /^kwanpass:2:([0-9]+):([0-9a-f]{32})$/.exec(text);
   if (v2) return { card: parseCardId(v2[1]), proof: v2[2] };
+  const v3 = /^kwanpass:3:([0-9]+):([0-9a-f]{16})$/.exec(text);
+  if (v3) return { card: parseCardId(v3[1]), proof: v3[2] };
   throw new Error("This is not a KwanPass card.");
+}
+
+/** A fresh challenge the card holder's device shows. A typed card number is not one of these. */
+export function encodeCardChallenge(card: bigint | string, nonce: string): string {
+  const id = typeof card === "bigint" ? card : parseCardId(card);
+  if (!/^[0-9a-f]{16}$/.test(nonce)) throw new Error("Card challenge must be 16 hex characters.");
+  return `kwanpass:3:${id.toString()}:${nonce}`;
+}
+
+/**
+ * A card that was just presented: a holder challenge (`kwanpass:3`) or a
+ * physical tag with its proof (`kwanpass:2`). A bare number or a v1 QR is not.
+ */
+export function presentationOf(payload: string): { card: bigint; nonce: string } | null {
+  const text = payload.trim();
+  const v3 = /^kwanpass:3:([0-9]+):([0-9a-f]{16})$/.exec(text);
+  if (v3) return { card: parseCardId(v3[1]), nonce: v3[2] };
+  const v2 = /^kwanpass:2:([0-9]+):([0-9a-f]{32})$/.exec(text);
+  if (v2) return { card: parseCardId(v2[1]), nonce: v2[2] };
+  return null;
 }
 
 export function encodeCardTag(card: bigint | string, proof: string): string {

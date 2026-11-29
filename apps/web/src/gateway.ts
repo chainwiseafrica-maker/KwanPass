@@ -3,6 +3,8 @@ import type { KwanpassClients } from "@kwanpass/clients";
 
 function base(clients: KwanpassClients): string {
   if (!clients.config.gateway) throw new Error("The KwanPass gateway is not configured for this network.");
+  // Vite proxies /api in dev, so the page and the gateway share an origin.
+  if (import.meta.env.DEV && import.meta.env.MODE !== "test" && import.meta.env.VITE_GATEWAY_PROXY !== "0") return "";
   return clients.config.gateway.url.replace(/\/$/, "");
 }
 

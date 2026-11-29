@@ -115,7 +115,7 @@ export function policyFromConfig(cfg: {
       // NfcTapPanel.tsx, passkey.ts). Anything else (tap, top_up, KGHS transfer, admin calls) is paid
       // by whoever calls it. ops_* need the scoped on-chain ops role; the contract checks it.
       [cfg.fareEngine]: new Set(["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]),
-      [cfg.taxiTariff]: new Set(["pay_trip"]),
+      [cfg.taxiTariff]: new Set(["pay_trip", "authorize_tap"]),
       [cfg.settlement]: new Set(["withdraw", "withdraw_amount"]),
     },
     smartAccountWasmHashes: new Set(cfg.smartAccountWasmHashes.map((h) => h.toLowerCase())),

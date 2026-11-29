@@ -2,8 +2,7 @@
 #![cfg(any(test, feature = "testutils"))]
 
 use soroban_sdk::{
-    contract, contractimpl, contracttype, token::TokenInterface, Address, Env, MuxedAddress,
-    String,
+    contract, contractimpl, contracttype, token::TokenInterface, Address, Env, MuxedAddress, String,
 };
 
 #[contract]
@@ -16,11 +15,16 @@ enum Key {
 }
 
 fn read_bal(env: &Env, id: &Address) -> i128 {
-    env.storage().persistent().get(&Key::Bal(id.clone())).unwrap_or(0)
+    env.storage()
+        .persistent()
+        .get(&Key::Bal(id.clone()))
+        .unwrap_or(0)
 }
 
 fn write_bal(env: &Env, id: &Address, amount: i128) {
-    env.storage().persistent().set(&Key::Bal(id.clone()), &amount);
+    env.storage()
+        .persistent()
+        .set(&Key::Bal(id.clone()), &amount);
 }
 
 #[contractimpl]
@@ -35,7 +39,9 @@ impl TestToken {
         if amount <= 0 {
             panic!("mint amount must be positive");
         }
-        let next = read_bal(&env, &to).checked_add(amount).expect("mint overflow");
+        let next = read_bal(&env, &to)
+            .checked_add(amount)
+            .expect("mint overflow");
         write_bal(&env, &to, next);
     }
 }
@@ -46,7 +52,13 @@ impl TokenInterface for TestToken {
         0
     }
 
-    fn approve(_env: Env, _from: Address, _spender: Address, _amount: i128, _live_until_ledger: u32) {
+    fn approve(
+        _env: Env,
+        _from: Address,
+        _spender: Address,
+        _amount: i128,
+        _live_until_ledger: u32,
+    ) {
         panic!("allowance is not used");
     }
 
@@ -65,7 +77,9 @@ impl TokenInterface for TestToken {
             panic!("insufficient token balance");
         }
         write_bal(&env, &from, from_bal - amount);
-        let to_bal = read_bal(&env, &to).checked_add(amount).expect("transfer overflow");
+        let to_bal = read_bal(&env, &to)
+            .checked_add(amount)
+            .expect("transfer overflow");
         write_bal(&env, &to, to_bal);
     }
 
