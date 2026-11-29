@@ -1,3 +1,5 @@
+> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Security
 
 KwanPass on Testnet is a custodial fare ledger. A card is a number inside FareEngine, not a Stellar account. The KGHS tokens for every card sit in the FareEngine contract. Settlement holds the KGHS that has been charged and pays it out with `withdraw`. This note is the audit of that design for the 4–5 December 2026 pitch.

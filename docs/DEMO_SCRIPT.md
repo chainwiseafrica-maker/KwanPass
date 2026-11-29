@@ -1,3 +1,5 @@
+> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Two-minute pitch
 
 Stand where the projector can see the laptop. The app is already on http://127.0.0.1:5173 with Demo Control available. Use a card that still has cap room. If the card on screen is spent, open **Demo Control**, press **Pick fresh card**, then **Top up 50 KGHS**.

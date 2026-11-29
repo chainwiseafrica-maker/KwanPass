@@ -1,3 +1,5 @@
+> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Testnet record
 
 The app and `packages/kwanpass-clients` point at the 29 Nov 2026 deployment below. Earlier sections are previous runs. Their signing seeds were not kept, so they are not reused.

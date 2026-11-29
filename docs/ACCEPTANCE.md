@@ -1,3 +1,5 @@
+> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Acceptance criteria
 
 Waves 1 through 5b are done. Style is not the check. The canonical contracts are the ones in `docs/TESTNET.md`.
