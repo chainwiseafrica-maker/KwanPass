@@ -1,3 +1,5 @@
+> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Decisions
 
 ## 2026-11-25 — KGHS is a Stellar Asset Contract with 7 decimals
