@@ -694,14 +694,13 @@ fn batch_requires_validator_auth() {
 
 /// Worst-case batch: `MAX_BATCH` distinct bus taps.
 ///
-/// Host meter for this invocation (native registration; WASM instructions are
-/// checked by the Testnet simulation):
-/// instructions 41_989_759, mem_bytes 8_666_271, footprint 381,
-/// write_entries 167, write_bytes 21_036, contract_events_size_bytes 10_040.
+/// Host meter for this invocation (native registration):
+/// instructions 45_541_953, mem_bytes 8_969_280, footprint 391,
+/// write_entries 155, write_bytes 19_560, contract_events_size_bytes 9_332.
 /// Caps used here: 400_000_000 instructions, 41_943_040 mem bytes,
 /// 400 footprint entries, 200 writes, 132_096 write bytes, 16_384 event bytes.
-/// Testnet simulation of this same 40-row batch: 68_326_067 instructions,
-/// 21_316 write bytes, footprint 47 read-only + 166 read-write.
+/// A 38-row batch is 401 footprint entries and the host rejects it. The
+/// persistent `TapSeen` read is why this is 37 rather than 40.
 #[test]
 fn max_batch_charges_every_row_once() {
     let env = Env::default();
@@ -718,12 +717,12 @@ fn max_batch_charges_every_row_once() {
     let resources = env.cost_estimate().resources();
     let footprint =
         resources.memory_read_entries + resources.write_entries + resources.disk_read_entries;
-    assert_eq!(resources.instructions, 41_989_759);
-    assert_eq!(resources.mem_bytes, 8_666_271);
-    assert_eq!(footprint, 381);
-    assert_eq!(resources.write_entries, 167);
-    assert_eq!(resources.write_bytes, 21_036);
-    assert_eq!(resources.contract_events_size_bytes, 10_040);
+    assert_eq!(resources.instructions, 45_541_953);
+    assert_eq!(resources.mem_bytes, 8_969_280);
+    assert_eq!(footprint, 391);
+    assert_eq!(resources.write_entries, 155);
+    assert_eq!(resources.write_bytes, 19_560);
+    assert_eq!(resources.contract_events_size_bytes, 9_332);
     assert!(resources.instructions < 400_000_000);
     assert!(footprint <= 400);
     assert!(resources.write_entries <= 200);

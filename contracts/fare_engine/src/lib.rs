@@ -17,19 +17,18 @@ const INSTANCE_BUMP: u32 = 7 * DAY_IN_LEDGERS;
 const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
 const TEMP_BUMP: u32 = DAY_IN_LEDGERS;
 const TEMP_THRESHOLD: u32 = TEMP_BUMP - 4_096;
-/// `TapSeen` and `PayRef` live this many ledgers, then the entry is gone.
-/// Six ledger-days at the 5s assumption in `DAY_IN_LEDGERS`. A read does not
-/// extend it. This is shorter than the 7-day instance TTL, so the instance is
-/// still live when the key expires. After the window the same `client_seq`
-/// can charge again and the same payment ref can credit again.
+/// How long a new `TapSeen` key lives. Six ledger-days at the 5s assumption
+/// in `DAY_IN_LEDGERS`. A read does not extend it. Shorter than the 7-day
+/// instance TTL. After the window the same `client_seq` can charge again.
+/// `PayRef` is persistent and is not on this clock.
 const REPLAY_LEDGERS: u32 = 6 * DAY_IN_LEDGERS;
 
-/// Largest `tap_batch` that stays inside the Testnet footprint cap for the
-/// heavy case: a distinct card on every row, bus mode. Each row touches about
-/// nine ledger keys. Forty rows plus the shared settlement keys stay under the
-/// 400-entry footprint with room for the fee-source account. Forty-two rows
-/// already sit on that cap in the host meter. See docs/DECISIONS.md.
-pub const MAX_BATCH: u32 = 40;
+/// Largest `tap_batch` that stays inside the 400-entry footprint cap.
+/// Each new row also reads a legacy persistent `TapSeen`. Thirty-seven
+/// distinct bus taps use 391 entries. Thirty-eight use 401 and the host
+/// rejects the call. After the persistent fallback is removed, this can
+/// return to 40. See the TODO on `tap_was_seen`.
+pub const MAX_BATCH: u32 = 37;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]

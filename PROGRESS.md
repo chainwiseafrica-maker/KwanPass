@@ -77,6 +77,7 @@ Out of scope for the contract `02` review fixes. Not started. Date: 29 Nov 2026.
 - `services/gateway` pool watcher (`watcher.ts`).
 - `tap_batch` burn behaviour.
 - TaxiTariff `TapGrant` max amount.
+- `MAX_BATCH` is 37 on this branch, not 40. Each new `tap_batch` row reads a legacy persistent `TapSeen`, and 38 distinct bus taps are 401 footprint entries. The host cap is 400. The client constant in `packages/kwanpass-clients/src/offline.ts` matches. Docs that still say 40 (`docs/architecture.md`, `docs/DECISIONS.md`, `README.md`) are stale until contract `03`. After the persistent fallback is removed, the cap can return to 40.
 
 ## Corrections to the 29 Nov audit brief
 
