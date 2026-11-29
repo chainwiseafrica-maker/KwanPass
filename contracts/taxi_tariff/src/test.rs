@@ -3,7 +3,10 @@
 extern crate std;
 
 use super::*;
-use soroban_sdk::{testutils::Address as _, Address, Env, InvokeError};
+use soroban_sdk::{
+    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    Address, Env, IntoVal, InvokeError,
+};
 
 fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
     res: Result<Result<T, E>, Result<soroban_sdk::Error, InvokeError>>,
@@ -92,6 +95,35 @@ fn upgrade_is_admin_only() {
     let stranger = Address::generate(&env);
     let fake = BytesN::from_array(&env, &[9; 32]);
     assert_contract_err(taxi.try_upgrade(&stranger, &fake), Error::Unauthorized);
+}
+
+#[test]
+fn upgrade_stranger_auth_is_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let id = env.register(
+        TaxiTariff,
+        (admin, Address::generate(&env), Address::generate(&env)),
+    );
+    let taxi = TaxiTariffClient::new(&env, &id);
+    let stranger = Address::generate(&env);
+    let fake = BytesN::from_array(&env, &[3; 32]);
+    let other = BytesN::from_array(&env, &[4; 32]);
+    // Auth is mocked only for this stranger, and not for this wasm. The host
+    // must reject the call before the admin check.
+    env.mock_auths(&[MockAuth {
+        address: &stranger,
+        invoke: &MockAuthInvoke {
+            contract: &id,
+            fn_name: "upgrade",
+            args: (stranger.clone(), other).into_val(&env),
+            sub_invokes: &[],
+        },
+    }]);
+    match taxi.try_upgrade(&stranger, &fake) {
+        Err(Ok(err)) => assert_eq!(std::format!("{err:?}"), "Error(Context, InvalidAction)"),
+        other => panic!("expected auth failure, got {other:?}"),
+    }
 }
 
 #[test]
