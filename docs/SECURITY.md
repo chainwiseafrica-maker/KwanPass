@@ -1,3 +1,5 @@
+> **Stale.** See docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+
 # Security
 
 KwanPass on Testnet is a custodial fare ledger. A card is a number inside FareEngine, not a Stellar account. The KGHS tokens for every card sit in the FareEngine contract. Settlement holds the KGHS that has been charged and pays it out with `withdraw`. This note is the audit of that design for the 4–5 December 2026 pitch.
@@ -7,7 +9,7 @@ KwanPass on Testnet is a custodial fare ledger. A card is a number inside FareEn
 | Actor | Can do | Must not do |
 |---|---|---|
 | Commuter | Read a card balance and history. Start a sandbox top-up. | Move another card's KGHS. Set fares. |
-| Validator | Sign `tap` and `tap_batch` for a registered device. Queue taps offline. | Charge a card without a signature. Invent the time of day. Replay a `client_seq`. |
+| Validator | Sign `tap_seq` and `tap_batch` for a registered device. Queue taps offline. | Charge a card without a signature. Invent the time of day. Replay a `client_seq` inside the six-day window. |
 | Driver | Sign `pay_trip` and withdraw their own pending balance. | Withdraw the operator, union, or platform balance. |
 | Operator / admin | Set fares, the cap, the tariff, validators, and the split. Withdraw the operator balance. | Set a split whose weights sum to more than 10,000 bps. |
 | Gateway | Sponsor an allowlisted contract call. Register a validator only when an admin turns enrolment on. | Enrol a stranger while enrolment is closed. Sponsor `tap` or `top_up`. |
@@ -24,12 +26,12 @@ Checked against the source in `contracts/fare_engine`, `contracts/taxi_tariff`, 
 - A split is rejected only when the four weights sum to more than 10,000 bps. A lower total is accepted. Each leg is floored, and every leftover stroop is added to the operator leg, so the four legs still add up to the fare. The bus record sums to 9,250 and the unpaid 750 bps go to the operator.
 - Time comes from `env.ledger().timestamp()` only. No function takes a timestamp. The cap day is `timestamp / 86400`. A bus-to-train discount uses that same clock. Offline taps are priced when `tap_batch` is included, not when the phone queued them.
 - The daily cap applies to bus and train only. `debit_for_taxi` does not write `Spent`. A taxi is charged in full or not at all.
-- A late `tap_batch` is priced on the ledger day it is included. One included day cannot charge a card more than `daily_cap`. Repeating a `client_seq` does not charge again. See `docs/DECISIONS.md`.
-- `Bal`, `Spent`, and `TapSeen` are persistent. Each write extends the TTL, and a later read extends it again. Settlement `Pending` balances do the same. `LastBus` is temporary on purpose: if it expires, the discount does not apply.
-- A repeated `client_seq` returns Duplicate and does not charge again. A repeated `trip_hash` is rejected by TaxiTariff and by `settle_instant`.
-- `tap_batch` stops at 40 rows, before the Testnet footprint cap.
+- A late `tap_batch` is priced on the ledger day it is included. One included day cannot charge a card more than `daily_cap`. Repeating a `client_seq` inside the replay window does not charge again. See `docs/DECISIONS.md`.
+- `Bal` and `Spent` are persistent. Each write extends the TTL. Settlement `Pending` balances do the same. `TapSeen` is temporary for six ledger-days (`REPLAY_LEDGERS`) and a read does not extend it. `LastBus` is temporary on purpose: if it expires, the discount does not apply.
+- A repeated `client_seq` inside that window returns Duplicate and does not charge again. A repeated `trip_hash` is rejected by TaxiTariff and by `settle_instant`.
+- `tap_batch` stops at 37 rows. Each new row also reads a legacy persistent `TapSeen`, and 38 rows exceed the 400-entry footprint cap.
 
-No contract change was required for the pitch deployment. The contracts have no upgrade entry point, so a wasm change would be a new deployment and would break the stored cross-contract addresses. The canonical ids in `docs/TESTNET.md` stay in place.
+`upgrade` is admin-only on FareEngine, TaxiTariff, and Settlement. There is no timelock. A wasm change keeps the contract ids and the stored cross-contract addresses. The canonical ids in the README stay in place.
 
 Two TTL details are accepted for this deployment:
 
@@ -40,7 +42,7 @@ Two TTL details are accepted for this deployment:
 
 The gateway (`services/gateway`) holds the admin key and the pool key. The browser does not.
 
-- Relay bodies are checked before a fee is paid. The allowlist is `tap_seq`, `tap_batch`, owner and ops calls, `pay_trip`, `authorize_tap`, and settlement withdraws. `tap` and `top_up` are not sponsored.
+- Relay bodies are checked before a fee is paid. The allowlist is `tap_seq`, `tap_batch`, `owner_block_card`, `owner_withdraw`, `owner_set_recovery`, `ops_set_card_blocked`, `ops_set_validator_active`, `ops_refund`, `pay_trip`, `authorize_tap`, and settlement withdraws. `upgrade`, `bind_card`, `tap`, and `top_up` are not sponsored. `ops_refund` has no destination argument.
 - Public validator enrolment is off unless `DEMO_VALIDATOR_ENROL=1`. With that unset, `GET /api/validators/status` reports `enrolmentOpen: false` and `POST /api/validators/enrol` returns 503.
 - The pool watcher credits a KGHS payment with `top_up_ref` only after RPC `getTransaction` reports success. A failed or timed-out submit leaves the Horizon cursor where it is.
 - Posts are limited per client address. Behind the proxy the address is taken from the trusted hop of `X-Forwarded-For`, not the left-most client-supplied value.
@@ -48,7 +50,9 @@ The gateway (`services/gateway`) holds the admin key and the pool key. The brows
 
 ## Custodial model
 
-Loading a card is stored value. FareEngine's internal balance is the spendable record. The SAC tokens move from the payer to FareEngine on `top_up`, from FareEngine to Settlement on a tap or taxi debit, and from Settlement to the payee on `withdraw`. A blocked card can still receive a top-up. It cannot tap or pay a taxi until an admin clears the block.
+Loading a card is stored value. FareEngine's internal balance is the spendable record. The SAC tokens move from the payer to FareEngine on `top_up_ref`, from FareEngine to Settlement on a tap or taxi debit, and from Settlement to the payee on `withdraw`. A blocked card can still receive a top-up. It cannot tap or pay a taxi until an admin or ops clears the block.
+
+A blocked card cannot `owner_withdraw`. The owner may store one recovery address with `owner_set_recovery` only while the card is open. A stranger, ops, or the admin cannot set it. After the block, that call returns `CardBlocked`. `ops_refund` (ops or the admin) then sends the whole balance to the stored address, zeroes the balance, and emits `CardRefund`. The call has no destination argument, so ops cannot redirect the funds. A missing recovery address returns `NotRegistered` (code 9, the same code as an unknown validator). A second refund returns `InvalidAmount`. The gateway allowlist sponsors `owner_set_recovery` and `ops_refund`. The FareEngine wasm installed on the README id is still the 06:33 UTC build, which pays `owner_withdraw` on a blocked card, until an admin `upgrade` installs the wasm built from this tree.
 
 Losing the relayer or admin keys on Testnet means losing control of that deployment. The KGHS there is not cedi.
 

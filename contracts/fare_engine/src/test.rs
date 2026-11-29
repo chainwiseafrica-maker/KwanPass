@@ -8,7 +8,10 @@ use settlement::{Settlement, SettlementClient};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soroban_sdk::{
-    testutils::{storage::Persistent, Address as _, Events, Ledger},
+    testutils::{
+        storage::{Persistent, Temporary},
+        Address as _, Events, Ledger,
+    },
     token::TokenClient,
     Address, BytesN, Env, Event, InvokeError,
 };
@@ -480,6 +483,64 @@ fn duplicate_client_seq_never_double_charges() {
     assert_eq!(owed(&world), owed_once);
 }
 
+/// A replay key must not live for the life of the validator. Inside the window
+/// the same `client_seq` does not charge. One ledger past it, that seq is not seen.
+#[test]
+fn tap_seen_does_not_live_forever() {
+    assert!(REPLAY_LEDGERS < INSTANCE_BUMP);
+    assert!(REPLAY_LEDGERS < PERSISTENT_BUMP);
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 64, 500_000_000);
+    let seq = 77_u64;
+    let first = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(first.status, TapStatus::Ok);
+    assert_eq!(first.charged, 50_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS);
+    let inside = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(inside.status, TapStatus::Duplicate);
+    assert_eq!(inside.charged, 0);
+    assert_eq!(world.fare.balance(&64), 450_000_000);
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS + 1);
+    let later = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(later.status, TapStatus::Ok);
+    assert_eq!(later.charged, 50_000_000);
+    assert_eq!(world.fare.balance(&64), 400_000_000);
+}
+
+/// A TapSeen written by the previous wasm is persistent. A later call must
+/// still treat that seq as a duplicate, without extending the old key.
+#[test]
+fn legacy_persistent_tap_seen_is_a_duplicate() {
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 66, 200_000_000);
+    let seq = 81_u64;
+    let validator = world.validator.clone();
+    env.as_contract(&world.fare.address, || {
+        env.storage()
+            .persistent()
+            .set(&DataKey::TapSeen(validator, seq), &true);
+    });
+    let again = world
+        .fare
+        .tap_seq(&world.validator, &66, &MODE_BUS, &1, &seq);
+    assert_eq!(again.status, TapStatus::Duplicate);
+    assert_eq!(again.charged, 0);
+    assert_eq!(world.fare.balance(&66), 200_000_000);
+}
+
 #[test]
 fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
     let env = Env::default();
@@ -633,14 +694,13 @@ fn batch_requires_validator_auth() {
 
 /// Worst-case batch: `MAX_BATCH` distinct bus taps.
 ///
-/// Host meter for this invocation (native registration; WASM instructions are
-/// checked by the Testnet simulation):
-/// instructions 41_989_759, mem_bytes 8_666_271, footprint 381,
-/// write_entries 167, write_bytes 21_036, contract_events_size_bytes 10_040.
+/// Host meter for this invocation (native registration):
+/// instructions 45_541_953, mem_bytes 8_969_280, footprint 391,
+/// write_entries 155, write_bytes 19_560, contract_events_size_bytes 9_332.
 /// Caps used here: 400_000_000 instructions, 41_943_040 mem bytes,
 /// 400 footprint entries, 200 writes, 132_096 write bytes, 16_384 event bytes.
-/// Testnet simulation of this same 40-row batch: 68_326_067 instructions,
-/// 21_316 write bytes, footprint 47 read-only + 166 read-write.
+/// A 38-row batch is 401 footprint entries and the host rejects it. The
+/// persistent `TapSeen` read is why this is 37 rather than 40.
 #[test]
 fn max_batch_charges_every_row_once() {
     let env = Env::default();
@@ -657,12 +717,12 @@ fn max_batch_charges_every_row_once() {
     let resources = env.cost_estimate().resources();
     let footprint =
         resources.memory_read_entries + resources.write_entries + resources.disk_read_entries;
-    assert_eq!(resources.instructions, 41_989_759);
-    assert_eq!(resources.mem_bytes, 8_666_271);
-    assert_eq!(footprint, 381);
-    assert_eq!(resources.write_entries, 167);
-    assert_eq!(resources.write_bytes, 21_036);
-    assert_eq!(resources.contract_events_size_bytes, 10_040);
+    assert_eq!(resources.instructions, 45_541_953);
+    assert_eq!(resources.mem_bytes, 8_969_280);
+    assert_eq!(footprint, 391);
+    assert_eq!(resources.write_entries, 155);
+    assert_eq!(resources.write_bytes, 19_560);
+    assert_eq!(resources.contract_events_size_bytes, 9_332);
     assert!(resources.instructions < 400_000_000);
     assert!(footprint <= 400);
     assert!(resources.write_entries <= 200);
@@ -740,7 +800,7 @@ fn late_sync_cannot_settle_more_than_one_days_cap() {
 }
 
 #[test]
-fn balance_spent_and_tap_seen_live_for_thirty_days() {
+fn balance_and_spent_live_for_thirty_days() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 42, 200_000_000);
@@ -756,11 +816,12 @@ fn balance_spent_and_tap_seen_live_for_thirty_days() {
         let spent_ttl = env.storage().persistent().get_ttl(&DataKey::Spent(42, day));
         let seen_ttl = env
             .storage()
-            .persistent()
+            .temporary()
             .get_ttl(&DataKey::TapSeen(validator, 9));
         assert!(bal_ttl >= PERSISTENT_THRESHOLD);
         assert!(spent_ttl >= PERSISTENT_THRESHOLD);
-        assert!(seen_ttl >= PERSISTENT_THRESHOLD);
+        // Replay keys are temporary and are not bumped to the 30-day persistent TTL.
+        assert_eq!(seen_ttl, REPLAY_LEDGERS);
     });
 }
 
@@ -804,6 +865,30 @@ fn top_up_ref_rejects_non_positive_amounts() {
     assert!(world.fare.top_up_ref(&world.payer, &7, &1, &pref(&env, 3)));
 }
 
+/// A payment ref is one real transfer. The same ref still does not credit
+/// again far past the tap replay window.
+#[test]
+fn pay_ref_dedups_past_the_replay_window() {
+    let env = Env::default();
+    let world = world(&env);
+    let reference = pref(&env, 9);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS * 2);
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &40_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
+}
+
 #[test]
 fn only_the_bound_owner_can_block_or_withdraw() {
     let env = Env::default();
@@ -829,7 +914,7 @@ fn only_the_bound_owner_can_block_or_withdraw() {
 }
 
 #[test]
-fn owner_blocks_a_lost_card_and_recovers_the_balance() {
+fn owner_blocks_a_lost_card_and_cannot_withdraw() {
     let env = Env::default();
     let world = world(&env);
     let owner = Address::generate(&env);
@@ -841,17 +926,15 @@ fn owner_blocks_a_lost_card_and_recovers_the_balance() {
         try_ride!(&world, &world.validator, 11, MODE_BUS, 1),
         Error::CardBlocked,
     );
-    // Balance is still recoverable from a blocked card.
-    world.fare.owner_withdraw(&owner, &11, &owner, &60_000_000);
-    assert_eq!(world.fare.balance(&11), 40_000_000);
-    let token = TokenClient::new(&env, &settlement_token(&world));
-    assert_eq!(token.balance(&owner), 60_000_000);
     assert_contract_err(
         world
             .fare
-            .try_owner_withdraw(&owner, &11, &owner, &50_000_000),
-        Error::InsufficientBalance,
+            .try_owner_withdraw(&owner, &11, &owner, &60_000_000),
+        Error::CardBlocked,
     );
+    assert_eq!(world.fare.balance(&11), 100_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 0);
 }
 
 fn settlement_token(world: &World) -> Address {
@@ -987,4 +1070,178 @@ fn ops_role_switches_a_validator_without_moving_its_revenue() {
             .try_ops_set_validator_active(&ops, &world.stranger, &true),
         Error::NotRegistered,
     );
+}
+
+/// A stolen passkey is the owner. The fraud desk's block must stop
+/// `owner_withdraw` from paying that passkey's chosen address.
+#[test]
+fn blocked_owner_withdraw_is_refused() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    let thief = Address::generate(&env);
+    let ops = Address::generate(&env);
+    fund(&world, 81, 100_000_000);
+    world.fare.bind_card(&world.admin, &81, &owner);
+    world.fare.set_ops(&world.admin, &ops, &true);
+    world.fare.ops_set_card_blocked(&ops, &81, &true);
+    assert!(world.fare.card_blocked(&81));
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&owner, &81, &thief, &100_000_000),
+        Error::CardBlocked,
+    );
+    assert_eq!(world.fare.balance(&81), 100_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&thief), 0);
+    assert_eq!(token.balance(&owner), 0);
+}
+
+/// An open card still pays the address the owner chooses.
+#[test]
+fn unblocked_owner_withdraw_still_pays_the_chosen_address() {
+    let env = Env::default();
+    let world = world(&env);
+    let owner = Address::generate(&env);
+    let payout = Address::generate(&env);
+    fund(&world, 82, 100_000_000);
+    world.fare.bind_card(&world.admin, &82, &owner);
+    assert!(!world.fare.card_blocked(&82));
+    world.fare.owner_withdraw(&owner, &82, &payout, &40_000_000);
+    assert_eq!(world.fare.balance(&82), 60_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&payout), 40_000_000);
+    assert_eq!(token.balance(&owner), 0);
+}
+
+fn bind_funded(world: &World, card: u64, amount: i128) -> (Address, Address) {
+    let owner = Address::generate(world.env);
+    let ops = Address::generate(world.env);
+    fund(world, card, amount);
+    world.fare.bind_card(&world.admin, &card, &owner);
+    world.fare.set_ops(&world.admin, &ops, &true);
+    (owner, ops)
+}
+
+/// The recovery address is chosen by the owner, and only while the card is open.
+/// Ops and admin cannot point it at an address they pick.
+#[test]
+fn recovery_address_requires_the_owner_and_is_rejected_while_blocked() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 83, 50_000_000);
+    let cold = Address::generate(&env);
+    let thief = Address::generate(&env);
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_set_recovery(&world.stranger, &83, &thief),
+        Error::NotOwner,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&ops, &83, &thief),
+        Error::NotOwner,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&world.admin, &83, &thief),
+        Error::NotOwner,
+    );
+    world.fare.owner_set_recovery(&owner, &83, &cold);
+    world.fare.owner_set_recovery(&owner, &83, &thief);
+    world.fare.owner_set_recovery(&owner, &83, &cold);
+    world.fare.ops_set_card_blocked(&ops, &83, &true);
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&owner, &83, &thief),
+        Error::CardBlocked,
+    );
+    assert_contract_err(
+        world.fare.try_owner_set_recovery(&ops, &83, &thief),
+        Error::NotOwner,
+    );
+}
+
+/// Ops sends the whole balance to the recovery address stored before the block.
+/// There is no destination argument. A second call does not pay again.
+#[test]
+fn ops_refund_pays_the_prebound_recovery_once() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 84, 80_000_000);
+    let first = Address::generate(&env);
+    let recovery = Address::generate(&env);
+    world.fare.owner_set_recovery(&owner, &84, &first);
+    world.fare.owner_set_recovery(&owner, &84, &recovery);
+    world.fare.ops_set_card_blocked(&ops, &84, &true);
+    assert_contract_err(
+        world
+            .fare
+            .try_owner_withdraw(&owner, &84, &world.stranger, &80_000_000),
+        Error::CardBlocked,
+    );
+    assert_contract_err(
+        world.fare.try_ops_refund(&world.stranger, &84),
+        Error::Unauthorized,
+    );
+    assert_contract_err(world.fare.try_ops_refund(&owner, &84), Error::Unauthorized);
+    assert_eq!(world.fare.balance(&84), 80_000_000);
+
+    world.fare.ops_refund(&ops, &84);
+    let emitted = CardRefund {
+        card: 84,
+        to: recovery.clone(),
+        by: ops.clone(),
+        amount: 80_000_000,
+    }
+    .to_xdr(&env, &world.fare.address);
+    let events = env.events().all();
+    assert!(
+        events.events().iter().any(|event| event == &emitted),
+        "refund should emit CardRefund to the pre-bound recovery address"
+    );
+    assert_eq!(world.fare.balance(&84), 0);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&recovery), 80_000_000);
+    assert_eq!(token.balance(&first), 0);
+    assert_eq!(token.balance(&owner), 0);
+    assert_eq!(token.balance(&world.stranger), 0);
+
+    assert_contract_err(world.fare.try_ops_refund(&ops, &84), Error::InvalidAmount);
+    assert_eq!(world.fare.balance(&84), 0);
+    assert_eq!(token.balance(&recovery), 80_000_000);
+}
+
+/// Admin may refund. The tokens still go only to the pre-bound recovery address.
+#[test]
+fn admin_refund_pays_the_prebound_recovery() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 85, 25_000_000);
+    let recovery = Address::generate(&env);
+    world.fare.owner_set_recovery(&owner, &85, &recovery);
+    world.fare.ops_set_card_blocked(&ops, &85, &true);
+    world.fare.ops_refund(&world.admin, &85);
+    assert_eq!(world.fare.balance(&85), 0);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&recovery), 25_000_000);
+    assert_eq!(token.balance(&world.admin), 0);
+    assert_eq!(token.balance(&ops), 0);
+}
+
+/// A block with no recovery address does not let ops pick a destination.
+#[test]
+fn refund_without_a_recovery_address_is_refused() {
+    let env = Env::default();
+    let world = world(&env);
+    let (owner, ops) = bind_funded(&world, 86, 70_000_000);
+    world.fare.ops_set_card_blocked(&ops, &86, &true);
+    assert_contract_err(world.fare.try_ops_refund(&ops, &86), Error::NotRegistered);
+    assert_contract_err(
+        world.fare.try_ops_refund(&world.admin, &86),
+        Error::NotRegistered,
+    );
+    assert_eq!(world.fare.balance(&86), 70_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 0);
+    assert_eq!(token.balance(&ops), 0);
 }

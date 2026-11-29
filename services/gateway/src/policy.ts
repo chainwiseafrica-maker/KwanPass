@@ -112,9 +112,19 @@ export function policyFromConfig(cfg: {
   return {
     contracts: {
       // Exactly the functions the web app sends through the relay (apps/web/src/device-tx.ts,
-      // NfcTapPanel.tsx, passkey.ts). Anything else (tap, top_up, KGHS transfer, admin calls) is paid
-      // by whoever calls it. ops_* need the scoped on-chain ops role; the contract checks it.
-      [cfg.fareEngine]: new Set(["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]),
+      // NfcTapPanel.tsx, passkey.ts). Anything else (tap, top_up, KGHS transfer, admin calls,
+      // upgrade) is paid by whoever calls it. ops_* and owner_* still check the signer on-chain.
+      // ops_refund has no destination argument: the contract pays the stored recovery address.
+      [cfg.fareEngine]: new Set([
+        "tap_seq",
+        "tap_batch",
+        "owner_block_card",
+        "owner_withdraw",
+        "owner_set_recovery",
+        "ops_set_card_blocked",
+        "ops_set_validator_active",
+        "ops_refund",
+      ]),
       [cfg.taxiTariff]: new Set(["pay_trip", "authorize_tap"]),
       [cfg.settlement]: new Set(["withdraw", "withdraw_amount"]),
     },

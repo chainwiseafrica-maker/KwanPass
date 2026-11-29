@@ -23,8 +23,6 @@ Cargo.lock.bak
 .DS_Store
 
 # local editor and task files
-.cursor/
-AGENTS.md
 opencode.json
 
 # api ledger

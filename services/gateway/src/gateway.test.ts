@@ -78,11 +78,20 @@ void Address;
 
 describe("ops role relay", () => {
   it("sponsors the scoped ops calls (the contract checks the role)", async () => {
-    for (const fn of ["ops_set_card_blocked", "ops_set_validator_active"]) {
+    for (const fn of ["ops_set_card_blocked", "ops_set_validator_active", "ops_refund"]) {
       expect(await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).toMatchObject({ ok: true, fn });
     }
     expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_ops"), [], noWasm)).ok).toBe(false);
     expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "set_card_blocked"), [], noWasm)).ok).toBe(false);
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "upgrade"), [], noWasm)).ok).toBe(false);
+  });
+  it("sponsors owner_set_recovery and still refuses a caller-chosen refund destination", async () => {
+    expect(await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "owner_set_recovery"), [], noWasm)).toMatchObject({
+      ok: true,
+      kind: "invoke",
+      fn: "owner_set_recovery",
+    });
+    expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, "ops_refund_to"), [], noWasm)).ok).toBe(false);
   });
 });
 
@@ -132,7 +141,7 @@ describe("relay allowlist is exactly what the app calls (G-02, G-03)", () => {
     for (const fn of ["tap", "top_up", "top_up_ref", "bind_card", "set_ops", "set_cfg", "owner_transfer"]) {
       expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(false);
     }
-    for (const fn of ["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "ops_set_card_blocked", "ops_set_validator_active"]) {
+    for (const fn of ["tap_seq", "tap_batch", "owner_block_card", "owner_withdraw", "owner_set_recovery", "ops_set_card_blocked", "ops_set_validator_active", "ops_refund"]) {
       expect((await checkHostFunction(policy, invokeFunc(cfg.fareEngine, fn), [], noWasm)).ok, fn).toBe(true);
     }
   });
@@ -339,5 +348,56 @@ describe("validator self-enrolment (W-02, W-21)", () => {
     expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "1.1.1.1")).status).toBe(200);
     expect((await perDay.call("/api/validators/enrol", { address: Keypair.random().publicKey() }, "2.2.2.2")).status).toBe(429);
     perDay.close();
+  });
+});
+
+describe("upstream errors", () => {
+  const seed = `S${"A".repeat(55)}`;
+  async function failUpstream(message: string) {
+    const logs: string[] = [];
+    const server = createGateway({
+      rpcUrl: "http://127.0.0.1:9",
+      networkPassphrase: "x",
+      simSource: Keypair.random().publicKey(),
+      fareEngine: cfg.fareEngine,
+      policy,
+      wasmOf: noWasm,
+      submitter: { submit: async () => { throw new Error(message); } },
+      allowedOrigins: [],
+      kghs: { code: "KGHS", issuer: Keypair.random().publicKey() },
+      log: (_event, data) => logs.push(JSON.stringify(data)),
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/relay`, {
+      method: "POST",
+      body: JSON.stringify({ func: invokeFunc(cfg.fareEngine, "tap_seq") }),
+    });
+    const body = (await res.json()) as { error?: string; message?: string };
+    server.close();
+    return { status: res.status, body, text: JSON.stringify(body), logs: logs.join("\n") };
+  }
+
+  it("upstream_errors_are_not_echoed", async () => {
+    expect(seed).toMatch(/^S[A-Z2-7]{55}$/);
+    expect(seed).toHaveLength(56);
+    const upstream = `secret-upstream-detail ${seed} Error(Contract, #4) tail`;
+    const got = await failUpstream(upstream);
+    expect(got.status).toBe(502);
+    expect(got.body.error).toBe("UPSTREAM");
+    expect(got.body.message).toBe("Error(Contract, #4)");
+    expect(got.text).not.toContain(seed);
+    expect(got.text).not.toContain("secret-upstream-detail");
+    expect(got.logs).not.toContain(seed);
+    expect(got.logs).toContain("S***");
+  });
+
+  it("upstream_errors_without_a_token_use_the_fixed_string", async () => {
+    const got = await failUpstream(`secret-upstream-detail ${seed} and nothing else`);
+    expect(got.status).toBe(502);
+    expect(got.body.error).toBe("UPSTREAM");
+    expect(got.body.message).toBe("Upstream request failed.");
+    expect(got.text).not.toContain(seed);
+    expect(got.text).not.toContain("secret-upstream-detail");
   });
 });
