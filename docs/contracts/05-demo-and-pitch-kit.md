@@ -26,15 +26,14 @@ Do not open the buildathon form. Do not post the video. Do not change contract i
 
 3. Diagram. The README mermaid flowchart names `services/anchor`, `services/gateway`, FareEngine, TaxiTariff, and Settlement, and it does not name a payment service that is not in the repo. Test `readme_diagram_matches_the_layout` reads `README.md` and fails when any of those five names is missing. Keep the diagram current when a box changes. `docs/architecture.md` stays the sequence page. Do not paste it twice.
 
-4. Pitch. Add `docs/PITCH.md` with the outline already in `PLAN.md` §7 (problem, demo, Stellar, what is real, what needs a partner, business model, go-to-market, regulation, team, Instaward). Include this heading, empty underneath, exactly:
+4. Pitch. Add `docs/PITCH.md` with the outline already in `PLAN.md` §7 (problem, demo, Stellar, what is real, what needs a partner, business model, go-to-market, regulation, team, Instaward). Under `## Judging criteria`, write only these four, and the line `do not invent other criteria`:
 
-   ```markdown
-   ## Judging criteria
+   - Stellar integration (depth and correct use of Soroban, SEPs, anchors, path payments, and the rest of the stack the product actually uses).
+   - Real-world usefulness and impact for Ghana and Nigeria.
+   - Innovation and novelty.
+   - A working demo.
 
-   LEAD-FILLS-CRITERIA
-   ```
-
-   The lead adds the criteria. Do not research them and do not write scores. Test `pitch_leaves_criteria_for_the_lead` fails if that heading or the marker is missing, and fails if the file contains a number presented as a judge's score.
+   Pitch: Fri 4 Dec 2026, 12:00–17:00 GMT, at Payaza Africa, Accra. Submission internal freeze: Tue 1 Dec 2026 15:00 GMT. Hard outer limit: 22:59 Accra the same day. Mark the criteria and the times with `confirm against the official rules page; the lead owns confirmation`. Do not invent other criteria. Test `pitch_names_only_the_lead_criteria` reads `docs/PITCH.md` and fails until those four criteria, that confirmation line, and `do not invent other criteria` are present. It also fails if the file still contains `LEAD-FILLS-CRITERIA`. The file does not exist yet, so the test is red before this unit.
 
 5. Submission checklist. Add `docs/SUBMISSION.md` with the checklist in `PLAN.md` §7 (public repo, README, canonical ids, tests and CI, demo video, deck, security checklist). End with the sentence `The owner submits. Agents do not.` Test `submission_checklist_is_the_owners` fails before the file exists and passes when the sentence is present. Do not check the boxes yourself for a step you did not just verify. The public-repo box stays unchecked until the owner decides.
 

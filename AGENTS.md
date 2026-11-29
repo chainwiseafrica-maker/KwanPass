@@ -1,6 +1,6 @@
 # KwanPass
 
-One KGHS balance for an Accra commute, on Stellar Testnet. FareEngine holds the pool and the rules, TaxiTariff meters the trip, Settlement splits the fare. The web app is a passkey PWA; the gateway relays fees; the anchor does SEP-24 with Paystack in test mode. Submit Tue 1 Dec 2026 15:00 GMT. Pitch 4 Dec. Owner: Dr Winner.
+One KGHS balance for an Accra commute, on Stellar Testnet. FareEngine holds the pool and the rules, TaxiTariff meters the trip, Settlement splits the fare. The web app is a passkey PWA; the gateway relays fees; the anchor does SEP-24 with Paystack in test mode. Internal submission freeze Tue 1 Dec 2026 15:00 GMT, hard outer limit 22:59 Accra the same day. Pitch Fri 4 Dec 2026, 12:00–17:00 GMT, at Payaza Africa, Accra. Confirm those times against the official rules page; the lead owns that confirmation. Owner: Dr Winner.
 
 Read `PROGRESS.md` first. Update it last.
 
@@ -14,11 +14,13 @@ Read `PROGRESS.md` first. Update it last.
 
 ## Read next
 
-Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: `docs/contracts/` in filename order, `status` at the top. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
+Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: the first `docs/contracts/*.md` in filename order whose status is `todo`. Skip `status: template`. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
 
 ## Never touch
 
-Mainnet, real funds, or a mainnet key. Secrets, secret keys, and any `.env` file. `.env.example` is the only committed env file. A public post and the buildathon submission are the owner's, with mainnet and secrets. Deployed contract ids in `README.md` and `apps/web/public/kwanpass.*.json` change only through `scripts/redeploy-contracts.sh`, as `docs/contracts/01-sync-and-redeploy.md` describes. Do not force-push or delete a branch. A Render redeploy, and a merge into `feat/render-deploy` (including `#47`), are lead-gated. Do them only when the contract you are on says so. The lead is Stella Hack.
+Dr Winner decides only: making the repo public, the buildathon submission or any public post under his name, mainnet or real funds, changing the core idea or track, spending real money, private keys not provided for Testnet, and irreversible repo actions (force-push of shared history, deleting repos). Everything else that can be reversed is the lead's decision. The lead is Stella Hack. An agent does not redeploy qns7 or merge into `feat/render-deploy` unless the contract it is on says the lead has gated that step.
+
+Committed env templates, with no secret keys, are `.env.example`, `deploy/.env.example`, and `services/anchor/platform/dev.env`. Do not commit a secret or a `.env` file. Deployed contract ids in `README.md` and `apps/web/public/kwanpass.*.json` change only through `scripts/redeploy-contracts.sh`, as `docs/contracts/01-sync-and-redeploy.md` describes.
 
 ## Working rules
 

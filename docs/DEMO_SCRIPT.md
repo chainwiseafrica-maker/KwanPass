@@ -1,4 +1,4 @@
-> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+> **Stale.** See docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
 
 # Two-minute pitch
 
