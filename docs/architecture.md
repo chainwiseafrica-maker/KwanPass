@@ -1,0 +1,60 @@
+# Architecture
+
+What is on `main`. The README has the short diagram. This page is the Testnet sequence those boxes run. History is not a service: `packages/kwanpass-clients/src/history.ts` reads Soroban RPC `getEvents` and keeps `MAX_HISTORY_DAYS = 7`. There is no indexer.
+
+```mermaid
+flowchart LR
+  rider[Commuter PWA passkey]
+  val[Validator PWA device key]
+  drv[Driver PWA]
+  anchor[services/anchor SEP-24]
+  pay[Paystack test mode]
+  gw[services/gateway]
+  fare[FareEngine]
+  taxi[TaxiTariff]
+  settle[Settlement]
+  kghs[KGHS SAC]
+
+  rider -->|SEP-24 deposit memo equals card| gw
+  gw -->|open deposit| anchor
+  anchor --> pay
+  pay -->|test MoMo or card, no real cedis| anchor
+  anchor -->|KGHS payment| gw
+  gw -->|top_up_ref| fare
+  val -->|tap_seq or tap_batch| gw
+  gw -->|allowlisted relay| fare
+  fare -->|record_operator_accrual| settle
+  drv -->|authorize_tap then pay_trip| gw
+  gw --> taxi
+  taxi -->|debit_for_taxi| fare
+  taxi -->|settle_instant| settle
+  drv -->|withdraw or SEP-24 withdraw| gw
+  gw --> settle
+  settle -->|SEP-24 withdraw| anchor
+  fare --> kghs
+  settle --> kghs
+```
+
+Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. Contract ids are the README table and `apps/web/public/kwanpass.staging.json`. `contracts/kwanpass` is not deployed and is not in the Cargo workspace.
+
+## Top up
+
+The rider creates a passkey smart account. The gateway deploys only the wasm hashes in `services/gateway/src/main.ts`, then `bind_card` attaches a card id. The gateway, acting as the SEP-24 wallet, opens a deposit with memo id equal to the card. The anchor's interactive page takes Paystack test mode (`services/anchor`, `sk_test_` only for the withdraw leg in `cashOutReady`). Paystack does not move cedis. The anchor pays KGHS on Testnet. The gateway pool watcher credits the card once with `FareEngine.top_up_ref`. The same payment ref does not credit again (`top_up_ref_credits_once_per_payment_ref`).
+
+## Tap
+
+A validator phone signs `tap_seq` (online) or `tap_batch` (offline queue, at most 40). The gateway sponsors only the functions in `policyFromConfig` (`services/gateway/src/policy.ts`): on FareEngine that is `tap_seq`, `tap_batch`, `owner_block_card`, `owner_withdraw`, `ops_set_card_blocked`, and `ops_set_validator_active`. Fees go through OpenZeppelin Channels. The browser never holds the sponsor key.
+
+Bus is a flat fare. Train is half inside 60 minutes of a bus tap on that card, measured by ledger time. The day key is `timestamp / 86400`. The default cap is 20 GHS. The tap that crosses the cap charges the remainder. A later bus or train tap that UTC day succeeds and charges 0 (`cap_remainder_charges_the_rest_then_the_next_tap_is_free`). A taxi does not spend the cap (`taxi_debit_skips_the_daily_cap`). Charged bus and train value accrues to the operator on Settlement. Web NFC (`apps/web/src/nfc.ts`) and the QR scanner are the card readers. NTAG 424 SUN is not implemented.
+
+## Taxi
+
+`pay_trip` requires the driver and a card that has an owner. The owner signs `authorize_tap`, or an admin signs `bind_tap` for an allowlisted driver. Either grant is one debit. A card with no owner cannot be debited (`stranger_signature_must_not_debit_a_card`, `ownerless_card_is_not_debitable_by_an_allowlisted_driver`). The relay allowlist includes `pay_trip` and `authorize_tap`. It does not include `bind_tap`. The relay also refuses `pay_trip` above 200,000 metres or 7,200 wait seconds. The contract itself does not. That gap is `docs/contracts/02-contract-hardening.md`. TaxiTariff then calls `debit_for_taxi` and `settle_instant` in the same transaction.
+
+## Withdraw
+
+The driver or operator calls Settlement `withdraw` or `withdraw_amount`. Both are on the relay allowlist. The SEP-24 withdraw page is on the anchor, Paystack test mode, and does not send real cedis. Pull request `#47` is the deploy-branch sync for the receipt fix on that path. See `docs/contracts/01-sync-and-redeploy.md`.
+
+## Upgrade
+
+All three live contracts export `upgrade`, admin only. FareEngine has `upgrade_is_admin_only`. There is no timelock. `docs/SECURITY.md` still says there is no upgrade entry point. That sentence is stale.
