@@ -24,7 +24,7 @@ You have this repo and nothing else. Do not ask the owner to resend a document. 
 
    Put those values in a gitignored `.env` or in `ENV_FILES`. `CHANNELS_BASE_URL`, `CHANNELS_API_KEY`, and `SIM_SOURCE` are named in `deploy/.env.example`. The root `.env.example` is the Testnet identity template, not the gateway one. Public contract ids are already in `apps/web/public/kwanpass.staging.json` and the README table. The Channels key is not in the repo. The live gateway already has one. Do not invent it and do not copy it into git.
 6. Throwaway Testnet keys come from Friendbot, not from a committed file. `scripts/testnet-setup.sh` runs `stellar keys generate` and `stellar keys fund` (Friendbot via the Stellar CLI) into `.stellar-cli/`, which `.gitignore` covers. It writes public ids to `.env.testnet`. `.gitignore` ignores `.env` and `.env.*` except `.env.example`, so `.env.testnet` stays local. Never prefix a secret with `VITE_`. `scripts/demo-onchain.sh` is the Testnet round trip (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It reads `.env.testnet` and prints transaction hashes, not seeds.
-7. If `pnpm check` is green, open `docs/contracts/01-sync-and-redeploy.md`. Prepare and verify what that file assigns to an agent. Do not merge `#47`. Do not redeploy qns7. Stella Hack gates both.
+7. If `pnpm check` is green, open `docs/contracts/01-sync-and-redeploy.md`. `#47` is already merged and the qns7 web and anchor-biz redeploys are live. The remaining work is the live-id check and the Testnet drive in that file. Do not redeploy.
 
 ## Pick the next unit
 
@@ -44,7 +44,7 @@ Internal submission freeze Tue 1 Dec 2026 15:00 GMT. Hard outer limit 22:59 Accr
 
 1. The separate MTN MoMo developer sandbox. Paystack test mode, including the test MoMo number `0551234987`, is the path the anchor already runs. Do not drop that and call it this cut.
 2. A visitor USDC path payment. There is no such flow in the contracts or the app.
-3. SEP-24 withdraw. It exists on `main` (`services/anchor/src/withdraw.ts`). The live qns7 deploy lags the receipt fix. Read `docs/contracts/01-sync-and-redeploy.md` before cutting it.
+3. SEP-24 withdraw. It exists on `main` (`services/anchor/src/withdraw.ts`), and the receipt fix is on the deploy branch as of the `#47` merge. Read `docs/contracts/01-sync-and-redeploy.md` before cutting it.
 4. Anchor Platform. It exists (`services/anchor`, `render.anchor.yaml`). The Paystack-webhook fallback is the cut, not a rewrite.
 5. NTAG 424 DNA SUN. `apps/web/src/nfc.ts` reads an NDEF text record. The SUN MAC is not implemented.
 
@@ -58,7 +58,7 @@ Stella Hack is the lead, the owner's delegate. An agent does not redeploy qns7 o
 
 ## How to ask
 
-One message, batched, to the person who decides. State the decision, your recommendation, two or three options, and the effect on the 1 Dec 15:00 GMT cutoff. Ask the lead about `#47`, the qns7 redeploy, and closing `#34`. Ask the owner only for the list above. Do not send a stream of questions. While you wait, take the next unit that is not blocked on the answer.
+One message, batched, to the person who decides. State the decision, your recommendation, two or three options, and the effect on the 1 Dec 15:00 GMT cutoff. Ask the lead about closing `#34` and about any further qns7 redeploy. Ask the owner only for the list above. Do not send a stream of questions. While you wait, take the next unit that is not blocked on the answer.
 
 ## Repo quirks
 
