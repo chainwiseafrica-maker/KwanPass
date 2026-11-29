@@ -161,6 +161,19 @@ export async function saveLastSeq(validator: string, seq: bigint): Promise<void>
   await writeKey(`seq:${validator}`, seq.toString());
 }
 
+/** In-flight wallet tap_seq, so a retry after a lost response reuses it. */
+export async function loadInflightSeq(validator: string): Promise<{ seq: bigint; card: bigint } | null> {
+  const stored = await readKey<string>(`inflight:${validator}`);
+  if (!stored) return null;
+  const [seq, card] = stored.split(":");
+  if (!seq || !card) return null;
+  return { seq: BigInt(seq), card: BigInt(card) };
+}
+
+export async function saveInflightSeq(validator: string, inflight: { seq: bigint; card: bigint } | null): Promise<void> {
+  await writeKey(`inflight:${validator}`, inflight ? `${inflight.seq.toString()}:${inflight.card.toString()}` : "");
+}
+
 export async function loadSnapshot(): Promise<OfflineSnapshot | null> {
   const stored = await readKey<StoredSnapshot>("snapshot");
   return stored ? fromStoredSnapshot(stored) : null;

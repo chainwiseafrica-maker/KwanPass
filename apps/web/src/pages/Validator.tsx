@@ -3,8 +3,11 @@ import {
   MAX_BATCH,
   TAP_STATUS,
   applyBatchResults,
+  beginWalletTap,
   capRemaining,
   chunkPending,
+  finishWalletTap,
+  type WalletSeqState,
   decideOfflineTap,
   decodeCardPayload,
   explainError,
@@ -34,10 +37,12 @@ import { enrolValidator, validatorStatus, type ValidatorStatus } from "../gatewa
 import { DEMO_CARD_EVENT, OUTBOX_RESET_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { isCapMessage, presentCapError } from "../fresh-card";
 import {
+  loadInflightSeq,
   loadLastBatch,
   loadLastSeq,
   loadOutbox,
   loadSnapshot,
+  saveInflightSeq,
   saveLastBatch,
   saveLastSeq,
   saveOutbox,
@@ -62,6 +67,7 @@ interface Receipt {
   capRemaining?: string;
   txHash?: string;
   error?: string;
+  duplicate?: boolean;
   queued?: boolean;
   ms?: number;
 }
@@ -83,6 +89,7 @@ export function ValidatorPage() {
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
   const [outbox, setOutbox] = useState<OutboxRecord[]>([]);
   const [lastSeq, setLastSeq] = useState<bigint | null>(null);
+  const walletSeq = useRef<WalletSeqState | null>(null);
   const [lastBatch, setLastBatch] = useState<ReplayRow[]>([]);
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const [syncBad, setSyncBad] = useState<string | null>(null);
@@ -177,13 +184,14 @@ export function ValidatorPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch()])
-      .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch]) => {
+    Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch(), loadInflightSeq(validatorKey)])
+      .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch, storedInflight]) => {
         if (cancelled) return;
         setSnapshot(storedSnapshot);
         setOutbox(storedOutbox);
         setLastSeq(storedSeq);
         setLastBatch(storedBatch);
+        walletSeq.current = storedSeq === null && storedInflight === null ? null : { last: storedSeq ?? storedInflight!.seq, inflight: storedInflight };
       })
       .catch(() => undefined);
     return () => {
@@ -281,7 +289,8 @@ export function ValidatorPage() {
       setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
       return;
     }
-    const seq = nextClientSeq(lastSeq);
+    const seq = nextClientSeq(walletSeq.current?.last ?? lastSeq);
+    walletSeq.current = { last: seq, inflight: walletSeq.current?.inflight ?? null };
     const item: OutboxRecord = {
       clientSeq: seq,
       card,
@@ -333,13 +342,20 @@ export function ValidatorPage() {
         });
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
-        const sent = await submitTap(clients, signer, card, mode, kilometres);
+        const begun = beginWalletTap(walletSeq.current, card);
+        walletSeq.current = begun.state;
+        setLastSeq(begun.state.last);
+        await Promise.all([saveLastSeq(validatorKey, begun.state.last), saveInflightSeq(validatorKey, begun.state.inflight)]);
+        const sent = await submitTap(clients, signer, card, mode, kilometres, begun.seq);
+        walletSeq.current = finishWalletTap(begun.state, begun.seq);
+        await saveInflightSeq(validatorKey, walletSeq.current.inflight);
         const history = await loadHistory(clients, card);
         const event = history.find((entry) => entry.txHash === sent.hash);
         setReceipt({
           ok: true,
-          charged: sent.result.toString(),
-          discounted: event?.discounted ?? false,
+          charged: sent.result.charged.toString(),
+          discounted: sent.result.discounted || (event?.discounted ?? false),
+          duplicate: sent.result.status === TAP_STATUS.Duplicate,
           capRemaining: capRemaining(history).toString(),
           txHash: sent.hash,
         });
@@ -555,7 +571,7 @@ export function ValidatorPage() {
                     </svg>
                   ) : "!"}
                 </div>
-                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
+                <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? "Queued" : receipt.duplicate ? "Already charged" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
                 {receipt.ok ? (
                   <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
                 ) : null}

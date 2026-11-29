@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Paystack } from "./paystack.js";
 import type { PlatformClient } from "./platform.js";
-import type { Payer } from "./stellar.js";
+import { SubmitRejected, type Payer } from "./stellar.js";
 import type { DepositRow, DepositStore } from "./store.js";
 
 export interface DepositDeps {
@@ -103,13 +103,9 @@ async function payOnce(deps: DepositDeps, reference: string): Promise<string> {
         continue;
       }
       if (Date.now() / 1000 <= row.pay_max_time + EXPIRY_GRACE_SECONDS) {
-        await deps.payer.submit(row.pay_xdr);
-        const after = await deps.payer.lookup(row.pay_hash);
-        if (after === "success") return row.pay_hash;
-        if (after === "failed") {
-          deps.store.clearPayment(reference);
-          continue;
-        }
+        const outcome = await submitEnvelope(deps, reference, row.pay_hash, row.pay_xdr);
+        if (outcome === "success") return row.pay_hash;
+        if (outcome === "rebuild") continue;
         throw new Error("payment submitted, waiting for the ledger");
       }
       // Expired and not on the ledger: it can never apply, so a new envelope cannot double-pay.
@@ -127,19 +123,38 @@ async function payOnce(deps: DepositDeps, reference: string): Promise<string> {
     });
     deps.store.savePayment(reference, prepared); // persisted BEFORE the first submit
     deps.log("payment_prepared", { reference, hash: prepared.hash, max_time: prepared.maxTime });
-    try {
-      await deps.payer.submit(prepared.xdr);
-    } catch (e) {
-      deps.log("payment_submit_unknown", { reference, hash: prepared.hash, message: e instanceof Error ? e.message : String(e) });
-      throw e; // outcome unknown: the next attempt resolves it by hash
-    }
-    const after = await deps.payer.lookup(prepared.hash);
-    if (after === "success") return prepared.hash;
-    if (after === "failed") {
-      deps.store.clearPayment(reference);
-      continue;
-    }
+    const outcome = await submitEnvelope(deps, reference, prepared.hash, prepared.xdr);
+    if (outcome === "success") return prepared.hash;
+    if (outcome === "rebuild") continue;
     throw new Error("payment submitted, waiting for the ledger");
   }
   throw new Error("payment could not be completed");
+}
+
+/**
+ * Submit one frozen envelope. `tx_bad_seq` and `tx_too_late` are surfaced, then
+ * rebuilt only when lookup says that hash did not apply. A success lookup
+ * returns the original hash and does not pay again.
+ */
+async function submitEnvelope(deps: DepositDeps, reference: string, hash: string, xdr: string): Promise<"success" | "rebuild" | "pending"> {
+  try {
+    await deps.payer.submit(xdr);
+  } catch (e) {
+    if (e instanceof SubmitRejected) {
+      const seen = await deps.payer.lookup(hash);
+      if (seen === "success") return "success";
+      deps.store.clearPayment(reference);
+      deps.log("payment_envelope_rejected", { reference, hash, code: e.code, lookup: seen });
+      return "rebuild";
+    }
+    deps.log("payment_submit_unknown", { reference, hash, message: e instanceof Error ? e.message : String(e) });
+    throw e;
+  }
+  const after = await deps.payer.lookup(hash);
+  if (after === "success") return "success";
+  if (after === "failed") {
+    deps.store.clearPayment(reference);
+    return "rebuild";
+  }
+  return "pending";
 }

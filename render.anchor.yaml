@@ -228,7 +228,7 @@ services:
         value: "30"
       # Demo validator self-enrolment (POST /api/validators/enrol). The funder key is POOL_SECRET (sync: false above).
       - key: DEMO_VALIDATOR_ENROL
-        value: "1"
+        value: "0"
       - key: DEMO_OPERATOR
         value: GCJWVHZ44MMLNU2NVADXIQ77MTU7MKYBIKO5QTNHL4MTDFAWAKXSKSKH
       - key: ANCHOR_HOME_DOMAIN

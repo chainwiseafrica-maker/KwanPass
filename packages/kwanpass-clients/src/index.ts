@@ -76,6 +76,8 @@ export {
   applyBatchResults,
   chunkPending,
   decideOfflineTap,
+  beginWalletTap,
+  finishWalletTap,
   nextClientSeq,
   statusCode,
   statusLabel,
@@ -88,14 +90,17 @@ export type {
   OfflineOutcome,
   OfflineSnapshot,
   OutboxRecord,
+  WalletSeqState,
 } from "./offline.js";
 export {
   AUTH_TTL_LEDGERS,
+  TransactionFailed,
   authEntryAddress,
+  confirmTransaction,
   keypairAuthSigner,
   prepareSponsoredCall,
   signSponsoredCall,
   sponsoredInvoke,
   submitToRelay,
 } from "./sponsored.js";
-export type { AuthSigner, RelayResult, SponsoredCall } from "./sponsored.js";
+export type { AuthSigner, ConfirmOptions, RelayResult, SponsoredCall, TxLookup } from "./sponsored.js";

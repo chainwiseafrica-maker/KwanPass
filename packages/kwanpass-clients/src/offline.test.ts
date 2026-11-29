@@ -4,7 +4,9 @@ import {
   TAP_STATUS,
   applyBatchResults,
   chunkPending,
+  beginWalletTap,
   decideOfflineTap,
+  finishWalletTap,
   nextClientSeq,
   statusCode,
   statusLabel,
@@ -41,6 +43,17 @@ describe("client_seq and chunks", () => {
     expect(nextClientSeq(1n)).toBe(2n);
     expect(nextClientSeq(40n)).toBe(41n);
     expect(() => nextClientSeq(-1n)).toThrow(/negative/);
+  });
+  it("reuses the in-flight wallet sequence for the same card and charges a new one after it settles", () => {
+    const first = beginWalletTap(null, 1001n);
+    expect(first.seq).toBe(1n);
+    const retry = beginWalletTap(first.state, 1001n);
+    expect(retry.seq).toBe(1n);
+    const other = beginWalletTap(first.state, 1002n);
+    expect(other.seq).toBe(2n);
+    const settled = finishWalletTap(first.state, 1n);
+    expect(settled.inflight).toBeNull();
+    expect(beginWalletTap(settled, 1001n).seq).toBe(2n);
   });
 
   it("splits the outbox on MAX_BATCH and does not drop a remainder", () => {

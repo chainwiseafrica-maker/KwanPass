@@ -125,6 +125,28 @@ export function nextClientSeq(last: bigint | null): bigint {
   return next;
 }
 
+/** Persisted wallet tap sequence. `inflight` is reused until the attempt settles. */
+export interface WalletSeqState {
+  last: bigint;
+  inflight: { seq: bigint; card: bigint } | null;
+}
+
+/**
+ * Sequence for a wallet `tap_seq`. A retry for the same card reuses `inflight`,
+ * so a lost response cannot charge twice. A new card allocates the next seq.
+ */
+export function beginWalletTap(state: WalletSeqState | null, card: bigint): { state: WalletSeqState; seq: bigint } {
+  if (state?.inflight && state.inflight.card === card) return { state, seq: state.inflight.seq };
+  const seq = nextClientSeq(state?.last ?? null);
+  return { state: { last: seq, inflight: { seq, card } }, seq };
+}
+
+/** Clear the in-flight seq after the ledger has answered, including Duplicate. */
+export function finishWalletTap(state: WalletSeqState, seq: bigint): WalletSeqState {
+  if (state.inflight?.seq === seq) return { ...state, inflight: null };
+  return state;
+}
+
 export function chunkPending<T>(items: T[], maxBatch: number): T[][] {
   if (!Number.isInteger(maxBatch) || maxBatch < 1) {
     throw new Error("Batch size must be a positive whole number.");

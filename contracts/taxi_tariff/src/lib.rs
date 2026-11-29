@@ -40,6 +40,12 @@ enum DataKey {
     Operator,
     Tariff(u32, u32),
     Trip(BytesN<32>),
+    /// Admin allowlist. A driver or validator address the operator has approved.
+    Allowed(Address),
+    /// One-time grant: this driver may debit this card once. Written only by the
+    /// card holder (`authorize_tap`) or by the admin for an allowlisted driver
+    /// (`bind_tap`). Absent for cards with no owner.
+    TapGrant(u64),
 }
 
 #[contractevent]
@@ -58,6 +64,7 @@ pub struct PayTrip {
 #[contractclient(name = "FareInvoke")]
 trait FareApi {
     fn debit_for_taxi(env: Env, caller_contract: Address, card: u64, amount: i128);
+    fn owner_of(env: Env, card: u64) -> Option<Address>;
 }
 
 #[allow(dead_code)]
@@ -115,6 +122,55 @@ fn compute_fare(env: &Env, tariff: &Tariff, metres: u32, wait_secs: u32) -> i128
         .checked_add(distance)
         .and_then(|value| value.checked_add(waiting))
         .unwrap_or_else(|| fail(env, Error::Overflow))
+}
+
+fn fare_engine(env: &Env) -> Address {
+    env.storage()
+        .instance()
+        .get(&DataKey::FareEngine)
+        .unwrap_or_else(|| fail(env, Error::NotConfigured))
+}
+
+fn card_owner(env: &Env, card: u64) -> Option<Address> {
+    FareInvoke::new(env, &fare_engine(env)).owner_of(&card)
+}
+
+fn driver_allowed(env: &Env, driver: &Address) -> bool {
+    let key = DataKey::Allowed(driver.clone());
+    let allowed = env.storage().persistent().get(&key).unwrap_or(false);
+    if allowed {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+    allowed
+}
+
+fn write_grant(env: &Env, card: u64, driver: &Address) {
+    let key = DataKey::TapGrant(card);
+    env.storage().persistent().set(&key, driver);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+}
+
+/// A card with no owner cannot be debited. Otherwise the signer must be the
+/// holder, or a one-time grant must name this driver. The grant is consumed.
+fn authorize_debit(env: &Env, driver: &Address, card: u64) {
+    let Some(owner) = card_owner(env, card) else {
+        fail(env, Error::Unauthorized);
+    };
+    if driver == &owner {
+        return;
+    }
+    let key = DataKey::TapGrant(card);
+    let grant: Option<Address> = env.storage().persistent().get(&key);
+    match grant {
+        Some(bound) if &bound == driver => {
+            env.storage().persistent().remove(&key);
+        }
+        _ => fail(env, Error::Unauthorized),
+    }
 }
 
 fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
@@ -185,6 +241,44 @@ impl TaxiTariff {
             .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
     }
 
+    /// Put a driver or validator on the admin allowlist. Allowlisted signers
+    /// still cannot debit a card until `bind_tap` names them for that card.
+    pub fn allow_driver(env: Env, admin: Address, driver: Address, allowed: bool) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        let key = DataKey::Allowed(driver);
+        if allowed {
+            env.storage().persistent().set(&key, &true);
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        } else {
+            env.storage().persistent().remove(&key);
+        }
+    }
+
+    /// The card holder authorizes one debit to `driver`. The holder must be
+    /// the address stored by FareEngine.bind_card. Cards with no owner fail.
+    pub fn authorize_tap(env: Env, holder: Address, card: u64, driver: Address) {
+        holder.require_auth();
+        bump_instance(&env);
+        match card_owner(&env, card) {
+            Some(owner) if owner == holder => write_grant(&env, card, &driver),
+            _ => fail(&env, Error::Unauthorized),
+        }
+    }
+
+    /// Admin records that an allowlisted driver or validator was presented this
+    /// card. Refuses cards with no owner, so a public card number is not enough.
+    pub fn bind_tap(env: Env, admin: Address, card: u64, driver: Address) {
+        require_admin(&env, &admin);
+        bump_instance(&env);
+        if !driver_allowed(&env, &driver) || card_owner(&env, card).is_none() {
+            fail(&env, Error::Unauthorized);
+        }
+        write_grant(&env, card, &driver);
+    }
+
     pub fn quote(env: Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
         bump_instance(&env);
         load_fare(&env, version, mode, metres, wait_secs)
@@ -204,6 +298,14 @@ impl TaxiTariff {
         tariff
     }
 
+    /// Debit `card` and settle the trip.
+    ///
+    /// The driver always signs (they are the payee). That signature is not
+    /// enough. The card must have a FareEngine owner, and either the signer
+    /// is that owner, or a one-time grant names this driver. The holder
+    /// creates the grant with `authorize_tap`. An admin creates it with
+    /// `bind_tap`, and only for a driver on the allowlist. A card with
+    /// `owner: null` cannot be debited by any account.
     pub fn pay_trip(
         env: Env,
         driver: Address,
@@ -224,6 +326,9 @@ impl TaxiTariff {
         if amount <= 0 {
             fail(&env, Error::InvalidAmount);
         }
+        // Holder signed this call, or a one-time grant names this driver.
+        // `owner: null` is always rejected.
+        authorize_debit(&env, &driver, card);
         let operator: Address = env
             .storage()
             .instance()

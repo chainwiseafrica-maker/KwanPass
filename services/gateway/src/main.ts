@@ -61,6 +61,7 @@ const gateway = createGateway({
   // (FUNDER_SECRET, else the pool key) that pays each device account's 2 XLM base reserve.
   ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)
     ? {
+        enrolmentEnabled: true,
         demoOperator: env.DEMO_OPERATOR,
         accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
         enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
@@ -81,6 +82,10 @@ if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
     assetCode: kghs.code,
     assetIssuer: kghs.issuer,
     statePath: env.WATCHER_STATE ?? path.resolve("data/pool-watcher.json"),
+    getTransaction: async (hash) => {
+      const tx = await server.getTransaction(hash);
+      return { status: tx.status };
+    },
     log,
     async credit(payment, ref) {
       const call = await prepareSponsoredCall({
