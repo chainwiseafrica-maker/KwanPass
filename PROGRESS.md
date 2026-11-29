@@ -1,6 +1,6 @@
 # Progress
 
-State of branch `cursor/hardening-5db5` on 29 Nov 2026, based on `main` at `cfd794a`. Contract `02` is on this branch. Contract `01` is still `todo`. No redeploy, and no contract id change. `pnpm check` was green on 29 Nov 2026 after the four units below. The Vite build still warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
+State of `main` at `cfd794a` on 29 Nov 2026 (merge of pull request `#49`), plus contract `02` on `cursor/hardening-5db5` after merging `e595562` (pull request `#50`). The live id check is on `main`. The Testnet drive in contract `01` is still the lead's. No redeploy, and no contract id change. `pnpm check` was green on this branch on 29 Nov 2026 after the four contract `02` units. The Vite build still warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
 
 Status lines below carry a date and a `verify with:` command. The lead updates the line when the fact changes.
 
@@ -13,19 +13,21 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 - Anchor does SEP-24 deposit and withdraw. `cashOutReady` in `services/anchor/src/cash.ts` allows the withdraw leg only when the Paystack key starts with `sk_test_` and `ISSUER_SECRET` matches `^S[A-Z2-7]{55}$`. No real cedis. Verify with: that function. Date checked: 29 Nov 2026.
 - Passkey onboarding, Web NFC (`apps/web/src/nfc.ts`), and the Network sheet (`apps/web/src/pages/DemoControl.tsx`, button label Network) are on `main`. The sheet does not top up. Try it links to `/wallet`.
 - `cargo test --workspace` on 29 Nov 2026, before this branch: fare_engine 30 passed, settlement 11 passed, taxi_tariff 11 passed. On this branch, after contract `02`: fare_engine 32 passed, settlement 12 passed, taxi_tariff 13 passed. `pnpm check` was green the same day (format, those tests, typecheck, Vitest, eslint, Vite build). The Vite build warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
+- Canonical Testnet ids are in `README.md` and `apps/web/public/kwanpass.staging.json`. On 29 Nov 2026, `pnpm check:live` exited 0: the qns7 `kwanpass.staging.json` matched the README Canonical Testnet table (FareEngine `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR`). Verify with: `pnpm check:live`. The offline fixture `v1 fare engine id is a mismatch` fails when every id is treated as equal (`0 !== 1`) and passes for v1 id `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`. `pnpm check` does not run this command.
 - Contract `02`, taxi ceiling (`fd3c6bc`, 29 Nov 2026). `quote` and `pay_trip` above 200_000 metres or 7_200 wait seconds return `InvalidAmount` and do not debit. Test: `pay_trip_rejects_metres_or_wait_above_the_relay_cap`. The live README ids do not have this until a later redeploy.
 - Contract `02`, replay bound (`d3f8028`, 29 Nov 2026). `TapSeen` and `PayRef` are temporary for `REPLAY_LEDGERS` (6 × 17_280). A read does not extend them. Tests: `tap_seen_does_not_live_forever`, `pay_ref_does_not_live_forever`. `duplicate_client_seq_never_double_charges` stayed green. `balance_spent_and_tap_seen_live_for_thirty_days` was renamed to `balance_and_spent_live_for_thirty_days`, and its snapshot file was removed. Other snapshot JSON was not committed. `cargo test` rewrites sequence numbers in those files, and the suite does not compare them.
 - Contract `02`, upgrade tests (`b2fc389`, 29 Nov 2026). `upgrade_is_admin_only` on TaxiTariff and Settlement. No timelock.
 - Contract `02`, gateway 502 (`c4c4693`, 29 Nov 2026). The response message is `Upstream request failed.` Test: `upstream_errors_are_not_echoed`.
-- Canonical Testnet ids are in `README.md` and `apps/web/public/kwanpass.staging.json`. On 29 Nov 2026, `https://kwanpass-web-stellar-qns7.onrender.com/kwanpass.staging.json` matched those ids. Gateway health at `https://kwanpass-gateway-qns7.onrender.com/api/health` returned `ok`, `relay`, `bind`, `issue`, `opsEnrol`, and `sep24` true, and the same `simSource` as the staging file. Health does not include contract ids.
 
 ## Current
 
-Contract `02` is done on this branch (`docs/contracts/02-contract-hardening.md`, `status: done`). Contract `01` is still `todo`. This task was assigned `02` directly. `01` was not done here and was not marked skipped. The next filename-order file with `status: todo` is `docs/contracts/01-sync-and-redeploy.md`. Do not treat `02` as a reason to redeploy.
+Live id check is in. Next unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`).
+
+Contract `02` is done on this branch (`docs/contracts/02-contract-hardening.md`, `status: done`). This task was assigned `02` directly. `01`'s Testnet drive was not done here and was not marked skipped. Do not treat `02` as a reason to redeploy.
 
 `docs/architecture.md` still says the taxi contract has no metre or wait ceiling. That sentence is now stale. Scope allowed an architecture edit only if the upgrade rule changed. The upgrade rule did not change, so the file was left for `docs/contracts/03-docs-truth.md`.
 
-`pnpm check` is the local sensor. It was green on this branch on 29 Nov 2026. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
+`pnpm check` is the offline local sensor. `pnpm check:live` is the qns7 id comparison and is not part of it. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
 
 `cargo test` rewrites files under `contracts/fare_engine/test_snapshots/` and now also touches taxi and settlement snapshots. The suite still passes. That diff was reverted and is not part of this branch. Do not commit it unless a contract change is the point of the unit. The replay-key change is the point of `d3f8028`, and the snapshot rewrite was still left out because it mixes the new TTL with nondeterministic `next_seq` values.
 
