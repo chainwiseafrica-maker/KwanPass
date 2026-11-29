@@ -1,0 +1,27 @@
+# KwanPass
+
+One KGHS balance for an Accra commute, on Stellar Testnet. FareEngine holds the pool and the rules, TaxiTariff meters the trip, Settlement splits the fare. The web app is a passkey PWA; the gateway relays fees; the anchor does SEP-24 with Paystack in test mode. Submit Tue 1 Dec 2026 15:00 GMT. Pitch 4 Dec. Owner: Dr Winner.
+
+Read `PROGRESS.md` first. Update it last.
+
+## Layout
+
+`contracts/fare_engine`, `contracts/taxi_tariff`, and `contracts/settlement` are the Cargo workspace. `contracts/kwanpass` is a superseded draft, excluded in the root `Cargo.toml`. `apps/web` is the PWA. `services/gateway` is the fee relay, card issuer, and pool watcher. `services/anchor` is the SEP-24 anchor. `packages/kwanpass-clients` holds the TypeScript clients and fare helpers.
+
+## Check
+
+`pnpm check` fails fast, in order: `cargo fmt --all --check`, `cargo test --workspace`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm --dir apps/web exec eslint src`, `pnpm -r build`. `make check` calls it. The contracts job in `.github/workflows/ci.yml` also runs `stellar contract build` and rejects a wasm over 128 KiB. `pnpm check:e2e` is separate and exits 1. See `tests/README.md`.
+
+## Read next
+
+Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: `docs/contracts/` in filename order, `status` at the top. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
+
+## Never touch
+
+Mainnet, real cedis, or a mainnet key. Secrets, secret keys, and any `.env` file. `.env.example` is the only committed env file. Deployed contract ids in `README.md` and `apps/web/public/kwanpass.*.json`, except by `scripts/redeploy-contracts.sh` as `docs/contracts/01-sync-and-redeploy.md` describes. Force-pushing, deleting branches, and anything that submits, posts, or publishes, including the buildathon form and a Render deploy.
+
+## Working rules
+
+One small unit, one commit, a test that failed before the change and passes after. Not done until `pnpm check` is green. The same error twice: stop, write it under Dead ends in `PROGRESS.md`, and escalate. The author of a change does not sign it off. A fresh reviewer gets the contract, the diff, and `pnpm check`.
+
+`.gitignore` lists `AGENTS.md` and `.cursor/`. Both are tracked. New files on those paths need `git add -f`.
