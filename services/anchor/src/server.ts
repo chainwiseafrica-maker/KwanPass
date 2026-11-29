@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
-import { withdrawToMomo, WITHDRAW_OFF, type Treasury } from "./cash.js";
+import { WITHDRAW_OFF, type Treasury } from "./cash.js";
+import { isWithdrawal, withdrawMemo } from "./withdraw.js";
 import { newReference, settle, toPesewas, type DepositDeps } from "./deposits.js";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
 import { depositPage, ICON_SVG, simplePage, withdrawPage } from "./page.js";
@@ -22,8 +23,10 @@ export interface AnchorServerDeps extends DepositDeps {
   networkLabel?: string;
   /** Set only when a Paystack test key and the issuer seed are both configured. */
   withdrawEnabled?: boolean;
-  /** Burns KGHS (a payment to the issuer) before the Paystack test transfer. */
+  /** Burns KGHS (a payment to the issuer) after the wallet has paid the distribution account. */
   treasury?: Treasury;
+  /** Public address that receives the rider's KGHS. DISTRIBUTION_ACCOUNT. */
+  distributionAccount?: string;
 }
 
 const payBody = z.object({
@@ -92,7 +95,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     }
     if (!hasAudience(claims, "sep24_interactive") || claims.jti !== txId) return html(res, 401, simplePage("Invalid link", "This link does not match the transaction."));
     const tx = await deps.platform.getTransaction(txId);
-    if (tx.kind === "withdraw") {
+    if (isWithdrawal(tx.kind)) {
       if (!deps.withdrawEnabled || !deps.treasury) return html(res, 200, simplePage("Cash-out is off", WITHDRAW_OFF));
       const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
       return html(res, 200, withdrawPage({ session: sessionFor(txId), amount, testMode: deps.testMode, network: deps.networkLabel }));
@@ -174,25 +177,35 @@ export function createAnchorServer(deps: AnchorServerDeps) {
 
   async function withdraw(body: z.infer<typeof withdrawBody>) {
     if (!deps.withdrawEnabled || !deps.treasury) throw Object.assign(new Error(WITHDRAW_OFF), { status: 503 });
+    if (!deps.distributionAccount) throw Object.assign(new Error("DISTRIBUTION_ACCOUNT is not configured."), { status: 500 });
+    if (!/^0\d{9}$/.test(body.phone)) throw Object.assign(new Error("Enter a 10-digit MoMo number"), { status: 400 });
     const txId = txOfSession(body.session);
     const tx = await deps.platform.getTransaction(txId);
-    if (tx.kind !== "withdraw") throw Object.assign(new Error("This is not a withdraw."), { status: 400 });
-    const amount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
-    const paid = await withdrawToMomo(
-      { treasury: deps.treasury, paystack: deps.paystack },
-      { amountGhs: amount, phone: body.phone, provider: body.provider, reference: `wd_${txId}` },
-    );
-    await deps.platform.rpc("notify_onchain_funds_received", {
-      transaction_id: txId,
-      stellar_transaction_id: paid.burnHash,
-      message: "KGHS burned",
-    });
-    await deps.platform.rpc("notify_offchain_funds_sent", {
-      transaction_id: txId,
-      external_transaction_id: paid.transferCode,
-      message: "Paystack test transfer started. No real cedis moved.",
-    });
-    return { burnHash: paid.burnHash, transferCode: paid.transferCode, supply: paid.supply.toString() };
+    if (!isWithdrawal(tx.kind)) throw Object.assign(new Error("This is not a withdrawal."), { status: 400 });
+    const rawAmount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
+    const amount = Number(rawAmount).toFixed(2);
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) throw Object.assign(new Error("This withdrawal has no amount."), { status: 400 });
+    const memo = withdrawMemo(txId);
+    const destination = deps.distributionAccount;
+    const existing = deps.store.withdraw(txId);
+    if (!existing) {
+      // Anchor Platform 5.0.1: request_onchain_funds moves incomplete -> pending_user_transfer_start.
+      // fee_details.total is documented as a number; this server sends the same "0" string the deposit path already uses.
+      await deps.platform.rpc("request_onchain_funds", {
+        transaction_id: txId,
+        message: "Send KGHS from your wallet",
+        amount_in: { amount, asset: deps.assetId },
+        amount_out: { amount, asset: "iso4217:GHS" },
+        fee_details: { total: "0", asset: deps.assetId },
+        amount_expected: { amount },
+        destination_account: destination,
+        memo,
+        memo_type: "id",
+      });
+    }
+    deps.store.saveWithdraw({ transaction_id: txId, phone: body.phone, provider: body.provider, amount, memo, destination });
+    const message = `Send ${amount} KGHS from your wallet to ${destination}. Memo ${memo} (type id). The test transfer starts after that payment lands. No real cedis move.`;
+    return { destination_account: destination, memo, memo_type: "id" as const, amount, asset: deps.assetId, message };
   }
 
   return createServer(async (req, res) => {
