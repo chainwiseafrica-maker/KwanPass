@@ -1,0 +1,10 @@
+---
+description: KwanPass pickup. Read the map and the state before editing.
+alwaysApply: true
+---
+
+Read `AGENTS.md`, then `PROGRESS.md`, before any edit.
+
+The next unit is the first `docs/contracts/*.md` in filename order with `status: todo`.
+
+Run `pnpm check` before calling work done. Testnet only. Do not touch mainnet, secrets, `.env` files, or deployed contract ids. Do not redeploy or merge into `feat/render-deploy` unless the contract says the lead has gated it.

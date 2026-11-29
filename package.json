@@ -6,7 +6,9 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "dev": "pnpm --dir apps/web dev"
+    "dev": "pnpm --dir apps/web dev",
+    "check": "cargo fmt --all --check && cargo test --workspace && pnpm -r typecheck && pnpm -r test && pnpm --dir apps/web exec eslint src && pnpm -r build",
+    "check:e2e": "node -e \"console.error('pnpm check:e2e did not run Playwright. The scripts need Google Chrome, a Vite server, Testnet, and secrets. See tests/README.md.'); process.exit(1)\""
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

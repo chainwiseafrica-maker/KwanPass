@@ -74,6 +74,8 @@ services:
         value: "false"
       - key: SEP24_ENABLED
         value: "true"
+      - key: SEP24_DEPOSIT_INFO_GENERATOR_TYPE
+        value: "none"
       - key: SEP31_ENABLED
         value: "false"
       - key: SEP38_ENABLED
@@ -162,6 +164,8 @@ services:
         value: https://horizon-testnet.stellar.org
       - key: KGHS_ISSUER
         value: GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC
+      - key: DISTRIBUTION_ACCOUNT
+        value: GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X
       - key: PLATFORM_HOST
         fromService:
           name: kwanpass-anchor
@@ -176,6 +180,8 @@ services:
       - key: ANCHOR_SESSION_SECRET
         sync: false
       - key: DISTRIBUTION_SECRET
+        sync: false
+      - key: ISSUER_SECRET
         sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false

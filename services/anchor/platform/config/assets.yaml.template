@@ -12,9 +12,9 @@ items:
         methods:
           - mobile_money
           - card
-      # Rendered by the anchor start scripts. true only when PAYSTACK_SECRET_KEY is sk_test_ and ISSUER_SECRET is set.
+      # The platform advertises withdraw. anchor-biz still refuses the page unless cashOutReady is true.
       withdraw:
-        enabled: __WITHDRAW_ENABLED__
+        enabled: true
         min_amount: 1
         max_amount: 1000
         methods:
