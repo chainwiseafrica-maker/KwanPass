@@ -4,6 +4,23 @@ import { DatabaseSync } from "node:sqlite";
 
 export type DepositState = "awaiting_payment" | "paid" | "sending" | "completed" | "failed";
 
+export type WithdrawState = "awaiting" | "received" | "burned" | "sent" | "error";
+
+export interface WithdrawRow {
+  transaction_id: string;
+  phone: string;
+  provider: string;
+  amount: string;
+  memo: string;
+  destination: string;
+  state: WithdrawState;
+  stellar_tx: string | null;
+  burn_hash: string | null;
+  transfer_code: string | null;
+  error: string | null;
+  updated_at: number;
+}
+
 export interface DepositRow {
   reference: string;
   transaction_id: string;
@@ -41,6 +58,28 @@ export class DepositStore {
       reference TEXT PRIMARY KEY,
       hash TEXT NOT NULL,
       created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS withdraws (
+      transaction_id TEXT PRIMARY KEY,
+      phone TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      amount TEXT NOT NULL,
+      memo TEXT NOT NULL,
+      destination TEXT NOT NULL,
+      state TEXT NOT NULL,
+      stellar_tx TEXT,
+      burn_hash TEXT,
+      transfer_code TEXT,
+      error TEXT,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS withdraw_payments (
+      paging_token TEXT PRIMARY KEY,
+      transaction_hash TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS withdraw_cursor (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      cursor TEXT NOT NULL
     );`);
     for (const col of ["pay_hash TEXT", "pay_xdr TEXT", "pay_max_time INTEGER"]) {
       try {
@@ -87,6 +126,49 @@ export class DepositStore {
   chainPayment(reference: string): string | undefined {
     const row = this.db.prepare("SELECT hash FROM chain_payments WHERE reference = ?").get(reference) as { hash: string } | undefined;
     return row?.hash;
+  }
+
+  saveWithdraw(row: { transaction_id: string; phone: string; provider: string; amount: string; memo: string; destination: string }): void {
+    this.db
+      .prepare(
+        `INSERT INTO withdraws (transaction_id, phone, provider, amount, memo, destination, state, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'awaiting', ?)
+         ON CONFLICT(transaction_id) DO UPDATE SET phone = excluded.phone, provider = excluded.provider, updated_at = excluded.updated_at`,
+      )
+      .run(row.transaction_id, row.phone, row.provider, row.amount, row.memo, row.destination, Date.now());
+  }
+
+  withdraw(transactionId: string): WithdrawRow | null {
+    return (this.db.prepare("SELECT * FROM withdraws WHERE transaction_id = ?").get(transactionId) as WithdrawRow | undefined) ?? null;
+  }
+
+  withdrawByMemo(memo: string): WithdrawRow | null {
+    return (this.db.prepare("SELECT * FROM withdraws WHERE memo = ?").get(memo) as WithdrawRow | undefined) ?? null;
+  }
+
+  patchWithdraw(transactionId: string, patch: Partial<Pick<WithdrawRow, "state" | "stellar_tx" | "burn_hash" | "transfer_code" | "error">>): void {
+    const row = this.withdraw(transactionId);
+    if (!row) return;
+    this.db
+      .prepare("UPDATE withdraws SET state = ?, stellar_tx = ?, burn_hash = ?, transfer_code = ?, error = ?, updated_at = ? WHERE transaction_id = ?")
+      .run(patch.state ?? row.state, patch.stellar_tx === undefined ? row.stellar_tx : patch.stellar_tx, patch.burn_hash === undefined ? row.burn_hash : patch.burn_hash, patch.transfer_code === undefined ? row.transfer_code : patch.transfer_code, patch.error === undefined ? row.error : patch.error, Date.now(), transactionId);
+  }
+
+  withdrawCursor(): string {
+    const row = this.db.prepare("SELECT cursor FROM withdraw_cursor WHERE id = 1").get() as { cursor: string } | undefined;
+    return row?.cursor ?? "";
+  }
+
+  setWithdrawCursor(cursor: string): void {
+    this.db.prepare("INSERT INTO withdraw_cursor (id, cursor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor").run(cursor);
+  }
+
+  hasWithdrawPayment(pagingToken: string): boolean {
+    return Boolean(this.db.prepare("SELECT 1 AS ok FROM withdraw_payments WHERE paging_token = ?").get(pagingToken));
+  }
+
+  markWithdrawPayment(pagingToken: string, transactionHash: string): void {
+    this.db.prepare("INSERT INTO withdraw_payments (paging_token, transaction_hash) VALUES (?, ?) ON CONFLICT(paging_token) DO NOTHING").run(pagingToken, transactionHash);
   }
 
   clearPayment(reference: string): void {
