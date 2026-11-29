@@ -18,10 +18,13 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 - Contract `02`, replay bound (`d3f8028`, 29 Nov 2026). `TapSeen` is temporary for `REPLAY_LEDGERS` (6 × 17_280). A read does not extend it. Test: `tap_seen_does_not_live_forever`. `PayRef` was put back on persistent storage after review: `pay_ref_dedups_past_the_replay_window`. `top_up_ref_credits_once_per_payment_ref` still passes. `duplicate_client_seq_never_double_charges` stayed green. `balance_spent_and_tap_seen_live_for_thirty_days` was renamed to `balance_and_spent_live_for_thirty_days`, and its snapshot file was removed. Other snapshot JSON was not committed. `cargo test` rewrites sequence numbers in those files, and the suite does not compare them.
 - Contract `02`, upgrade tests (`b2fc389`, 29 Nov 2026). `upgrade_is_admin_only` on TaxiTariff and Settlement. No timelock.
 - Contract `02`, gateway 502 (`c4c4693`, 29 Nov 2026). The response is `Upstream request failed.` when the upstream text has no whitelisted token, and only `Error(Contract|Auth|Context, …)` when it does. The test fixture is a real 56-character seed (`S` plus 55 characters in `A-Z2-7`), which the log redact matches. An earlier note that the fixture was 57 characters and missed the redact was wrong.
+- Blocked-card withdraw (29 Nov 2026, this branch). `owner_withdraw` returns `CardBlocked` after `ops_set_card_blocked` or `owner_block_card`. `owner_set_recovery` is the owner, and it is rejected while the card is blocked. `ops_refund` (ops or admin) pays only the stored recovery address, zeroes the balance, emits `CardRefund`, and does not pay twice. A missing recovery address is `NotRegistered` (code 9). An open card's `owner_withdraw` is unchanged. Tests: `blocked_owner_withdraw_is_refused`, `unblocked_owner_withdraw_still_pays_the_chosen_address`, `recovery_address_requires_the_owner_and_is_rejected_while_blocked`, `ops_refund_pays_the_prebound_recovery_once`, `admin_refund_pays_the_prebound_recovery`, `refund_without_a_recovery_address_is_refused`, `owner_blocks_a_lost_card_and_cannot_withdraw`. `cargo test --workspace` on this branch: fare_engine 39 passed, settlement 13 passed, taxi_tariff 14 passed. The live Testnet wasm is not upgraded.
 
 ## Current
 
-Harness audit is the work on this branch (`docs/AUDIT.md`, rules, stage skills). No product code. Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`).
+H1 is closed in source on this branch. A blocked card's owner cannot `owner_withdraw`. Ops or the admin refunds the whole balance only to a recovery address the owner stored before the block. The live Testnet wasm is not upgraded. The README FareEngine id still runs the hash from 06:33 UTC on 29 Nov 2026, which still pays `owner_withdraw` on a blocked card. This branch does not redeploy.
+
+Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`).
 
 Contract `02` is `status: done` and its commits are on `main` via `#51`. `01`'s Testnet drive was not done here and was not marked skipped. Do not treat `02` as a reason to redeploy. Soroban RPC at ledger `5992373` still returns the README wasm hashes from 06:33 UTC.
 
@@ -46,6 +49,7 @@ Contract `02` is `status: done` and its commits are on `main` via `#51`. `01`'s 
 - 2026-11-29 — Gateway 502 message is `Upstream request failed.` unless the upstream text contains `Error(Contract|Auth|Context, …)`. Then the message is only that token, so `explainError` can still map it. The log still redacts `S[A-Z2-7]{55}`. The test seed is 56 characters and matches that redact. The response does not include the rest of the upstream text.
 - 2026-11-29 — The over-ceiling taxi error stays `InvalidAmount` (code 4), the same code as a non-positive fare. `apps/web` has no `errors.ts`. It calls `explainError` from `packages/kwanpass-clients/src/errors.ts`. That function cannot map only the ceiling case without a new contract code, so the sentence was not changed. On scope `payment`, code 4 is the fare-engine cap sentence because that map is applied last.
 - 2026-11-29 — Audit of `b4bf3e5` is `docs/AUDIT.md`. Highest source findings: `owner_withdraw` ignores a card block (`contracts/fare_engine/src/lib.rs:755`), admin `upgrade` has no timelock, and `tap_seq` / `tap_batch` do not need the rider. The driver UI does not call `authorize_tap`. Live validator self-enrol is closed. No redeploy from this audit.
+- 2026-11-29 — A blocked card's owner cannot withdraw. That is the owner decision for audit finding H1. The owner stores the recovery address with `owner_set_recovery` while the card is open. Ops and the admin cannot write that address, and the owner cannot change it after the block. `ops_refund` has no destination argument. It pays the stored address, zeroes the balance, and emits `CardRefund`. A missing recovery address reuses `NotRegistered` (code 9) so `packages/kwanpass-clients/src/errors.ts` stays put. A second refund is `InvalidAmount`. Existing `owner_withdraw` and `bind_card` signatures are unchanged. The live wasm is not upgraded.
 
 ## Dead ends
 
@@ -81,6 +85,12 @@ Out of scope for the contract `02` review fixes. Not started. Date: 29 Nov 2026.
 - `tap_batch` burn behaviour.
 - TaxiTariff `TapGrant` max amount.
 - `MAX_BATCH` is 37 on `main`, not 40. Each new `tap_batch` row reads a legacy persistent `TapSeen`, and 38 distinct bus taps are 401 footprint entries. The host cap is 400. The client constant in `packages/kwanpass-clients/src/offline.ts` matches. `docs/architecture.md` now says 37. Docs that still say 40 (`docs/DECISIONS.md`, `README.md`) are stale until contract `03`. After the persistent fallback is removed, the cap can return to 40.
+
+H1 follow-ups. Not started. Date: 29 Nov 2026. The live wasm is not upgraded.
+
+- `services/gateway/src/policy.ts` does not sponsor `owner_set_recovery` or `ops_refund`. A passkey that relies on the relay cannot call them until that list changes. On-chain the calls check auth.
+- `contracts/RULES.md` still says `owner_withdraw` succeeds on a blocked card.
+- `apps/web/src/passkey.ts` still says `withdrawFromCard` works on a frozen card. The generated fare client does not list `owner_set_recovery` or `ops_refund`. `owner_withdraw` and `bind_card` signatures did not change, so their call sites were left as they are.
 
 ## Corrections to the 29 Nov audit brief
 
