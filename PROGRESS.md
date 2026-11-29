@@ -1,6 +1,6 @@
 # Progress
 
-State of `main` at `cfd794a` on 29 Nov 2026 (merge of pull request `#49`). The live id check is on this branch. The Testnet drive in contract `01` is still the lead's.
+State of `main` at `cfd794a` on 29 Nov 2026 (merge of pull request `#49`), plus contract `02` on `cursor/hardening-5db5` after merging `e595562` (pull request `#50`). The live id check is on `main`. The Testnet drive in contract `01` is still the lead's. No redeploy, and no contract id change. `pnpm check` was green on this branch on 29 Nov 2026 after the four contract `02` units. The Vite build still warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
 
 Status lines below carry a date and a `verify with:` command. The lead updates the line when the fact changes.
 
@@ -9,19 +9,27 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 - Three contracts are in the Cargo workspace and export `upgrade` (admin-only). `contracts/kwanpass` is excluded in the root `Cargo.toml`. FareEngine no longer exports the old single-tap or unscoped top-up entry points (`3d9f8f1`, 29 Nov 2026). Live calls are `tap_seq`, `tap_batch`, and `top_up_ref`.
 - Cap rule, `260e879` (29 Nov 2026): the tap that crosses the daily cap charges the remainder. A later bus or train tap that UTC day succeeds and charges 0. Tests: `cap_remainder_charges_the_rest_then_the_next_tap_is_free` (status Ok, charged 0, capped) and `daily_cap_partial_then_rejected` (the name says rejected; the assertion is a charged amount of 0). Taxi debits skip the cap (`taxi_debit_skips_the_daily_cap`, `7ac51ad`).
 - Taxi debit needs a card owner and a one-time grant. `authorize_tap` is the holder. `bind_tap` is the admin, and only for an allowlisted driver. `stranger_signature_must_not_debit_a_card` and `ownerless_card_is_not_debitable_by_an_allowlisted_driver` pass (`7ac51ad`).
-- Gateway relay allowlist is `policyFromConfig` in `services/gateway/src/policy.ts`. FareEngine: `tap_seq`, `tap_batch`, `owner_block_card`, `owner_withdraw`, `ops_set_card_blocked`, `ops_set_validator_active`. TaxiTariff: `pay_trip`, `authorize_tap` (`bind_tap` is not sponsored). Settlement: `withdraw`, `withdraw_amount`. `pay_trip` over 200,000 metres or 7,200 wait seconds is refused by the relay only.
+- Gateway relay allowlist is `policyFromConfig` in `services/gateway/src/policy.ts`. FareEngine: `tap_seq`, `tap_batch`, `owner_block_card`, `owner_withdraw`, `ops_set_card_blocked`, `ops_set_validator_active`. TaxiTariff: `pay_trip`, `authorize_tap` (`bind_tap` is not sponsored). Settlement: `withdraw`, `withdraw_amount`. `pay_trip` over 200,000 metres or 7,200 wait seconds is refused by the relay and, on this branch, by TaxiTariff (`fd3c6bc`). The live wasm still has only the relay check.
 - Anchor does SEP-24 deposit and withdraw. `cashOutReady` in `services/anchor/src/cash.ts` allows the withdraw leg only when the Paystack key starts with `sk_test_` and `ISSUER_SECRET` matches `^S[A-Z2-7]{55}$`. No real cedis. Verify with: that function. Date checked: 29 Nov 2026.
 - Passkey onboarding, Web NFC (`apps/web/src/nfc.ts`), and the Network sheet (`apps/web/src/pages/DemoControl.tsx`, button label Network) are on `main`. The sheet does not top up. Try it links to `/wallet`.
-- `cargo test --workspace` on 29 Nov 2026: fare_engine 30 passed, settlement 11 passed, taxi_tariff 11 passed. `pnpm check` completed green on this branch the same day (typecheck, Vitest, eslint, Vite build). The Vite build warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
+- `cargo test --workspace` on 29 Nov 2026, before this branch: fare_engine 30 passed, settlement 11 passed, taxi_tariff 11 passed. On this branch, after contract `02`: fare_engine 32 passed, settlement 12 passed, taxi_tariff 13 passed. `pnpm check` was green the same day (format, those tests, typecheck, Vitest, eslint, Vite build). The Vite build warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
 - Canonical Testnet ids are in `README.md` and `apps/web/public/kwanpass.staging.json`. On 29 Nov 2026, `pnpm check:live` exited 0: the qns7 `kwanpass.staging.json` matched the README Canonical Testnet table (FareEngine `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR`). Verify with: `pnpm check:live`. The offline fixture `v1 fare engine id is a mismatch` fails when every id is treated as equal (`0 !== 1`) and passes for v1 id `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`. `pnpm check` does not run this command.
+- Contract `02`, taxi ceiling (`fd3c6bc`, 29 Nov 2026). `quote` and `pay_trip` above 200_000 metres or 7_200 wait seconds return `InvalidAmount` and do not debit. Test: `pay_trip_rejects_metres_or_wait_above_the_relay_cap`. The live README ids do not have this until a later redeploy.
+- Contract `02`, replay bound (`d3f8028`, 29 Nov 2026). `TapSeen` is temporary for `REPLAY_LEDGERS` (6 × 17_280). A read does not extend it. Test: `tap_seen_does_not_live_forever`. `PayRef` was put back on persistent storage after review: `pay_ref_dedups_past_the_replay_window`. `top_up_ref_credits_once_per_payment_ref` still passes. `duplicate_client_seq_never_double_charges` stayed green. `balance_spent_and_tap_seen_live_for_thirty_days` was renamed to `balance_and_spent_live_for_thirty_days`, and its snapshot file was removed. Other snapshot JSON was not committed. `cargo test` rewrites sequence numbers in those files, and the suite does not compare them.
+- Contract `02`, upgrade tests (`b2fc389`, 29 Nov 2026). `upgrade_is_admin_only` on TaxiTariff and Settlement. No timelock.
+- Contract `02`, gateway 502 (`c4c4693`, 29 Nov 2026). The response is `Upstream request failed.` when the upstream text has no whitelisted token, and only `Error(Contract|Auth|Context, …)` when it does. The test fixture is a real 56-character seed (`S` plus 55 characters in `A-Z2-7`), which the log redact matches. An earlier note that the fixture was 57 characters and missed the redact was wrong.
 
 ## Current
 
-Live id check is in. Next unit is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`). Do not start `02` until `01` is done or explicitly skipped in this file.
+Live id check is in. Next unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`).
+
+Contract `02` is done on this branch (`docs/contracts/02-contract-hardening.md`, `status: done`). This task was assigned `02` directly. `01`'s Testnet drive was not done here and was not marked skipped. Do not treat `02` as a reason to redeploy.
+
+`docs/architecture.md` still says the taxi contract has no metre or wait ceiling. That sentence is now stale. Scope allowed an architecture edit only if the upgrade rule changed. The upgrade rule did not change, so the file was left for `docs/contracts/03-docs-truth.md`.
 
 `pnpm check` is the offline local sensor. `pnpm check:live` is the qns7 id comparison and is not part of it. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
 
-`cargo test` rewrites FareEngine files under `contracts/fare_engine/test_snapshots/` and the suite still passes. That diff was reverted and is not part of this branch. Do not commit it unless a contract change is the point of the unit.
+`cargo test` rewrites files under `contracts/fare_engine/test_snapshots/` and now also touches taxi and settlement snapshots. The suite still passes. That diff was reverted and is not part of this branch. Do not commit it unless a contract change is the point of the unit. The replay-key change is the point of `d3f8028`, and the snapshot rewrite was still left out because it mixes the new TTL with nondeterministic `next_seq` values.
 
 ## Decisions
 
@@ -32,6 +40,11 @@ Live id check is in. Next unit is still `docs/contracts/01-sync-and-redeploy.md`
 - 2026-11-29 — Removed FareEngine entry points (`3d9f8f1`). Callers use `tap_seq`, `tap_batch`, and `top_up_ref`.
 - 2026-11-29 — GHS on fares and balances, KGHS on wallet, top-up, and transaction details (`0490a14`).
 - 2026-11-29 — `upgrade` is admin-only on all three live contracts, with no timelock. Documenting that for the pilot is the default in `docs/contracts/02-contract-hardening.md`. A timelock needs the owner.
+- 2026-11-29 — On-chain taxi ceilings match the relay: 200_000 metres and 7_200 wait seconds. No tighter number. The error is `InvalidAmount` (code 4), which the client already maps. A new error code would need a client regen, which contract `02` forbids. Live ids are unchanged.
+- 2026-11-29 — `TapSeen` lives `REPLAY_LEDGERS` = 6 × 17_280 ledgers (about six days at a 5-second ledger) in temporary storage. A read does not extend it. Inside the window a repeated `client_seq` does not charge. Past the window the same `client_seq` can charge again. The window is shorter than the 7-day instance TTL. `PayRef` stays persistent. Each ref is one real transfer, so the unbounded-storage concern is weak, and a temporary key would double-credit after the window. A read of `PayRef` does not extend its TTL. `pay_ref_dedups_past_the_replay_window` checks a repeat at `2 * REPLAY_LEDGERS`.
+- 2026-11-29 — Upgrade stays one admin call, no timelock. Trade-off, left for the lead: a timelock stops a stolen admin key from replacing wasm immediately, and it also delays a fix during the pilot. The contract says not to start a timelock unless the owner picks it. `upgrade_from_a_single_call_is_rejected` was not added. Sensor check, not left in the tree: with `require_admin` skipped in TaxiTariff `upgrade`, `upgrade_is_admin_only` failed (`Error(Context, InvalidAction)` instead of `Unauthorized`). The guard was restored and the test passed.
+- 2026-11-29 — Gateway 502 message is `Upstream request failed.` unless the upstream text contains `Error(Contract|Auth|Context, …)`. Then the message is only that token, so `explainError` can still map it. The log still redacts `S[A-Z2-7]{55}`. The test seed is 56 characters and matches that redact. The response does not include the rest of the upstream text.
+- 2026-11-29 — The over-ceiling taxi error stays `InvalidAmount` (code 4), the same code as a non-positive fare. `apps/web` has no `errors.ts`. It calls `explainError` from `packages/kwanpass-clients/src/errors.ts`. That function cannot map only the ceiling case without a new contract code, so the sentence was not changed. On scope `payment`, code 4 is the fare-engine cap sentence because that map is applied last.
 
 ## Dead ends
 
@@ -53,6 +66,18 @@ The repo is still private (`PLAN.md` §7). Making it public is his, before the i
 
 - `#47` is merged. Date: 29 Nov 2026 09:13:44 GMT. Merge commit `f8bd0fc98e90ed1f48f439e3e6d35a6838c16fc2` into `feat/render-deploy`. Verify with: `gh pr view 47 --repo dr-winner/KwanPass --json state,mergedAt,mergeCommit`. It carried the withdraw receipt fix (`6689bfa`) and did not change contract ids. Anchor-biz `dep-dc5upig473hc73b58aug` and web `dep-dc5upig473hc73b58b70` went live green at 09:14 Accra. Gateway and anchor platform were unchanged and healthy. Verify with: those deploy ids. No further redeploy is asked for in contract `01`.
 - `#34` is a draft audit against `main` at `0080fad` (`audit/state-of-project` @ `24701e1`). Its stranger-debit PoC is the passing test `stranger_signature_must_not_debit_a_card` (`7ac51ad`). Its cap PoC `cap_remainder_must_not_sell_a_full_ride` failed because a second tap charged 3.00 of a 5.00 fare. `main` adopted that charge (`260e879`) and made the following tap free. The draft is stale. Recommendation: close it without merging. Options: close it, or leave it unmerged as a record. No deadline impact if it stays unmerged. Verify with: `gh pr view 34 --repo dr-winner/KwanPass --json state,isDraft`. Date checked: 29 Nov 2026.
+- Contract `02` is not deployed. The README ids still run the old wasm: no taxi ceiling, and replay keys that persist until archived. A redeploy is the lead's call. This branch does not ask for one.
+- Timelock: not added. Options: leave admin-only (this branch), or a later change with `upgrade_from_a_single_call_is_rejected`. A timelock slows a bad upgrade and slows a fix. No effect on the 1 Dec 15:00 GMT freeze unless someone also redeploys, which this branch does not do.
+- Tap replay window: six ledger-days, then the same `client_seq` can charge again. `PayRef` is persistent, so the same payment ref does not credit again after that window. A longer tap window has to stay under the 7-day instance TTL.
+
+## Follow-ups
+
+Out of scope for the contract `02` review fixes. Not started. Date: 29 Nov 2026.
+
+- `services/gateway` pool watcher (`watcher.ts`).
+- `tap_batch` burn behaviour.
+- TaxiTariff `TapGrant` max amount.
+- `MAX_BATCH` is 37 on this branch, not 40. Each new `tap_batch` row reads a legacy persistent `TapSeen`, and 38 distinct bus taps are 401 footprint entries. The host cap is 400. The client constant in `packages/kwanpass-clients/src/offline.ts` matches. Docs that still say 40 (`docs/architecture.md`, `docs/DECISIONS.md`, `README.md`) are stale until contract `03`. After the persistent fallback is removed, the cap can return to 40.
 
 ## Corrections to the 29 Nov audit brief
 

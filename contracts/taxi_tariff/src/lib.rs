@@ -10,6 +10,10 @@ const PERSISTENT_BUMP: u32 = 30 * DAY_IN_LEDGERS;
 const PERSISTENT_THRESHOLD: u32 = PERSISTENT_BUMP - DAY_IN_LEDGERS;
 const INSTANCE_BUMP: u32 = 7 * DAY_IN_LEDGERS;
 const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
+/// Same ceilings as the gateway relay (`services/gateway/src/policy.ts`).
+/// A direct RPC caller must not price a longer trip than the relay would sponsor.
+const MAX_TRIP_METRES: u32 = 200_000;
+const MAX_TRIP_WAIT_SECS: u32 = 7_200;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -174,6 +178,9 @@ fn authorize_debit(env: &Env, driver: &Address, card: u64) {
 }
 
 fn load_fare(env: &Env, version: u32, mode: u32, metres: u32, wait_secs: u32) -> i128 {
+    if metres > MAX_TRIP_METRES || wait_secs > MAX_TRIP_WAIT_SECS {
+        fail(env, Error::InvalidAmount);
+    }
     let key = DataKey::Tariff(version, mode);
     let tariff: Tariff = env
         .storage()
