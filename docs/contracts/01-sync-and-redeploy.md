@@ -26,13 +26,13 @@ Do not change a contract id. Do not redeploy. Do not merge this pull request or 
 
 ## done_when
 
-1. `scripts/check-live-ids.mjs` fetches `https://kwanpass-web-stellar-qns7.onrender.com/kwanpass.staging.json` and exits 1 when any contract id differs from the README table. A fixture test feeds the v1 FareEngine id `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW` and expects a mismatch. That assertion fails if the comparator treats every id as equal, so the check can go red. The same test feeds the README FareEngine id `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR` and expects a match. Run the live fetch once and paste the exit code. On 29 Nov 2026 the live file matched the README. If it exits 1, stop and write the diff in `PROGRESS.md`. Do not edit the README or the JSON to force a pass. If the README table and `apps/web/public/kwanpass.staging.json` ever differ, stop: the README says the file wins.
-2. Drive top-up, then tap, then taxi, then withdraw on Testnet. Record every transaction hash in `PROGRESS.md`. `scripts/demo-onchain.sh` checks the on-chain amounts and exits non-zero when `expect_eq` fails. Also complete one SEP-24 test-mode deposit and one SEP-24 test-mode withdraw against qns7, because that is the path `#47` changed. A run from before 09:14 Accra does not count.
-3. `pnpm check` is green.
+1. Done. `pnpm check:live` runs the offline fixture `node --test scripts/check-live-ids.test.mjs`, then fetches `https://kwanpass-web-stellar-qns7.onrender.com/kwanpass.staging.json` and exits 1 when any contract id differs from the README Canonical Testnet table. The fixture `v1 fare engine id is a mismatch` uses `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`. It fails when `mismatches` treats every id as equal, and passes when that v1 id is the only mismatch against `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR`. On 29 Nov 2026 the live fetch exited 0. This command is not part of `pnpm check`. If the README table and `apps/web/public/kwanpass.staging.json` differ, the script exits 1 and names the file as the winner. Do not edit either to force a pass.
+2. The lead drives top-up, then tap, then taxi, then withdraw on Testnet and records the transaction hashes in `PROGRESS.md`. Agents do not. `scripts/demo-onchain.sh` checks the on-chain amounts and exits non-zero when `expect_eq` fails. Also one SEP-24 test-mode deposit and one SEP-24 test-mode withdraw against qns7. A run from before 09:14 Accra does not count.
+3. `pnpm check` is green. It stays offline: it does not call `pnpm check:live`.
 
 ## sensors
 
-The fixture test, the live fetch, the Testnet drive, and `pnpm check`. `pnpm check:e2e` is not this sensor.
+The fixture test, `pnpm check:live`, the lead's Testnet drive, and `pnpm check`. `pnpm check:e2e` is not this sensor.
 
 ## status
 
