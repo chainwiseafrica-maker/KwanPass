@@ -131,6 +131,8 @@ enum DataKey {
     PayRef(BytesN<32>),
     /// Scoped operations role (fraud desk). Added at the end so existing keys keep their encoding.
     Ops(Address),
+    /// Where ops may send this card's balance. The owner writes it, and only while the card is open.
+    Recovery(u64),
 }
 
 #[contractevent]
@@ -184,6 +186,17 @@ pub struct CardWithdraw {
     pub amount: i128,
 }
 
+/// Ops or admin moved the whole balance to the recovery address stored before the block.
+/// The caller does not choose `to`.
+#[contractevent]
+pub struct CardRefund {
+    #[topic]
+    pub card: u64,
+    pub to: Address,
+    pub by: Address,
+    pub amount: i128,
+}
+
 /// The admin granted or removed the scoped operations role.
 #[contractevent]
 pub struct OpsRoleSet {
@@ -229,9 +242,10 @@ fn bump_instance(env: &Env) {
         .extend_ttl(INSTANCE_THRESHOLD, INSTANCE_BUMP);
 }
 
-/// The scoped operations role: block or unblock cards and switch an already
-/// registered validator on or off. It cannot change fares, register a new
-/// validator, move an operator's revenue, bind cards or upgrade the contract.
+/// The scoped operations role: block or unblock cards, switch an already
+/// registered validator on or off, and refund a card to its pre-bound recovery
+/// address. It cannot change fares, register a new validator, bind a card,
+/// choose a refund destination, or upgrade the contract.
 fn require_ops(env: &Env, ops: &Address) {
     ops.require_auth();
     let key = DataKey::Ops(ops.clone());
@@ -258,6 +272,33 @@ fn require_admin(env: &Env, admin: &Address) {
     if admin != &stored {
         fail(env, Error::Unauthorized);
     }
+}
+
+/// Ops or the stored admin. One signature. `ops_refund` uses this so the
+/// caller cannot pass a destination.
+fn require_ops_or_admin(env: &Env, caller: &Address) {
+    caller.require_auth();
+    let admin: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .unwrap_or_else(|| fail(env, Error::Unauthorized));
+    if caller == &admin {
+        return;
+    }
+    let key = DataKey::Ops(caller.clone());
+    if env
+        .storage()
+        .persistent()
+        .get::<_, bool>(&key)
+        .unwrap_or(false)
+    {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        return;
+    }
+    fail(env, Error::Unauthorized);
 }
 
 fn cfg_of(env: &Env) -> FareCfg {
@@ -547,6 +588,17 @@ fn require_owner(env: &Env, owner: &Address, card: u64) {
     }
 }
 
+fn recovery_of(env: &Env, card: u64) -> Option<Address> {
+    let key = DataKey::Recovery(card);
+    let recovery: Option<Address> = env.storage().persistent().get(&key);
+    if recovery.is_some() {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+    recovery
+}
+
 fn credit_card(env: &Env, payer: &Address, card: u64, amount: i128) {
     if amount <= 0 {
         fail(env, Error::InvalidAmount);
@@ -753,11 +805,14 @@ impl FareEngine {
     }
 
     /// The holder moves stored value back to a wallet (refund, or the first
-    /// leg of a SEP-24 cash-out). Works on a blocked card on purpose: a lost
-    /// card's balance must be recoverable.
+    /// leg of a SEP-24 cash-out). A blocked card is refused: ops refunds the
+    /// whole balance to the recovery address stored before the block.
     pub fn owner_withdraw(env: Env, owner: Address, card: u64, to: Address, amount: i128) {
         require_owner(&env, &owner, card);
         bump_instance(&env);
+        if blocked(&env, card) {
+            fail(&env, Error::CardBlocked);
+        }
         if amount <= 0 {
             fail(&env, Error::InvalidAmount);
         }
@@ -769,6 +824,49 @@ impl FareEngine {
             &amount,
         );
         CardWithdraw { card, to, amount }.publish(&env);
+    }
+
+    /// The owner names the only address ops may refund this card to.
+    /// Rejected while the card is blocked, so a stolen passkey cannot retarget a freeze.
+    pub fn owner_set_recovery(env: Env, owner: Address, card: u64, recovery: Address) {
+        require_owner(&env, &owner, card);
+        bump_instance(&env);
+        if blocked(&env, card) {
+            fail(&env, Error::CardBlocked);
+        }
+        let key = DataKey::Recovery(card);
+        env.storage().persistent().set(&key, &recovery);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+
+    /// Send the card's whole balance to the recovery address the owner stored
+    /// before the block. Ops or admin. No destination argument. A missing
+    /// recovery address is `NotRegistered` (code 9, the same code as an unknown
+    /// validator). A zero balance, including a second call, is `InvalidAmount`.
+    pub fn ops_refund(env: Env, caller: Address, card: u64) {
+        require_ops_or_admin(&env, &caller);
+        bump_instance(&env);
+        let to = recovery_of(&env, card).unwrap_or_else(|| fail(&env, Error::NotRegistered));
+        let amount = read_bal(&env, card);
+        if amount <= 0 {
+            fail(&env, Error::InvalidAmount);
+        }
+        take_balance(&env, card, amount);
+        let sac: Address = env.storage().instance().get(&DataKey::Sac).unwrap();
+        TokenClient::new(&env, &sac).transfer(
+            &env.current_contract_address(),
+            MuxedAddress::from(to.clone()),
+            &amount,
+        );
+        CardRefund {
+            card,
+            to,
+            by: caller,
+            amount,
+        }
+        .publish(&env);
     }
 
     /// One online tap with the validator's idempotency key. A lost HTTP

@@ -914,7 +914,7 @@ fn only_the_bound_owner_can_block_or_withdraw() {
 }
 
 #[test]
-fn owner_blocks_a_lost_card_and_recovers_the_balance() {
+fn owner_blocks_a_lost_card_and_cannot_withdraw() {
     let env = Env::default();
     let world = world(&env);
     let owner = Address::generate(&env);
@@ -926,17 +926,15 @@ fn owner_blocks_a_lost_card_and_recovers_the_balance() {
         try_ride!(&world, &world.validator, 11, MODE_BUS, 1),
         Error::CardBlocked,
     );
-    // Balance is still recoverable from a blocked card.
-    world.fare.owner_withdraw(&owner, &11, &owner, &60_000_000);
-    assert_eq!(world.fare.balance(&11), 40_000_000);
-    let token = TokenClient::new(&env, &settlement_token(&world));
-    assert_eq!(token.balance(&owner), 60_000_000);
     assert_contract_err(
         world
             .fare
-            .try_owner_withdraw(&owner, &11, &owner, &50_000_000),
-        Error::InsufficientBalance,
+            .try_owner_withdraw(&owner, &11, &owner, &60_000_000),
+        Error::CardBlocked,
     );
+    assert_eq!(world.fare.balance(&11), 100_000_000);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&owner), 0);
 }
 
 fn settlement_token(world: &World) -> Address {
@@ -1189,12 +1187,6 @@ fn ops_refund_pays_the_prebound_recovery_once() {
     assert_eq!(world.fare.balance(&84), 80_000_000);
 
     world.fare.ops_refund(&ops, &84);
-    assert_eq!(world.fare.balance(&84), 0);
-    let token = TokenClient::new(&env, &settlement_token(&world));
-    assert_eq!(token.balance(&recovery), 80_000_000);
-    assert_eq!(token.balance(&first), 0);
-    assert_eq!(token.balance(&owner), 0);
-    assert_eq!(token.balance(&world.stranger), 0);
     let emitted = CardRefund {
         card: 84,
         to: recovery.clone(),
@@ -1207,6 +1199,12 @@ fn ops_refund_pays_the_prebound_recovery_once() {
         events.events().iter().any(|event| event == &emitted),
         "refund should emit CardRefund to the pre-bound recovery address"
     );
+    assert_eq!(world.fare.balance(&84), 0);
+    let token = TokenClient::new(&env, &settlement_token(&world));
+    assert_eq!(token.balance(&recovery), 80_000_000);
+    assert_eq!(token.balance(&first), 0);
+    assert_eq!(token.balance(&owner), 0);
+    assert_eq!(token.balance(&world.stranger), 0);
 
     assert_contract_err(world.fare.try_ops_refund(&ops, &84), Error::InvalidAmount);
     assert_eq!(world.fare.balance(&84), 0);
