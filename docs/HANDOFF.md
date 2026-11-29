@@ -28,7 +28,7 @@ You have this repo and nothing else. Do not ask the owner to resend a document. 
 
 ## Pick the next unit
 
-Open `docs/contracts/` in filename order. Work the first file whose first line is `status: todo`. Read `goal`, `scope`, `never`, and `done_when` before editing. If you cannot name the test that fails before the change, do not start. When the unit is finished, set `status: done` in that file and update `PROGRESS.md` in the same commit.
+Open `docs/contracts/` in filename order. Work the first file whose status is `todo`. Skip `docs/contracts/_TEMPLATE.md` (`status: template`). Read `goal`, `scope`, `never`, and `done_when` before editing. If you cannot name the test that fails before the change, do not start. When the unit is finished, set `status: done` in that file and update `PROGRESS.md` in the same commit.
 
 The current order is `01-sync-and-redeploy.md`, then `02`, `03`, `04`, `05`.
 

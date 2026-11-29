@@ -14,7 +14,7 @@ Read `PROGRESS.md` first. Update it last.
 
 ## Read next
 
-Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: `docs/contracts/` in filename order, `status` at the top. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
+Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next unit: the first `docs/contracts/*.md` in filename order whose status is `todo`. Skip `status: template`. What exists: `docs/architecture.md` and `README.md`. Tests: `tests/README.md`.
 
 ## Never touch
 
