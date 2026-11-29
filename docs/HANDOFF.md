@@ -52,11 +52,9 @@ Do not cut: the three live contracts, the gateway relay, the passkey wallet and 
 
 ## Who decides
 
-Dr Winner decides only: making the repo public, the buildathon submission, mainnet and real funds, a change to the core idea or track, and spending.
+Dr Winner decides only: making the repo public, the buildathon submission or any public post under his name, mainnet or real funds, changing the core idea or track, spending real money, private keys not provided for Testnet, and irreversible repo actions (force-push of shared history, deleting repos). Everything else that can be reversed is the lead's decision.
 
-Stella Hack, the lead and the owner's delegate, decides and triggers the qns7 Render redeploy and any merge into `feat/render-deploy`, including `#47`.
-
-Agents prepare and verify, and they decide other reversible work inside a contract's `scope`. An agent does not redeploy, and does not merge into `feat/render-deploy`, unless the contract it is executing explicitly says so. Contract `01` stops before those two steps.
+Stella Hack is the lead, the owner's delegate. An agent does not redeploy qns7 or merge into `feat/render-deploy` unless the contract it is on says the lead has gated that step.
 
 ## How to ask
 
