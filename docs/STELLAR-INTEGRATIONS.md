@@ -63,7 +63,7 @@ Env files live outside git in `/workspace/kwanpass-secrets/` (gateway.env, chann
 | device enrol: account / register_validator | `1e4bd41e…87a59dd` / `f215b6e46b3f52d0b148ddec1092643eb5bb879b0886e6c5131fe8a286279590` |
 | browser validator tap_seq (device key, sponsored) | `31de01016a530b12542b80b9c0a9594630c0b09b904149f44bc5e3af6312b654` |
 
-Anchor: SEP-10 signing key `GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U`, distribution `GCZY4WHQRFIB7MRBAGKSSH6JIP4OEWKSPOZMPO7CY6IKD3C2E27ZU4VA` (10,000 KGHS float).
+Anchor: SEP-10 signing key `GBRG2RFHCT6XPAE62RJMBOEKSS6JL2PMWTV2AM5NHXBVI2HBK34R722U`, distribution `GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X` (trusts `KGHS:GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC`).
 
 
 ## Update: Stellar-native by default, exactly-once payout, deploy kit
