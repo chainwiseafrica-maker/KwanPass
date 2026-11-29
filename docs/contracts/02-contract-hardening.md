@@ -1,4 +1,4 @@
-status: todo
+status: done
 
 # 02 — Contract hardening
 
@@ -34,4 +34,4 @@ Do not change a deployed contract id. Do not redeploy. An on-chain bound does no
 
 ## status
 
-todo
+done
