@@ -18,7 +18,7 @@ anchor_asset = "GHS"
 display_decimals = 2
 name = "KwanPass Cedi (test)"
 desc = "Transit stored value, 1 KGHS = GHS 1. Testnet only."
-redemption_instructions = "__REDEMPTION_INSTRUCTIONS__"
+redemption_instructions = "Withdraw KGHS to mobile money through SEP-24. Paystack test mode does not move real cedis."
 
 [DOCUMENTATION]
 ORG_NAME = "KwanPass (test)"
