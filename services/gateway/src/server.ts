@@ -111,6 +111,14 @@ async function readJson(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   }
 }
 
+const UPSTREAM_FIXED = "Upstream request failed.";
+const UPSTREAM_TOKEN = /Error\((Contract|Auth|Context), [#A-Za-z0-9]+\)/;
+
+/** Fixed 502 text, or only the first whitelisted host token from the upstream message. */
+function publicUpstreamMessage(raw: string): string {
+  return raw.match(UPSTREAM_TOKEN)?.[0] ?? UPSTREAM_FIXED;
+}
+
 function send(res: ServerResponse, status: number, body: unknown, origin?: string): void {
   const headers: Record<string, string> = { "content-type": "application/json", "cache-control": "no-store" };
   if (origin) {
@@ -430,7 +438,7 @@ export function createGateway(deps: GatewayDeps): Server {
       if (e instanceof z.ZodError) return send(res, 400, { success: false, error: "BAD_REQUEST", message: e.issues[0]?.message ?? "Bad request." }, origin);
       const message = e instanceof Error ? e.message : String(e);
       log("gateway_error", { message: message.replace(/S[A-Z2-7]{55}/g, "S***") });
-      send(res, 502, { success: false, error: "UPSTREAM", message: "Upstream request failed." }, origin);
+      send(res, 502, { success: false, error: "UPSTREAM", message: publicUpstreamMessage(message) }, origin);
     }
   });
 }

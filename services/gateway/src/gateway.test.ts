@@ -343,8 +343,9 @@ describe("validator self-enrolment (W-02, W-21)", () => {
 });
 
 describe("upstream errors", () => {
-  it("upstream_errors_are_not_echoed", async () => {
-    const secret = "secret-upstream-detail SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const seed = `S${"A".repeat(55)}`;
+  async function failUpstream(message: string) {
+    const logs: string[] = [];
     const server = createGateway({
       rpcUrl: "http://127.0.0.1:9",
       networkPassphrase: "x",
@@ -352,10 +353,10 @@ describe("upstream errors", () => {
       fareEngine: cfg.fareEngine,
       policy,
       wasmOf: noWasm,
-      submitter: { submit: async () => { throw new Error(secret); } },
+      submitter: { submit: async () => { throw new Error(message); } },
       allowedOrigins: [],
       kghs: { code: "KGHS", issuer: Keypair.random().publicKey() },
-      log: () => undefined,
+      log: (_event, data) => logs.push(JSON.stringify(data)),
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const { port } = server.address() as AddressInfo;
@@ -364,12 +365,30 @@ describe("upstream errors", () => {
       body: JSON.stringify({ func: invokeFunc(cfg.fareEngine, "tap_seq") }),
     });
     const body = (await res.json()) as { error?: string; message?: string };
-    const text = JSON.stringify(body);
-    expect(res.status).toBe(502);
-    expect(body.error).toBe("UPSTREAM");
-    expect(body.message).toBe("Upstream request failed.");
-    expect(text).not.toContain("secret-upstream-detail");
-    expect(text).not.toContain("SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     server.close();
+    return { status: res.status, body, text: JSON.stringify(body), logs: logs.join("\n") };
+  }
+
+  it("upstream_errors_are_not_echoed", async () => {
+    expect(seed).toMatch(/^S[A-Z2-7]{55}$/);
+    expect(seed).toHaveLength(56);
+    const upstream = `secret-upstream-detail ${seed} Error(Contract, #4) tail`;
+    const got = await failUpstream(upstream);
+    expect(got.status).toBe(502);
+    expect(got.body.error).toBe("UPSTREAM");
+    expect(got.body.message).toBe("Error(Contract, #4)");
+    expect(got.text).not.toContain(seed);
+    expect(got.text).not.toContain("secret-upstream-detail");
+    expect(got.logs).not.toContain(seed);
+    expect(got.logs).toContain("S***");
+  });
+
+  it("upstream_errors_without_a_token_use_the_fixed_string", async () => {
+    const got = await failUpstream(`secret-upstream-detail ${seed} and nothing else`);
+    expect(got.status).toBe(502);
+    expect(got.body.error).toBe("UPSTREAM");
+    expect(got.body.message).toBe("Upstream request failed.");
+    expect(got.text).not.toContain(seed);
+    expect(got.text).not.toContain("secret-upstream-detail");
   });
 });
