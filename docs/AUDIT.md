@@ -78,6 +78,8 @@ Relay allowlist (`services/gateway/src/policy.ts` lines 117–119): FareEngine `
 
 ### Live wasm versus this tree
 
+The table below is what this audit read at ledger `5992373`. Later the same day FareEngine and TaxiTariff were upgraded in place. The installed hashes now match the tree. See `README.md`.
+
 Soroban RPC `getLedgerEntries` at ledger `5992373` returned the instance wasm hashes. They match the README line blamed to `e046d64` at 06:33 UTC on 29 Nov 2026:
 
 | Contract | Wasm | Matches README | `liveUntilLedgerSeq` |
