@@ -44,6 +44,7 @@ Contract `02` is done on this branch (`docs/contracts/02-contract-hardening.md`,
 - 2026-11-29 — `TapSeen` lives `REPLAY_LEDGERS` = 6 × 17_280 ledgers (about six days at a 5-second ledger) in temporary storage. A read does not extend it. Inside the window a repeated `client_seq` does not charge. Past the window the same `client_seq` can charge again. The window is shorter than the 7-day instance TTL. `PayRef` stays persistent. Each ref is one real transfer, so the unbounded-storage concern is weak, and a temporary key would double-credit after the window. A read of `PayRef` does not extend its TTL. `pay_ref_dedups_past_the_replay_window` checks a repeat at `2 * REPLAY_LEDGERS`.
 - 2026-11-29 — Upgrade stays one admin call, no timelock. Trade-off, left for the lead: a timelock stops a stolen admin key from replacing wasm immediately, and it also delays a fix during the pilot. The contract says not to start a timelock unless the owner picks it. `upgrade_from_a_single_call_is_rejected` was not added. Sensor check, not left in the tree: with `require_admin` skipped in TaxiTariff `upgrade`, `upgrade_is_admin_only` failed (`Error(Context, InvalidAction)` instead of `Unauthorized`). The guard was restored and the test passed.
 - 2026-11-29 — Gateway 502 message is `Upstream request failed.` unless the upstream text contains `Error(Contract|Auth|Context, …)`. Then the message is only that token, so `explainError` can still map it. The log still redacts `S[A-Z2-7]{55}`. The test seed is 56 characters and matches that redact. The response does not include the rest of the upstream text.
+- 2026-11-29 — The over-ceiling taxi error stays `InvalidAmount` (code 4), the same code as a non-positive fare. `apps/web` has no `errors.ts`. It calls `explainError` from `packages/kwanpass-clients/src/errors.ts`. That function cannot map only the ceiling case without a new contract code, so the sentence was not changed. On scope `payment`, code 4 is the fare-engine cap sentence because that map is applied last.
 
 ## Dead ends
 
@@ -68,6 +69,14 @@ The repo is still private (`PLAN.md` §7). Making it public is his, before the i
 - Contract `02` is not deployed. The README ids still run the old wasm: no taxi ceiling, and replay keys that persist until archived. A redeploy is the lead's call. This branch does not ask for one.
 - Timelock: not added. Options: leave admin-only (this branch), or a later change with `upgrade_from_a_single_call_is_rejected`. A timelock slows a bad upgrade and slows a fix. No effect on the 1 Dec 15:00 GMT freeze unless someone also redeploys, which this branch does not do.
 - Tap replay window: six ledger-days, then the same `client_seq` can charge again. `PayRef` is persistent, so the same payment ref does not credit again after that window. A longer tap window has to stay under the 7-day instance TTL.
+
+## Follow-ups
+
+Out of scope for the contract `02` review fixes. Not started. Date: 29 Nov 2026.
+
+- `services/gateway` pool watcher (`watcher.ts`).
+- `tap_batch` burn behaviour.
+- TaxiTariff `TapGrant` max amount.
 
 ## Corrections to the 29 Nov audit brief
 
