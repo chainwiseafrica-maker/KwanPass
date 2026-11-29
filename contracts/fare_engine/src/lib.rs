@@ -694,12 +694,11 @@ impl FareEngine {
         .publish(&env);
     }
 
-    /// Idempotent top-up for `REPLAY_LEDGERS` ledgers. `payment_ref` is sha256
-    /// of the PSP / anchor / agent receipt id. A second call inside that
-    /// window moves nothing and returns false. The key is temporary and a
-    /// read does not extend it, so a validator or payer cannot grow storage
-    /// without a bound. After the window the entry is gone and the same ref
-    /// can credit again.
+    /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
+    /// receipt id. Every ref is backed by a real transfer, so the key stays
+    /// persistent: a temporary key would let the same ref credit again after
+    /// `REPLAY_LEDGERS`. A second call moves nothing and returns false. A read
+    /// does not extend the TTL.
     pub fn top_up_ref(
         env: Env,
         payer: Address,
@@ -710,14 +709,14 @@ impl FareEngine {
         payer.require_auth();
         bump_instance(&env);
         let key = DataKey::PayRef(payment_ref);
-        if env.storage().temporary().has(&key) {
+        if env.storage().persistent().has(&key) {
             return false;
         }
         credit_card(&env, &payer, card, amount);
-        env.storage().temporary().set(&key, &card);
+        env.storage().persistent().set(&key, &card);
         env.storage()
-            .temporary()
-            .extend_ttl(&key, REPLAY_LEDGERS, REPLAY_LEDGERS);
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
         true
     }
 

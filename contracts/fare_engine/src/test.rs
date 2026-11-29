@@ -844,10 +844,10 @@ fn top_up_ref_rejects_non_positive_amounts() {
     assert!(world.fare.top_up_ref(&world.payer, &7, &1, &pref(&env, 3)));
 }
 
-/// A payment ref credits once inside the window. Past the window the entry
-/// does not have to be kept, so the same ref can credit again.
+/// A payment ref is one real transfer. The same ref still does not credit
+/// again far past the tap replay window.
 #[test]
-fn pay_ref_does_not_live_forever() {
+fn pay_ref_dedups_past_the_replay_window() {
     let env = Env::default();
     let world = world(&env);
     let reference = pref(&env, 9);
@@ -861,18 +861,11 @@ fn pay_ref_does_not_live_forever() {
     let written_at = env.ledger().sequence();
 
     env.ledger()
-        .set_sequence_number(written_at + REPLAY_LEDGERS);
+        .set_sequence_number(written_at + REPLAY_LEDGERS * 2);
     assert!(!world
         .fare
-        .top_up_ref(&world.payer, &70, &25_000_000, &reference));
-    assert_eq!(world.fare.balance(&70), 100_000_000);
-
-    env.ledger()
-        .set_sequence_number(written_at + REPLAY_LEDGERS + 1);
-    assert!(world
-        .fare
         .top_up_ref(&world.payer, &70, &40_000_000, &reference));
-    assert_eq!(world.fare.balance(&70), 140_000_000);
+    assert_eq!(world.fare.balance(&70), 100_000_000);
 }
 
 #[test]
