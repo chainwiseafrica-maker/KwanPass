@@ -39,7 +39,7 @@ Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-tes
 
 ## Top up
 
-The rider creates a passkey smart account. The gateway deploys only the wasm hashes in `services/gateway/src/main.ts`, then `bind_card` attaches a card id. The gateway, acting as the SEP-24 wallet, opens a deposit with memo id equal to the card. The anchor's interactive page takes Paystack test mode (`services/anchor`, `sk_test_` only for the withdraw leg in `cashOutReady`). Paystack does not move cedis. The anchor pays KGHS on Testnet. The gateway pool watcher credits the card once with `FareEngine.top_up_ref`. The same payment ref does not credit again (`top_up_ref_credits_once_per_payment_ref`).
+The rider creates a passkey smart account. The gateway deploys only the wasm hashes in `services/gateway/src/main.ts`, then `bind_card` attaches a card id. The gateway, acting as the SEP-24 wallet, opens a deposit with memo id equal to the card. The anchor's interactive page uses Paystack test mode. `cashOutReady` in `services/anchor/src/cash.ts` turns the withdraw leg on only when the Paystack key starts with `sk_test_` and `ISSUER_SECRET` matches `^S[A-Z2-7]{55}$`. Paystack does not move cedis. The anchor pays KGHS on Testnet. The gateway pool watcher credits the card once with `FareEngine.top_up_ref`. The same payment ref does not credit again (`top_up_ref_credits_once_per_payment_ref`).
 
 ## Tap
 
@@ -53,7 +53,7 @@ Bus is a flat fare. Train is half inside 60 minutes of a bus tap on that card, m
 
 ## Withdraw
 
-The driver or operator calls Settlement `withdraw` or `withdraw_amount`. Both are on the relay allowlist. The SEP-24 withdraw page is on the anchor, Paystack test mode, and does not send real cedis. Pull request `#47` is the deploy-branch sync for the receipt fix on that path. See `docs/contracts/01-sync-and-redeploy.md`.
+The driver or operator calls Settlement `withdraw` or `withdraw_amount`. Both are on the relay allowlist. The SEP-24 withdraw page is on the anchor. It runs only when `cashOutReady` is true: a Paystack key that starts with `sk_test_`, and an `ISSUER_SECRET` that matches `^S[A-Z2-7]{55}$`. It does not send real cedis. The receipt fix for that path landed with `#47`. See `docs/contracts/01-sync-and-redeploy.md`.
 
 ## Upgrade
 
