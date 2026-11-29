@@ -86,6 +86,15 @@ fn non_admin_cannot_set_tariff() {
 }
 
 #[test]
+fn upgrade_is_admin_only() {
+    let env = Env::default();
+    let (taxi, _admin) = client(&env);
+    let stranger = Address::generate(&env);
+    let fake = BytesN::from_array(&env, &[9; 32]);
+    assert_contract_err(taxi.try_upgrade(&stranger, &fake), Error::Unauthorized);
+}
+
+#[test]
 fn negative_tariff_is_rejected() {
     let env = Env::default();
     let (taxi, admin) = client(&env);

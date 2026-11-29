@@ -377,3 +377,14 @@ fn pending_balance_ttl_is_extended() {
         assert!(ttl >= PERSISTENT_THRESHOLD);
     });
 }
+
+#[test]
+fn upgrade_is_admin_only() {
+    let env = Env::default();
+    let world = world(&env);
+    let fake = BytesN::from_array(&env, &[9; 32]);
+    assert_contract_err(
+        world.client.try_upgrade(&world.driver, &fake),
+        Error::Unauthorized,
+    );
+}
