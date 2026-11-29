@@ -1,6 +1,6 @@
 # Progress
 
-State of `main` at `15e78da` on 29 Nov 2026 (merge of the handoff kit, pull request `#48`). Checked against the tree, `gh pr view 47`, and a live read of the qns7 URLs earlier the same day. This branch only corrects the kit. It does not change product behaviour.
+State of `main` at `cfd794a` on 29 Nov 2026 (merge of pull request `#49`). The live id check is on this branch. The Testnet drive in contract `01` is still the lead's.
 
 Status lines below carry a date and a `verify with:` command. The lead updates the line when the fact changes.
 
@@ -13,13 +13,13 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 - Anchor does SEP-24 deposit and withdraw. `cashOutReady` in `services/anchor/src/cash.ts` allows the withdraw leg only when the Paystack key starts with `sk_test_` and `ISSUER_SECRET` matches `^S[A-Z2-7]{55}$`. No real cedis. Verify with: that function. Date checked: 29 Nov 2026.
 - Passkey onboarding, Web NFC (`apps/web/src/nfc.ts`), and the Network sheet (`apps/web/src/pages/DemoControl.tsx`, button label Network) are on `main`. The sheet does not top up. Try it links to `/wallet`.
 - `cargo test --workspace` on 29 Nov 2026: fare_engine 30 passed, settlement 11 passed, taxi_tariff 11 passed. `pnpm check` completed green on this branch the same day (typecheck, Vitest, eslint, Vite build). The Vite build warns that the Stellar SDK chunk is over 500 kB. That warning does not fail the command.
-- Canonical Testnet ids are in `README.md` and `apps/web/public/kwanpass.staging.json`. On 29 Nov 2026, `https://kwanpass-web-stellar-qns7.onrender.com/kwanpass.staging.json` matched those ids. Gateway health at `https://kwanpass-gateway-qns7.onrender.com/api/health` returned `ok`, `relay`, `bind`, `issue`, `opsEnrol`, and `sep24` true, and the same `simSource` as the staging file. Health does not include contract ids.
+- Canonical Testnet ids are in `README.md` and `apps/web/public/kwanpass.staging.json`. On 29 Nov 2026, `pnpm check:live` exited 0: the qns7 `kwanpass.staging.json` matched the README Canonical Testnet table (FareEngine `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR`). Verify with: `pnpm check:live`. The offline fixture `v1 fare engine id is a mismatch` fails when every id is treated as equal (`0 !== 1`) and passes for v1 id `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW`. `pnpm check` does not run this command.
 
 ## Current
 
-Handoff fixes after `#48`. Next unit is `docs/contracts/01-sync-and-redeploy.md` (`status: todo`). Skip `docs/contracts/_TEMPLATE.md` (`status: template`). Do not start `02` until `01` is done or explicitly skipped in this file. The remaining work in `01` is `scripts/check-live-ids.mjs` (it must be able to go red on the v1 FareEngine id) and a Testnet top-up, tap, taxi, and withdraw with hashes recorded here.
+Live id check is in. Next unit is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`). Do not start `02` until `01` is done or explicitly skipped in this file.
 
-`pnpm check` is the local sensor. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
+`pnpm check` is the offline local sensor. `pnpm check:live` is the qns7 id comparison and is not part of it. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
 
 `cargo test` rewrites FareEngine files under `contracts/fare_engine/test_snapshots/` and the suite still passes. That diff was reverted and is not part of this branch. Do not commit it unless a contract change is the point of the unit.
 
