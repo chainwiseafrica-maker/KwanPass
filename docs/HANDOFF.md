@@ -22,7 +22,7 @@ You have this repo and nothing else. Do not ask the owner to resend a document. 
    pnpm --filter @kwanpass/gateway dev
    ```
 
-   Put those values in a gitignored `.env` or in `ENV_FILES`. Copy names from `.env.example`. Public contract ids are already in `apps/web/public/kwanpass.staging.json` and the README table. The Channels key is not in the repo. The live gateway already has one. Do not invent it and do not copy it into git.
+   Put those values in a gitignored `.env` or in `ENV_FILES`. `CHANNELS_BASE_URL`, `CHANNELS_API_KEY`, and `SIM_SOURCE` are named in `deploy/.env.example`. The root `.env.example` is the Testnet identity template, not the gateway one. Public contract ids are already in `apps/web/public/kwanpass.staging.json` and the README table. The Channels key is not in the repo. The live gateway already has one. Do not invent it and do not copy it into git.
 6. Throwaway Testnet keys come from Friendbot, not from a committed file. `scripts/testnet-setup.sh` runs `stellar keys generate` and `stellar keys fund` (Friendbot via the Stellar CLI) into `.stellar-cli/`, which `.gitignore` covers. It writes public ids to `.env.testnet`. `.gitignore` ignores `.env` and `.env.*` except `.env.example`, so `.env.testnet` stays local. Never prefix a secret with `VITE_`. `scripts/demo-onchain.sh` is the Testnet round trip (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It reads `.env.testnet` and prints transaction hashes, not seeds.
 7. If `pnpm check` is green, open `docs/contracts/01-sync-and-redeploy.md`. Prepare and verify what that file assigns to an agent. Do not merge `#47`. Do not redeploy qns7. Stella Hack gates both.
 
