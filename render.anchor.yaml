@@ -162,6 +162,8 @@ services:
         value: https://horizon-testnet.stellar.org
       - key: KGHS_ISSUER
         value: GCVBIQXSYXCZIHB42V6EOIIFRJXF4YKFX7EL2B2HTKQUOZIIZNM4APBC
+      - key: DISTRIBUTION_ACCOUNT
+        value: GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X
       - key: PLATFORM_HOST
         fromService:
           name: kwanpass-anchor

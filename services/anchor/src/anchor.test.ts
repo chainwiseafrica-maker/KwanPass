@@ -477,7 +477,7 @@ describe("SEP-24 interactive withdraw", () => {
     const server = createAnchorServer({
       ...deps({ status: "ongoing", amount: 0 }).d,
       platform: {
-        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdraw", status: "incomplete", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdrawal", status: "incomplete", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
         rpc: async () => ({}),
       } as never,
       publicUrl: "http://localhost",
@@ -507,29 +507,17 @@ describe("SEP-24 interactive withdraw", () => {
     }
   });
 
-  it("burns KGHS, calls the mocked Paystack test transfer, then updates the transaction", async () => {
+  it("renders the withdraw form for a withdrawal transaction", async () => {
     const { createAnchorServer } = await import("./server.js");
     const { signJwt } = await import("./jwt.js");
-    const trace: string[] = [];
-    const treasury = memoryTreasury(500_000_000n);
-    const originalBurn = treasury.burn.bind(treasury);
-    treasury.burn = async (stroops, ref) => {
-      trace.push("burn");
-      return originalBurn(stroops, ref);
-    };
-    const rpc: string[] = [];
     const server = createAnchorServer({
       ...deps({ status: "ongoing", amount: 0 }).d,
       platform: {
-        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdraw", status: "pending_user_transfer_start", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
-        rpc: async (method: string) => {
-          rpc.push(method);
-          trace.push(method);
-          return {};
-        },
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "withdrawal", status: "incomplete", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
+        rpc: async () => ({}),
       } as never,
-      paystack: testPaystack(trace),
-      treasury,
+      treasury: memoryTreasury(0n),
+      distributionAccount: "GDIST",
       publicUrl: "http://localhost",
       interactiveJwtSecret: SECRET,
       callbackSecret: SECRET,
@@ -547,20 +535,66 @@ describe("SEP-24 interactive withdraw", () => {
       const html = await page.text();
       expect(page.status).toBe(200);
       expect(html).toContain("Withdraw to mobile money");
-      expect(html).toContain("0551234987");
-      expect(html).toContain("No real cedis move");
-      const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+      expect(html).not.toContain("Only deposits are handled on this page.");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("asks the wallet to pay the distribution account and does not burn yet", async () => {
+    const { createAnchorServer } = await import("./server.js");
+    const { signJwt } = await import("./jwt.js");
+    const rpc: { method: string; params: Record<string, unknown> }[] = [];
+    let burns = 0;
+    const treasury = memoryTreasury(0n);
+    treasury.burn = async () => {
+      burns += 1;
+      return "burn-hash";
+    };
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({ id: "8f8097ab-c781-4118-8d71-46ff996acdfd", sep: "24", kind: "withdrawal", status: "incomplete", amount_in: { amount: "10.00", asset: "iso4217:GHS" } }),
+        rpc: async (method: string, params: Record<string, unknown>) => {
+          rpc.push({ method, params });
+          return {};
+        },
+      } as never,
+      treasury,
+      distributionAccount: "GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X",
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+      withdrawEnabled: true,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const session = signJwt(SECRET, { sub: "8f8097ab-c781-4118-8d71-46ff996acdfd", aud: "kwanpass-sep24-session" }, 60);
       const res = await fetch(`${base}/sep24/withdraw`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ session, phone: "0551234987", provider: "MTN" }),
       });
-      const body = (await res.json()) as { burnHash: string; transferCode: string; supply: string };
+      const body = (await res.json()) as { memo?: string; message?: string; destination_account?: string };
       expect(res.status).toBe(200);
-      expect(body).toMatchObject({ burnHash: "burn-hash", transferCode: "TRF_test", supply: "400000000" });
-      expect(treasury.supplyNow()).toBe(400_000_000n);
-      expect(trace).toEqual(["burn", "recipient", "transfer", "notify_onchain_funds_received", "notify_offchain_funds_sent"]);
-      expect(rpc).toEqual(["notify_onchain_funds_received", "notify_offchain_funds_sent"]);
+      expect(burns).toBe(0);
+      expect(rpc).toHaveLength(1);
+      expect(rpc[0]?.method).toBe("request_onchain_funds");
+      expect(rpc[0]?.params).toMatchObject({
+        transaction_id: "8f8097ab-c781-4118-8d71-46ff996acdfd",
+        amount_in: { amount: "10.00", asset: "stellar:KGHS:G" },
+        amount_out: { amount: "10.00", asset: "iso4217:GHS" },
+        fee_details: { total: "0", asset: "stellar:KGHS:G" },
+        destination_account: "GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X",
+        memo_type: "id",
+      });
+      expect(rpc[0]?.params.memo).toBe(body.memo);
+      expect(String(body.message)).toMatch(/wallet/i);
+      expect(body.destination_account).toBe("GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X");
     } finally {
       server.close();
     }
