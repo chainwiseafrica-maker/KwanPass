@@ -519,6 +519,28 @@ fn tap_seen_does_not_live_forever() {
     assert_eq!(world.fare.balance(&64), 400_000_000);
 }
 
+/// A TapSeen written by the previous wasm is persistent. A later call must
+/// still treat that seq as a duplicate, without extending the old key.
+#[test]
+fn legacy_persistent_tap_seen_is_a_duplicate() {
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 66, 200_000_000);
+    let seq = 81_u64;
+    let validator = world.validator.clone();
+    env.as_contract(&world.fare.address, || {
+        env.storage()
+            .persistent()
+            .set(&DataKey::TapSeen(validator, seq), &true);
+    });
+    let again = world
+        .fare
+        .tap_seq(&world.validator, &66, &MODE_BUS, &1, &seq);
+    assert_eq!(again.status, TapStatus::Duplicate);
+    assert_eq!(again.charged, 0);
+    assert_eq!(world.fare.balance(&66), 200_000_000);
+}
+
 #[test]
 fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
     let env = Env::default();

@@ -463,10 +463,11 @@ fn active_validator(env: &Env, validator: &Address) -> ValidatorReg {
 }
 
 fn tap_was_seen(env: &Env, validator: &Address, seq: u64) -> bool {
+    let key = DataKey::TapSeen(validator.clone(), seq);
     // A read must not extend the TTL. Doing so lets one retry keep the key forever.
-    env.storage()
-        .temporary()
-        .has(&DataKey::TapSeen(validator.clone(), seq))
+    // TODO(after 2026-12-07): remove the persistent fallback in a later upgrade.
+    // Keys written before this change are persistent. `has` does not bump them.
+    env.storage().temporary().has(&key) || env.storage().persistent().has(&key)
 }
 
 fn remember_tap(env: &Env, validator: &Address, seq: u64) {
