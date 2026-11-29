@@ -37,6 +37,11 @@ export class DepositStore {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS deposits_tx ON deposits(transaction_id);`);
+    this.db.exec(`CREATE TABLE IF NOT EXISTS chain_payments (
+      reference TEXT PRIMARY KEY,
+      hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );`);
     for (const col of ["pay_hash TEXT", "pay_xdr TEXT", "pay_max_time INTEGER"]) {
       try {
         this.db.exec(`ALTER TABLE deposits ADD COLUMN ${col}`);
@@ -72,6 +77,16 @@ export class DepositStore {
 
   savePayment(reference: string, p: { hash: string; xdr: string; maxTime: number }): void {
     this.db.prepare("UPDATE deposits SET pay_hash = ?, pay_xdr = ?, pay_max_time = ?, updated_at = ? WHERE reference = ?").run(p.hash, p.xdr, p.maxTime, Date.now(), reference);
+  }
+
+  /** A mint or burn that already landed. A repeat of the reference must not pay again. */
+  rememberChainPayment(reference: string, hash: string): void {
+    this.db.prepare("INSERT INTO chain_payments (reference, hash, created_at) VALUES (?, ?, ?) ON CONFLICT(reference) DO NOTHING").run(reference, hash, Date.now());
+  }
+
+  chainPayment(reference: string): string | undefined {
+    const row = this.db.prepare("SELECT hash FROM chain_payments WHERE reference = ?").get(reference) as { hash: string } | undefined;
+    return row?.hash;
   }
 
   clearPayment(reference: string): void {

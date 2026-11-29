@@ -60,19 +60,9 @@ fi
 set -a; . "$ANCHOR_SECRETS"; set +a
 mkdir -p config/generated
 export KGHS_ISSUER DISTRIBUTION_ACCOUNT SEP10_ACCOUNT ANCHOR_URL
-# Same rule as cashOutReady in services/anchor/src/cash.ts.
-withdraw_enabled=false
-redemption='KGHS is spent on fares. Mobile-money cash-out stays off until a Paystack test key and the issuer key are configured.'
-if [[ "${PAYSTACK_SECRET_KEY:-}" == sk_test_* ]] && [[ "${ISSUER_SECRET:-}" =~ ^S[A-Z2-7]{55}$ ]]; then
-  withdraw_enabled=true
-  redemption='Withdraw KGHS to mobile money through SEP-24. Paystack test mode does not move real cedis.'
-fi
+# Withdraw stays enabled in the asset config. anchor-biz refuses the page when cashOutReady is false.
 envsubst < config/assets.yaml.template > config/generated/assets.yaml
 envsubst < config/stellar.toml.template > config/generated/stellar.toml
-sed -i \
-  -e "s|__WITHDRAW_ENABLED__|${withdraw_enabled}|g" \
-  -e "s|__REDEMPTION_INSTRUCTIONS__|${redemption}|g" \
-  config/generated/assets.yaml config/generated/stellar.toml
 ${DOCKER:-docker} compose -f docker-compose.yaml ${COMPOSE_OVERRIDE:+-f $COMPOSE_OVERRIDE} up -d
 echo "SEP server:   $ANCHOR_URL  (stellar.toml at /.well-known/stellar.toml)"
 echo "Platform API: http://127.0.0.1:8085 (private)"
