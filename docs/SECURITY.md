@@ -50,7 +50,9 @@ The gateway (`services/gateway`) holds the admin key and the pool key. The brows
 
 ## Custodial model
 
-Loading a card is stored value. FareEngine's internal balance is the spendable record. The SAC tokens move from the payer to FareEngine on `top_up`, from FareEngine to Settlement on a tap or taxi debit, and from Settlement to the payee on `withdraw`. A blocked card can still receive a top-up. It cannot tap or pay a taxi until an admin clears the block.
+Loading a card is stored value. FareEngine's internal balance is the spendable record. The SAC tokens move from the payer to FareEngine on `top_up`, from FareEngine to Settlement on a tap or taxi debit, and from Settlement to the payee on `withdraw`. A blocked card can still receive a top-up. It cannot tap or pay a taxi until an admin or ops clears the block.
+
+A blocked card cannot `owner_withdraw`. The owner may store one recovery address with `owner_set_recovery` only while the card is open. A stranger, ops, or the admin cannot set it. After the block, that call returns `CardBlocked`. `ops_refund` (ops or the admin) then sends the whole balance to the stored address, zeroes the balance, and emits `CardRefund`. The call has no destination argument. A missing recovery address returns `NotRegistered` (code 9, the same code as an unknown validator). A second refund returns `InvalidAmount`. The gateway allowlist does not sponsor `owner_set_recovery` or `ops_refund`. The live Testnet wasm is not upgraded, so the deployed FareEngine still pays `owner_withdraw` on a blocked card.
 
 Losing the relayer or admin keys on Testnet means losing control of that deployment. The KGHS there is not cedi.
 
