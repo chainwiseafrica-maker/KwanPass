@@ -17,13 +17,18 @@ const INSTANCE_BUMP: u32 = 7 * DAY_IN_LEDGERS;
 const INSTANCE_THRESHOLD: u32 = INSTANCE_BUMP - DAY_IN_LEDGERS;
 const TEMP_BUMP: u32 = DAY_IN_LEDGERS;
 const TEMP_THRESHOLD: u32 = TEMP_BUMP - 4_096;
+/// How long a new `TapSeen` key lives. Six ledger-days at the 5s assumption
+/// in `DAY_IN_LEDGERS`. A read does not extend it. Shorter than the 7-day
+/// instance TTL. After the window the same `client_seq` can charge again.
+/// `PayRef` is persistent and is not on this clock.
+const REPLAY_LEDGERS: u32 = 6 * DAY_IN_LEDGERS;
 
-/// Largest `tap_batch` that stays inside the Testnet footprint cap for the
-/// heavy case: a distinct card on every row, bus mode. Each row touches about
-/// nine ledger keys. Forty rows plus the shared settlement keys stay under the
-/// 400-entry footprint with room for the fee-source account. Forty-two rows
-/// already sit on that cap in the host meter. See docs/DECISIONS.md.
-pub const MAX_BATCH: u32 = 40;
+/// Largest `tap_batch` that stays inside the 400-entry footprint cap.
+/// Each new row also reads a legacy persistent `TapSeen`. Thirty-seven
+/// distinct bus taps use 391 entries. Thirty-eight use 401 and the host
+/// rejects the call. After the persistent fallback is removed, this can
+/// return to 40. See the TODO on `tap_was_seen`.
+pub const MAX_BATCH: u32 = 37;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -458,21 +463,18 @@ fn active_validator(env: &Env, validator: &Address) -> ValidatorReg {
 
 fn tap_was_seen(env: &Env, validator: &Address, seq: u64) -> bool {
     let key = DataKey::TapSeen(validator.clone(), seq);
-    let seen = env.storage().persistent().has(&key);
-    if seen {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
-    }
-    seen
+    // A read must not extend the TTL. Doing so lets one retry keep the key forever.
+    // TODO(after 2026-12-07): remove the persistent fallback in a later upgrade.
+    // Keys written before this change are persistent. `has` does not bump them.
+    env.storage().temporary().has(&key) || env.storage().persistent().has(&key)
 }
 
 fn remember_tap(env: &Env, validator: &Address, seq: u64) {
     let key = DataKey::TapSeen(validator.clone(), seq);
-    env.storage().persistent().set(&key, &true);
+    env.storage().temporary().set(&key, &true);
     env.storage()
-        .persistent()
-        .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+        .temporary()
+        .extend_ttl(&key, REPLAY_LEDGERS, REPLAY_LEDGERS);
 }
 
 fn note_bus(env: &Env, card: u64) {
@@ -693,9 +695,10 @@ impl FareEngine {
     }
 
     /// Idempotent top-up. `payment_ref` is sha256 of the PSP / anchor / agent
-    /// receipt id. A second call with the same ref moves nothing and returns
-    /// false, so a replayed webhook can never credit twice, even if the API's
-    /// own database is wiped.
+    /// receipt id. Every ref is backed by a real transfer, so the key stays
+    /// persistent: a temporary key would let the same ref credit again after
+    /// `REPLAY_LEDGERS`. A second call moves nothing and returns false. A read
+    /// does not extend the TTL.
     pub fn top_up_ref(
         env: Env,
         payer: Address,

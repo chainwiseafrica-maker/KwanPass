@@ -8,7 +8,10 @@ use settlement::{Settlement, SettlementClient};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soroban_sdk::{
-    testutils::{storage::Persistent, Address as _, Events, Ledger},
+    testutils::{
+        storage::{Persistent, Temporary},
+        Address as _, Events, Ledger,
+    },
     token::TokenClient,
     Address, BytesN, Env, Event, InvokeError,
 };
@@ -480,6 +483,64 @@ fn duplicate_client_seq_never_double_charges() {
     assert_eq!(owed(&world), owed_once);
 }
 
+/// A replay key must not live for the life of the validator. Inside the window
+/// the same `client_seq` does not charge. One ledger past it, that seq is not seen.
+#[test]
+fn tap_seen_does_not_live_forever() {
+    assert!(REPLAY_LEDGERS < INSTANCE_BUMP);
+    assert!(REPLAY_LEDGERS < PERSISTENT_BUMP);
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 64, 500_000_000);
+    let seq = 77_u64;
+    let first = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(first.status, TapStatus::Ok);
+    assert_eq!(first.charged, 50_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS);
+    let inside = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(inside.status, TapStatus::Duplicate);
+    assert_eq!(inside.charged, 0);
+    assert_eq!(world.fare.balance(&64), 450_000_000);
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS + 1);
+    let later = world
+        .fare
+        .tap_seq(&world.validator, &64, &MODE_BUS, &1, &seq);
+    assert_eq!(later.status, TapStatus::Ok);
+    assert_eq!(later.charged, 50_000_000);
+    assert_eq!(world.fare.balance(&64), 400_000_000);
+}
+
+/// A TapSeen written by the previous wasm is persistent. A later call must
+/// still treat that seq as a duplicate, without extending the old key.
+#[test]
+fn legacy_persistent_tap_seen_is_a_duplicate() {
+    let env = Env::default();
+    let world = world(&env);
+    fund(&world, 66, 200_000_000);
+    let seq = 81_u64;
+    let validator = world.validator.clone();
+    env.as_contract(&world.fare.address, || {
+        env.storage()
+            .persistent()
+            .set(&DataKey::TapSeen(validator, seq), &true);
+    });
+    let again = world
+        .fare
+        .tap_seq(&world.validator, &66, &MODE_BUS, &1, &seq);
+    assert_eq!(again.status, TapStatus::Duplicate);
+    assert_eq!(again.charged, 0);
+    assert_eq!(world.fare.balance(&66), 200_000_000);
+}
+
 #[test]
 fn mixed_batch_keeps_settlement_equal_to_charged_taps() {
     let env = Env::default();
@@ -633,14 +694,13 @@ fn batch_requires_validator_auth() {
 
 /// Worst-case batch: `MAX_BATCH` distinct bus taps.
 ///
-/// Host meter for this invocation (native registration; WASM instructions are
-/// checked by the Testnet simulation):
-/// instructions 41_989_759, mem_bytes 8_666_271, footprint 381,
-/// write_entries 167, write_bytes 21_036, contract_events_size_bytes 10_040.
+/// Host meter for this invocation (native registration):
+/// instructions 45_541_953, mem_bytes 8_969_280, footprint 391,
+/// write_entries 155, write_bytes 19_560, contract_events_size_bytes 9_332.
 /// Caps used here: 400_000_000 instructions, 41_943_040 mem bytes,
 /// 400 footprint entries, 200 writes, 132_096 write bytes, 16_384 event bytes.
-/// Testnet simulation of this same 40-row batch: 68_326_067 instructions,
-/// 21_316 write bytes, footprint 47 read-only + 166 read-write.
+/// A 38-row batch is 401 footprint entries and the host rejects it. The
+/// persistent `TapSeen` read is why this is 37 rather than 40.
 #[test]
 fn max_batch_charges_every_row_once() {
     let env = Env::default();
@@ -657,12 +717,12 @@ fn max_batch_charges_every_row_once() {
     let resources = env.cost_estimate().resources();
     let footprint =
         resources.memory_read_entries + resources.write_entries + resources.disk_read_entries;
-    assert_eq!(resources.instructions, 41_989_759);
-    assert_eq!(resources.mem_bytes, 8_666_271);
-    assert_eq!(footprint, 381);
-    assert_eq!(resources.write_entries, 167);
-    assert_eq!(resources.write_bytes, 21_036);
-    assert_eq!(resources.contract_events_size_bytes, 10_040);
+    assert_eq!(resources.instructions, 45_541_953);
+    assert_eq!(resources.mem_bytes, 8_969_280);
+    assert_eq!(footprint, 391);
+    assert_eq!(resources.write_entries, 155);
+    assert_eq!(resources.write_bytes, 19_560);
+    assert_eq!(resources.contract_events_size_bytes, 9_332);
     assert!(resources.instructions < 400_000_000);
     assert!(footprint <= 400);
     assert!(resources.write_entries <= 200);
@@ -740,7 +800,7 @@ fn late_sync_cannot_settle_more_than_one_days_cap() {
 }
 
 #[test]
-fn balance_spent_and_tap_seen_live_for_thirty_days() {
+fn balance_and_spent_live_for_thirty_days() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 42, 200_000_000);
@@ -756,11 +816,12 @@ fn balance_spent_and_tap_seen_live_for_thirty_days() {
         let spent_ttl = env.storage().persistent().get_ttl(&DataKey::Spent(42, day));
         let seen_ttl = env
             .storage()
-            .persistent()
+            .temporary()
             .get_ttl(&DataKey::TapSeen(validator, 9));
         assert!(bal_ttl >= PERSISTENT_THRESHOLD);
         assert!(spent_ttl >= PERSISTENT_THRESHOLD);
-        assert!(seen_ttl >= PERSISTENT_THRESHOLD);
+        // Replay keys are temporary and are not bumped to the 30-day persistent TTL.
+        assert_eq!(seen_ttl, REPLAY_LEDGERS);
     });
 }
 
@@ -802,6 +863,30 @@ fn top_up_ref_rejects_non_positive_amounts() {
     );
     // The failed call did not burn the ref.
     assert!(world.fare.top_up_ref(&world.payer, &7, &1, &pref(&env, 3)));
+}
+
+/// A payment ref is one real transfer. The same ref still does not credit
+/// again far past the tap replay window.
+#[test]
+fn pay_ref_dedups_past_the_replay_window() {
+    let env = Env::default();
+    let world = world(&env);
+    let reference = pref(&env, 9);
+    assert!(world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &100_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
+    let written_at = env.ledger().sequence();
+
+    env.ledger()
+        .set_sequence_number(written_at + REPLAY_LEDGERS * 2);
+    assert!(!world
+        .fare
+        .top_up_ref(&world.payer, &70, &40_000_000, &reference));
+    assert_eq!(world.fare.balance(&70), 100_000_000);
 }
 
 #[test]

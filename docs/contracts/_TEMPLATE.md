@@ -1,6 +1,6 @@
 # Contract template
 
-status: todo
+status: template
 
 ## goal
 
@@ -28,4 +28,4 @@ Every unit names a test that fails before the change and passes after. Paste bot
 
 ## status
 
-`todo`, `doing`, or `done`. The next agent reads this line first.
+`template`. This file is not a unit. A real contract uses `todo`, `doing`, or `done`. The next agent skips `template`.

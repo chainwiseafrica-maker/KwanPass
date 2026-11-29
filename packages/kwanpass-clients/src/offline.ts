@@ -1,7 +1,7 @@
 import { MODE_BUS, MODE_TRAIN, quoteTrainFare } from "./fare.js";
 
 /** Matches `FareEngine::MAX_BATCH`. A longer vector is rejected on chain. */
-export const MAX_BATCH = 40;
+export const MAX_BATCH = 37;
 
 export const TAP_STATUS = {
   Ok: 0,

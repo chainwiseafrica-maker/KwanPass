@@ -5,9 +5,9 @@ extern crate std;
 use super::*;
 use crate::test_token::{TestToken, TestTokenClient};
 use soroban_sdk::{
-    testutils::{storage::Persistent, Address as _},
+    testutils::{storage::Persistent, Address as _, MockAuth, MockAuthInvoke},
     token::TokenClient,
-    Address, Env, InvokeError,
+    Address, Env, IntoVal, InvokeError,
 };
 
 fn assert_contract_err<T: core::fmt::Debug, E: core::fmt::Debug>(
@@ -376,4 +376,42 @@ fn pending_balance_ttl_is_extended() {
             .get_ttl(&DataKey::Pending(world.operator.clone()));
         assert!(ttl >= PERSISTENT_THRESHOLD);
     });
+}
+
+#[test]
+fn upgrade_is_admin_only() {
+    let env = Env::default();
+    let world = world(&env);
+    let fake = BytesN::from_array(&env, &[9; 32]);
+    assert_contract_err(
+        world.client.try_upgrade(&world.driver, &fake),
+        Error::Unauthorized,
+    );
+}
+
+#[test]
+fn upgrade_stranger_auth_is_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let id = env.register(
+        Settlement,
+        (admin, Address::generate(&env), Address::generate(&env)),
+    );
+    let client = SettlementClient::new(&env, &id);
+    let stranger = Address::generate(&env);
+    let fake = BytesN::from_array(&env, &[3; 32]);
+    let other = BytesN::from_array(&env, &[4; 32]);
+    env.mock_auths(&[MockAuth {
+        address: &stranger,
+        invoke: &MockAuthInvoke {
+            contract: &id,
+            fn_name: "upgrade",
+            args: (stranger.clone(), other).into_val(&env),
+            sub_invokes: &[],
+        },
+    }]);
+    match client.try_upgrade(&stranger, &fake) {
+        Err(Ok(err)) => assert_eq!(std::format!("{err:?}"), "Error(Context, InvalidAction)"),
+        other => panic!("expected auth failure, got {other:?}"),
+    }
 }

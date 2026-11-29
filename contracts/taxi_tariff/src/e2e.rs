@@ -441,3 +441,79 @@ fn admin_binds_an_allowlisted_driver_to_an_owned_card() {
         Error::Unauthorized,
     );
 }
+
+/// The relay refuses `pay_trip` above 200_000 metres or 7_200 wait seconds.
+/// A direct caller must get the same refusal, before any debit.
+#[test]
+fn pay_trip_rejects_metres_or_wait_above_the_relay_cap() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|ledger| {
+        ledger.timestamp = 1_700_006_400;
+    });
+    let admin = Address::generate(&env);
+    let payer = Address::generate(&env);
+    let driver = Address::generate(&env);
+    let operator = Address::generate(&env);
+    let union_addr = Address::generate(&env);
+    let platform = Address::generate(&env);
+    let holder = Address::generate(&env);
+
+    let token_id = env.register(TestToken, (admin.clone(),));
+    let settle_id = env.register(
+        Settlement,
+        (admin.clone(), token_id.clone(), platform.clone()),
+    );
+    let fare_id = env.register(
+        FareEngine,
+        (
+            admin.clone(),
+            token_id.clone(),
+            settle_id.clone(),
+            FareCfg::defaults(),
+        ),
+    );
+    let taxi_id = env.register(
+        TaxiTariff,
+        (admin.clone(), fare_id.clone(), settle_id.clone()),
+    );
+    let fare = FareEngineClient::new(&env, &fare_id);
+    let settle = SettlementClient::new(&env, &settle_id);
+    let taxi = TaxiTariffClient::new(&env, &taxi_id);
+    settle.set_callers(&admin, &fare_id, &taxi_id);
+    settle.set_union(&admin, &union_addr);
+    settle.set_split(&admin, &operator, &9000, &0, &100, &150);
+    settle.set_split(&admin, &driver, &0, &9750, &100, &150);
+    fare.set_taxi_tariff(&admin, &taxi_id);
+    taxi.set_operator(&admin, &driver);
+    taxi.set_tariff(&admin, &1, &1, &100_000_000, &30_000_000, &5_000_000);
+
+    // Enough KGHS that the uncapped 200_001 m fare (about 610 GHS) would debit.
+    let funded = 20_000_000_000_i128;
+    TestTokenClient::new(&env, &token_id).mint(&payer, &funded);
+    credit(&fare, &env, &payer, 1001, funded, 6);
+    fare.bind_card(&admin, &1001, &holder);
+    taxi.authorize_tap(&holder, &1001, &driver);
+    assert_eq!(fare.balance(&1001), funded);
+
+    // The relay's own ceilings still quote.
+    assert_eq!(taxi.quote(&1, &1, &200_000, &0), 6_100_000_000);
+    assert_eq!(taxi.quote(&1, &1, &0, &7_200), 700_000_000);
+
+    assert_contract_err(taxi.try_quote(&1, &1, &200_001, &0), Error::InvalidAmount);
+    assert_contract_err(taxi.try_quote(&1, &1, &0, &7_201), Error::InvalidAmount);
+    assert_contract_err(
+        taxi.try_pay_trip(&driver, &1001, &1, &1, &200_001, &0, &trip(&env, 11)),
+        Error::InvalidAmount,
+    );
+    assert_eq!(fare.balance(&1001), funded);
+    assert_contract_err(
+        taxi.try_pay_trip(&driver, &1001, &1, &1, &0, &7_201, &trip(&env, 12)),
+        Error::InvalidAmount,
+    );
+    assert_eq!(fare.balance(&1001), funded);
+
+    let paid = taxi.pay_trip(&driver, &1001, &1, &1, &200, &0, &trip(&env, 13));
+    assert_eq!(paid, 106_000_000);
+    assert_eq!(fare.balance(&1001), funded - paid);
+}
