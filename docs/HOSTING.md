@@ -1,4 +1,4 @@
-> **Stale.** stale, see docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
+> **Stale.** See docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
 
 > **Superseded (28 November 2026).** This describes the v1 payment API and demo signer, which were removed. The live stack is the gateway, the SEP-24 anchor and the static site defined in `render.yaml` and `render.anchor.yaml`; see the README.
 
