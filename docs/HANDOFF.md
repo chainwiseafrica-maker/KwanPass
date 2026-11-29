@@ -24,7 +24,7 @@ You have this repo and nothing else. Do not ask the owner to resend a document. 
 
    Put those values in a gitignored `.env` or in `ENV_FILES`. Copy names from `.env.example`. Public contract ids are already in `apps/web/public/kwanpass.staging.json` and the README table. The Channels key is not in the repo. The live gateway already has one. Do not invent it and do not copy it into git.
 6. Throwaway Testnet keys come from Friendbot, not from a committed file. `scripts/testnet-setup.sh` runs `stellar keys generate` and `stellar keys fund` (Friendbot via the Stellar CLI) into `.stellar-cli/`, which `.gitignore` covers. It writes public ids to `.env.testnet`. `.gitignore` ignores `.env` and `.env.*` except `.env.example`, so `.env.testnet` stays local. Never prefix a secret with `VITE_`. `scripts/demo-onchain.sh` is the Testnet round trip (top-up, bus, discounted train, 40-row `tap_batch`, replay, taxi, withdraw). It reads `.env.testnet` and prints transaction hashes, not seeds.
-7. If `pnpm check` is green, open `docs/contracts/01-sync-and-redeploy.md`. Do the sync steps in that file. Do not redeploy qns7 until the owner has answered the question in `PROGRESS.md`.
+7. If `pnpm check` is green, open `docs/contracts/01-sync-and-redeploy.md`. Prepare and verify what that file assigns to an agent. Do not merge `#47`. Do not redeploy qns7. Stella Hack gates both.
 
 ## Pick the next unit
 
@@ -52,15 +52,15 @@ Do not cut: the three live contracts, the gateway relay, the passkey wallet and 
 
 ## Who decides
 
-Dr Winner decides: making the repo public, the buildathon submission, mainnet, spending, and a change to the product's core idea or track.
+Dr Winner decides only: making the repo public, the buildathon submission, mainnet and real funds, a change to the core idea or track, and spending.
 
-Agents decide reversible work: tests, docs, Testnet-only code inside a contract's `scope`, and the order of units that are already `todo`.
+Stella Hack, the lead and the owner's delegate, decides and triggers the qns7 Render redeploy and any merge into `feat/render-deploy`, including `#47`.
 
-Merging GitHub pull request `#47` updates `feat/render-deploy` from `main`. Triggering the qns7 Render redeploy changes the URL judges open. Ask before that redeploy. Details are in `docs/contracts/01-sync-and-redeploy.md`.
+Agents prepare and verify, and they decide other reversible work inside a contract's `scope`. An agent does not redeploy, and does not merge into `feat/render-deploy`, unless the contract it is executing explicitly says so. Contract `01` stops before those two steps.
 
-## How to ask the owner
+## How to ask
 
-One message, batched. State the decision, your recommendation, two or three options, and the effect on the 1 Dec 15:00 GMT cutoff. Do not send a stream of questions. Wait. While you wait, take the next unit that is not blocked on the answer.
+One message, batched, to the person who decides. State the decision, your recommendation, two or three options, and the effect on the 1 Dec 15:00 GMT cutoff. Ask the lead about `#47`, the qns7 redeploy, and closing `#34`. Ask the owner only for the list above. Do not send a stream of questions. While you wait, take the next unit that is not blocked on the answer.
 
 ## Repo quirks
 

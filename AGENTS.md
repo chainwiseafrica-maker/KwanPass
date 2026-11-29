@@ -18,7 +18,7 @@ Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next uni
 
 ## Never touch
 
-Mainnet, real cedis, or a mainnet key. Secrets, secret keys, and any `.env` file. `.env.example` is the only committed env file. Deployed contract ids in `README.md` and `apps/web/public/kwanpass.*.json`, except by `scripts/redeploy-contracts.sh` as `docs/contracts/01-sync-and-redeploy.md` describes. Force-pushing, deleting branches, and anything that submits, posts, or publishes, including the buildathon form and a Render deploy.
+Mainnet, real funds, or a mainnet key. Secrets, secret keys, and any `.env` file. `.env.example` is the only committed env file. A public post and the buildathon submission are the owner's, with mainnet and secrets. Deployed contract ids in `README.md` and `apps/web/public/kwanpass.*.json` change only through `scripts/redeploy-contracts.sh`, as `docs/contracts/01-sync-and-redeploy.md` describes. Do not force-push or delete a branch. A Render redeploy, and a merge into `feat/render-deploy` (including `#47`), are lead-gated. Do them only when the contract you are on says so. The lead is Stella Hack.
 
 ## Working rules
 

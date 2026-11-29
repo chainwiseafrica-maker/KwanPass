@@ -8,7 +8,7 @@ The live demo at `kwanpass-web-stellar-qns7` and `kwanpass-gateway-qns7` runs th
 
 ## output
 
-Pull request `#47` merged into `feat/render-deploy`, the qns7 services redeployed from that branch after the owner agrees, and the hashes recorded. One follow-up pull request into `main` only if you add the id-compare test below. Do not merge that follow-up yourself.
+Pull request `#47` merged into `feat/render-deploy` by the lead, the qns7 services redeployed by the lead from that branch, and the hashes recorded by an agent after that. One follow-up pull request into `main` only if you add the id-compare test below. Do not merge that follow-up yourself. Do not merge `#47` yourself.
 
 ## What is already true (verified 29 Nov 2026)
 
@@ -18,7 +18,7 @@ The file list on `#47` is `render.anchor.yaml` (adds `SEP24_DEPOSIT_INFO_GENERAT
 
 `https://kwanpass-web-stellar-qns7.onrender.com/kwanpass.staging.json` already matched `apps/web/public/kwanpass.staging.json` and the README table (KGHS SAC `CBPEHOG3…`, Settlement `CBHJEFN2…`, FareEngine `CAIADCSL…`, TaxiTariff `CCH3ZV7Z…`). `https://kwanpass-gateway-qns7.onrender.com/api/health` returned `sep24: true` and the same `simSource` as the staging file. Health does not include contract ids. Do not treat an id compare as the red test. It is a regression sensor that is already green.
 
-`#47`'s head is the branch `main`, so it moves when `main` moves. Merge it only when `main` contains the commits you intend to deploy.
+`#47`'s head is the branch `main`, so it moves when `main` moves. The lead merges it only when `main` contains the commits that should be deployed. An agent does not merge it.
 
 ## scope
 
@@ -26,13 +26,13 @@ The file list on `#47` is `render.anchor.yaml` (adds `SEP24_DEPOSIT_INFO_GENERAT
 
 ## never
 
-Do not reverse `#47` (do not open a pull request that merges `feat/render-deploy` into `main` for this unit). Do not change a contract id. Do not put a Channels key, a Paystack key, or a seed in the pull request. Do not redeploy until the owner has answered the ask in `docs/HANDOFF.md`. Do not submit the buildathon form.
+Do not reverse `#47` (do not open a pull request that merges `feat/render-deploy` into `main` for this unit). Do not change a contract id. Do not put a Channels key, a Paystack key, or a seed in the pull request. Do not merge `#47` and do not redeploy. Stella Hack gates both. Do not submit the buildathon form.
 
 ## done_when
 
-1. Deploy branch contains the receipt fix. `git fetch origin feat/render-deploy`, then `git merge-base --is-ancestor 6689bfa origin/feat/render-deploy`. Before the merge this exits non-zero (`0fd150e` does not contain `6689bfa`). After the merge it exits 0. That is the red-before / green-after pair for the sync.
+1. Deploy branch contains the receipt fix. `git fetch origin feat/render-deploy`, then `git merge-base --is-ancestor 6689bfa origin/feat/render-deploy`. Before the lead merges `#47` this exits non-zero (`0fd150e` does not contain `6689bfa`). Record that red result. You do not merge. After Stella Hack merges `#47`, the same command exits 0.
 2. Id regression sensor. Add `scripts/check-live-ids.mjs` that fetches the live `kwanpass.staging.json` and exits 1 when any contract id differs from `apps/web/public/kwanpass.staging.json`. A unit test feeds the v1 FareEngine id `CCRSTOEDX45A7734HKE7IDX3JQRVZ6KOMAPFI42J4OLI5JOTO24STAZW` and expects a mismatch (that assertion fails if the comparator treats every id as equal). The same test feeds the canonical id `CAIADCSLFLYFSWVDAXM2AYQKXUB4IVMM36KLMH3ZIKBP2ESATPBCAZMR` and expects a match. Run the live fetch once and paste the exit code. On 29 Nov 2026 the live fetch would have exited 0. If it exits 1, stop and write the diff in `PROGRESS.md`. Do not edit the JSON to make it pass.
-3. After the owner agrees and the qns7 anchor is redeployed from the updated `feat/render-deploy`, drive top-up, tap, taxi, and withdraw on Testnet. `scripts/demo-onchain.sh` covers the on-chain amounts and exits non-zero when `expect_eq` fails. Also complete one SEP-24 test-mode deposit and one SEP-24 test-mode withdraw against qns7, because that is the path `#47` changes and `demo-onchain.sh` does not. Record every transaction hash in `PROGRESS.md`. A run from before the redeploy does not count.
+3. After the lead redeploys qns7 from the updated `feat/render-deploy`, drive top-up, tap, taxi, and withdraw on Testnet. `scripts/demo-onchain.sh` covers the on-chain amounts and exits non-zero when `expect_eq` fails. Also complete one SEP-24 test-mode deposit and one SEP-24 test-mode withdraw against qns7, because that is the path `#47` changes and `demo-onchain.sh` does not. Record every transaction hash in `PROGRESS.md`. A run from before the redeploy does not count. Preparing the commands is your work. Triggering the redeploy is not.
 
 ## sensors
 

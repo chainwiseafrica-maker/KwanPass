@@ -13,4 +13,4 @@ Use this when joining or resuming work on KwanPass.
 4. Work one unit at a time. One commit per unit. Update `PROGRESS.md` last.
 5. `pnpm check:e2e` exits 1 on purpose. Read `tests/README.md` before touching Playwright.
 
-Do not use this skill to submit the buildathon entry, merge, redeploy, or spend. Those gates are in `docs/HANDOFF.md`.
+Do not use this skill to submit the buildathon entry, post publicly, touch mainnet, or spend. Do not merge into `feat/render-deploy` or redeploy qns7 unless the contract you are on says the lead has gated that step. Those gates are in `docs/HANDOFF.md`.

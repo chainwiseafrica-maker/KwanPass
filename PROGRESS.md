@@ -39,13 +39,18 @@ None recorded on this branch. The same error twice gets written here, and work s
 
 Nothing in `pnpm check` is red. The wasm size cap is CI-only (contracts job, 128 KiB) and was not re-run here. The Stellar CLI is not required for `pnpm check`.
 
-Pull request `#47` is open and is the next unit, not a block on writing code. Redeploying qns7 waits on the owner. See Open questions.
+Pull request `#47` is the next unit, not a block on writing code. Agents prepare the checks and the Testnet evidence. Stella Hack (lead) merges `#47` and triggers the qns7 redeploy. An agent does not, unless the contract it is on says the lead has gated that step.
 
 ## Open questions for the owner
 
-- Who merges `#47` (`main` into `feat/render-deploy`, head was `0eda6ba`, base `0fd150e`) and who triggers the qns7 redeploy? The live staging JSON already matches the README ids. The unreleased delta is the withdraw receipt fix (`6689bfa`: `services/anchor/src/withdraw.ts`, `store.ts`, `withdraw.test.ts`, and `SEP24_DEPOSIT_INFO_GENERATOR_TYPE` in `render.anchor.yaml`). Recommendation: merge `#47` after `main` contains the commits you want on the demo, then redeploy the anchor from `feat/render-deploy`. Options: (1) merge and redeploy before 1 Dec, (2) redeploy only the anchor-biz service, (3) leave qns7 on `0fd150e` and demo from a local gateway. Deadline: a judge who withdraws on qns7 before the redeploy does not exercise the receipt fix.
-- Pull request `#34` is a draft audit against `main` at `0080fad` (`audit/state-of-project` @ `24701e1`). Its stranger-debit PoC is the passing test `stranger_signature_must_not_debit_a_card` (`7ac51ad`). Its cap PoC `cap_remainder_must_not_sell_a_full_ride` failed because a second tap charged 3.00 of a 5.00 fare. `main` adopted that charge (`260e879`) and made the following tap free. The draft is stale. Recommendation: close it without merging. Options: close it, or keep it as a record and do not revive the branch. No deadline impact if it stays unmerged.
-- The repo is private (`PLAN.md` §7). Making it public is the owner's decision before submission on Tue 1 Dec 2026 15:00 GMT.
+- The repo is private (`PLAN.md` §7). Making it public is yours, before submission on Tue 1 Dec 2026 15:00 GMT. Agents do not submit, and they do not make the repo public.
+
+The owner also decides mainnet and real funds, a change to the core idea or track, and spending. Nothing else in this list is an owner question.
+
+## For the lead (Stella Hack)
+
+- `#47` is open. Head was `main` at `0eda6ba`. Base is `feat/render-deploy` at `0fd150e`. Merging it updates the deploy branch with the withdraw receipt fix (`6689bfa`). It does not merge the deploy branch into `main`. The live staging JSON already matches the README ids. Recommendation: merge `#47` once `main` contains the commits you want on the demo, then redeploy qns7 from `feat/render-deploy`. Options: (1) merge and redeploy before 1 Dec, (2) redeploy only the anchor service that runs the withdraw watcher, (3) leave qns7 on `0fd150e` and demo from a local gateway. A judge who withdraws on qns7 before the redeploy does not exercise the receipt fix. Agents prepare and verify. You gate the merge and the redeploy.
+- `#34` is a draft audit against `main` at `0080fad` (`audit/state-of-project` @ `24701e1`). Its stranger-debit PoC is the passing test `stranger_signature_must_not_debit_a_card` (`7ac51ad`). Its cap PoC `cap_remainder_must_not_sell_a_full_ride` failed because a second tap charged 3.00 of a 5.00 fare. `main` adopted that charge (`260e879`) and made the following tap free. The draft is stale. Recommendation: close it without merging. Options: close it, or leave it unmerged as a record. No deadline impact if it stays unmerged.
 
 ## Corrections to the 29 Nov audit brief
 

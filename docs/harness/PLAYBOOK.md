@@ -37,7 +37,7 @@ Ask of every piece of evidence: could it have come back red? A script that exits
 
 ## Walls
 
-Work on a branch off `main`. Write only the paths in the contract. Secrets stay in gitignored `.env`, `.env.testnet`, or `.stellar-cli/`. Testnet only. Do not force-push, delete a branch, or change a deployed contract id in the README or `apps/web/public/kwanpass.*.json` except through `scripts/redeploy-contracts.sh` as contract `01` describes. Do not submit the buildathon form, post publicly, or redeploy the qns7 services unless the owner has agreed in the message `docs/HANDOFF.md` specifies. The agent who writes the plan does not sign off its own risk.
+Work on a branch off `main`. Write only the paths in the contract. Secrets stay in gitignored `.env`, `.env.testnet`, or `.stellar-cli/`. Testnet only. Do not force-push, delete a branch, or change a deployed contract id in the README or `apps/web/public/kwanpass.*.json` except through `scripts/redeploy-contracts.sh` as contract `01` describes. Do not submit the buildathon form or post publicly. Do not redeploy qns7 or merge into `feat/render-deploy` unless the contract says the lead has gated that step. The lead is Stella Hack. The owner decides the public repo, submission, mainnet, real funds, the core idea or track, and spending. The agent who writes the plan does not sign off its own risk.
 
 ## Exits
 
