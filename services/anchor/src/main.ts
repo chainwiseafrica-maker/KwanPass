@@ -15,8 +15,9 @@ const paystackSecret = required(env, "PAYSTACK_SECRET_KEY");
 const asset = new Asset("KGHS", issuer);
 const withdrawEnabled = cashOutReady({ PAYSTACK_SECRET_KEY: paystackSecret, ISSUER_SECRET: env.ISSUER_SECRET });
 const port = Number(env.ANCHOR_PORT ?? 8092);
+const store = new DepositStore(env.ANCHOR_DB ?? path.resolve("data/anchor.sqlite"));
 const server = createAnchorServer({
-  store: new DepositStore(env.ANCHOR_DB ?? path.resolve("data/anchor.sqlite")),
+  store,
   platform: new PlatformClient(env.PLATFORM_API_URL ?? "http://127.0.0.1:8085", required(env, "PLATFORM_API_SECRET")),
   paystack: new Paystack(paystackSecret),
   payer: horizonPayer({
@@ -34,6 +35,10 @@ const server = createAnchorServer({
         issuerSecret: env.ISSUER_SECRET ?? "",
         distributionSecret: required(env, "DISTRIBUTION_SECRET"),
         asset,
+        payments: {
+          get: (ref) => store.chainPayment(ref),
+          put: (ref, hash) => store.rememberChainPayment(ref, hash),
+        },
       })
     : undefined,
   assetId: `stellar:KGHS:${issuer}`,

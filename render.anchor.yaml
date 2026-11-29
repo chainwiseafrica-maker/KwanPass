@@ -177,6 +177,8 @@ services:
         sync: false
       - key: DISTRIBUTION_SECRET
         sync: false
+      - key: ISSUER_SECRET
+        sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
 
