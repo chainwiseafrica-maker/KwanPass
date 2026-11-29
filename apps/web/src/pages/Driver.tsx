@@ -4,8 +4,8 @@ import {
   MAX_HISTORY_DAYS,
   TESTNET_PASSPHRASE,
   accumulateSample,
-  decodeCardPayload,
   explainError,
+  presentationOf,
   driverEarningsByDay,
   loadActivity,
   parseCardId,
@@ -53,13 +53,14 @@ export function DriverPage() {
   const [waitSecs, setWaitSecs] = useState(0);
   const [quote, setQuote] = useState<bigint | null>(null);
   const [cardText, setCardText] = useState(readDemoCard);
+  const [presented, setPresented] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [pending, setPending] = useState<bigint | null>(null);
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
-  const [payout, setPayout] = useState<string | null>(null);
   const [payNote, setPayNote] = useState<{ ok: boolean; text: string; charged?: string; payout?: string; hash?: string } | null>(null);
   const [paySheet, setPaySheet] = useState(false);
   const [earnings, setEarnings] = useState<DayEarnings[] | null>(null);
@@ -150,12 +151,32 @@ export function DriverPage() {
   }
 
   function applyScan(value: string) {
-    try {
-      setCardText(decodeCardPayload(value).toString());
-      setBad(null);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "That QR is not a card.");
+    const found = presentationOf(value);
+    if (!found) {
+      setPresented(false);
+      setBad("Scan the QR on the rider's phone. A typed number is not a trip.");
+      return;
     }
+    setCardText(found.card.toString());
+    setPresented(true);
+    setBad(null);
+  }
+
+  function presentBrowserCard() {
+    const own = (() => {
+      try {
+        return localStorage.getItem("kwanpass.wallet.card") || readDemoCard();
+      } catch {
+        return "";
+      }
+    })();
+    if (!own || own === "1001") {
+      setBad("Create a card on Get your card first. Demo mode does not charge the public card.");
+      return;
+    }
+    setCardText(own);
+    setPresented(true);
+    setBad(null);
   }
 
   async function pay() {
@@ -164,6 +185,7 @@ export function DriverPage() {
     setMessage(null);
     setPayNote(null);
     try {
+      if (!presented) throw new Error("Present the rider's card before charging. A typed number is not a trip.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       if (clients && address) {
@@ -174,7 +196,6 @@ export function DriverPage() {
         const next = await readPending(clients, address);
         const credited = (next - before).toString();
         setPending(next);
-        setPayout(credited);
         setTxHash(sent.hash);
         setPayNote({
           ok: true,
@@ -210,7 +231,7 @@ export function DriverPage() {
       setMessage(`Withdrew ${formatMoney(sent.result)}.`);
       return { amount: sent.result, hash: sent.hash };
     } catch (error) {
-      throw new Error(explainError(error, "settlement"));
+      throw new Error(explainError(error, "settlement"), { cause: error });
     }
   }
 
@@ -251,13 +272,22 @@ export function DriverPage() {
           </section>
           {idleMeter ? <p className="hint">The meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.</p> : null}
           <p className="hint">The fare comes off the card in full. The GHS 20 cap is for bus and train only.</p>
+          <label className="check">
+            <input data-testid="testnet-demo" type="checkbox" checked={demoMode} onChange={(event) => setDemoMode(event.target.checked)} />
+            Testnet demo mode
+          </label>
+          {demoMode ? (
+            <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
+              Present the card on this browser
+            </button>
+          ) : null}
           <label>
             Card number
-            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
+            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
           <div className="action-bar">
             {address ? (
-              <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter} onClick={pay}>
+              <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter || !presented} onClick={pay}>
                 {busy ? (chargingSlow ? "Waking the network…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
               </button>
             ) : (

@@ -20,7 +20,7 @@ export {
   wholeSeconds,
 } from "./geo.js";
 export type { GeoPoint, MeterSample, MeterTotals } from "./geo.js";
-export { decodeCardPayload, decodeCardTag, encodeCardPayload, encodeCardTag, parseCardId } from "./qr.js";
+export { decodeCardPayload, decodeCardTag, encodeCardChallenge, encodeCardPayload, encodeCardTag, parseCardId, presentationOf } from "./qr.js";
 export {
   TESTNET_PASSPHRASE,
   TESTNET_RPC_URL,

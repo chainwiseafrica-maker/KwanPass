@@ -1632,6 +1632,14 @@
               "map": [
                 {
                   "key": {
+                    "symbol": "capped"
+                  },
+                  "val": {
+                    "bool": false
+                  }
+                },
+                {
+                  "key": {
                     "symbol": "charged"
                   },
                   "val": {
@@ -1644,6 +1652,14 @@
                   },
                   "val": {
                     "bool": false
+                  }
+                },
+                {
+                  "key": {
+                    "symbol": "fare"
+                  },
+                  "val": {
+                    "i128": "80000000"
                   }
                 },
                 {

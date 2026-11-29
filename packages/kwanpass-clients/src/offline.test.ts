@@ -104,7 +104,10 @@ describe("snapshot deduction", () => {
     expect(low.snapshot.cards["1"].spent).toBe(0n);
 
     const capped = decideOfflineTap(snapshot({ "1": card(1_000_000_000n, 200_000_000n) }), 1n, 1, 0);
-    expect(capped.status).toBe(TAP_STATUS.CapReached);
+    expect(capped.ok).toBe(true);
+    expect(capped.queued).toBe(true);
+    expect(capped.status).toBe(TAP_STATUS.Ok);
+    expect(capped.charged).toBe(0n);
     expect(capped.snapshot.cards["1"].balance).toBe(1_000_000_000n);
 
     const tight = snapshot({ "1": card(1_000_000_000n, 170_000_000n) });
@@ -112,7 +115,10 @@ describe("snapshot deduction", () => {
     expect(partial.charged).toBe(30_000_000n);
     expect(partial.snapshot.cards["1"].spent).toBe(200_000_000n);
     const next = decideOfflineTap(partial.snapshot, 1n, 1, 0);
-    expect(next.status).toBe(TAP_STATUS.CapReached);
+    expect(next.ok).toBe(true);
+    expect(next.queued).toBe(true);
+    expect(next.status).toBe(TAP_STATUS.Ok);
+    expect(next.charged).toBe(0n);
     expect(next.snapshot.cards["1"].balance).toBe(partial.snapshot.cards["1"].balance);
   });
 

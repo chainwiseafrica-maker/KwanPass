@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { decodeCardTag, explainError, formatGhs, parseCardId, sponsoredInvoke, type KwanpassClients } from "@kwanpass/clients";
+import { explainError, formatGhs, parseCardId, presentationOf, sponsoredInvoke, type KwanpassClients } from "@kwanpass/clients";
 import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-key";
 import { relayEndpoint } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
@@ -22,7 +22,7 @@ interface TapOutcome {
  * NFC on Android Chrome; the QR scanner or typed number is the fallback.
  * A retry after a lost response reuses the same client_seq, so it can never charge twice.
  */
-export function NfcTapPanel({ clients, mode, km, cardText, onCard, ready = null }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; onCard: (card: string) => void; ready?: boolean | null }) {
+export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, ready = null }: { clients: KwanpassClients; mode: 1 | 2; km: number; cardText: string; presented: boolean; onCard: (card: string) => void; ready?: boolean | null }) {
   const [device, setDevice] = useState<DeviceKey | null>(null);
   const [checked, setChecked] = useState<"checking" | "yes" | "no">("checking");
   // The Validate page checks the device (registered + ledger account) and passes the answer down.
@@ -98,13 +98,23 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard, ready = null 
   }
 
   function tapCard(text: string) {
-    try {
-      const card = text.startsWith("kwanpass:") ? decodeCardTag(text).card : parseCardId(text);
-      onCard(card.toString());
-      void charge(card, nextDeviceSeq());
-    } catch (error) {
-      setOutcome({ ok: false, error: error instanceof Error ? error.message : "Unreadable card." });
+    const found = presentationOf(text);
+    if (found) {
+      onCard(found.card.toString());
+      void charge(found.card, nextDeviceSeq());
+      return;
     }
+    if (presented && /^\d+$/.test(text.trim())) {
+      try {
+        const card = parseCardId(text);
+        onCard(card.toString());
+        void charge(card, nextDeviceSeq());
+      } catch (error) {
+        setOutcome({ ok: false, error: error instanceof Error ? error.message : "Unreadable card." });
+      }
+      return;
+    }
+    setOutcome({ ok: false, error: "Present the card with NFC or its QR. A typed number is not charged." });
   }
 
   async function toggleNfc() {
@@ -141,10 +151,10 @@ export function NfcTapPanel({ clients, mode, km, cardText, onCard, ready = null 
           {listening ? "Stop NFC reader" : "Start NFC reader"}
         </button>
       ) : (
-        <p className="hint">NFC needs Chrome on Android. Scan the card QR or type the number instead.</p>
+        <p className="hint">NFC needs Chrome on Android. Scan the QR on the rider&apos;s phone instead.</p>
       )}
       {nfcNote ? <p className="hint" role="status">{nfcNote}</p> : null}
-      <button className="button wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes"} onClick={() => tapCard(cardText)}>
+      <button className="button wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes" || !presented} onClick={() => tapCard(cardText)}>
         {busy ? "Charging…" : `Charge card ${cardText || "…"} (sponsored)`}
       </button>
       {outcome?.ok ? (

@@ -18,7 +18,7 @@ anchor_asset = "GHS"
 display_decimals = 2
 name = "KwanPass Cedi (test)"
 desc = "Transit stored value, 1 KGHS = GHS 1. Testnet only."
-redemption_instructions = "Withdraw to mobile money through SEP-24."
+redemption_instructions = "KGHS is spent on fares. This anchor does not cash out to mobile money: the SEP-24 page completes deposits only, and a Paystack test transfer is not sent from this demo."
 
 [DOCUMENTATION]
 ORG_NAME = "KwanPass (test)"

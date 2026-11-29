@@ -202,13 +202,16 @@ export function decideOfflineTap(
   } else {
     return { ok: false, queued: false, status: TAP_STATUS.BadMode, charged: 0n, discounted: false, snapshot };
   }
-  if (fare <= 0n || current.spent >= rules.dailyCap) {
+  if (fare <= 0n) {
     return { ok: false, queued: false, status: TAP_STATUS.CapReached, charged: 0n, discounted: false, snapshot };
+  }
+  if (current.spent >= rules.dailyCap) {
+    return { ok: true, queued: true, status: TAP_STATUS.Ok, charged: 0n, discounted, snapshot };
   }
   const room = rules.dailyCap - current.spent;
   const charged = fare < room ? fare : room;
   if (charged <= 0n) {
-    return { ok: false, queued: false, status: TAP_STATUS.CapReached, charged: 0n, discounted: false, snapshot };
+    return { ok: true, queued: true, status: TAP_STATUS.Ok, charged: 0n, discounted, snapshot };
   }
   if (current.balance < charged) {
     return {

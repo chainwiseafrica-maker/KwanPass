@@ -87,6 +87,10 @@ pnpm dev                       # Vite app on http://127.0.0.1:5173
 pnpm --filter @kwanpass/gateway dev   # fee-sponsoring relay and demo endpoints (needs the env in services/gateway)
 ```
 
+`pnpm dev` proxies `/api` to the public Testnet gateway (`https://kwanpass-gateway-qns7.onrender.com`, override with `VITE_GATEWAY_ORIGIN`), so the page on `127.0.0.1:5173` can call `/api/health` and `/api/validators/status` without a CORS error. Set `VITE_GATEWAY_PROXY=0` to call the gateway URL in `kwanpass.staging.json` directly. The gateway's own allowlist already includes `http://localhost:5173` and `http://127.0.0.1:5173` when you run it locally. The live health route is `/api/health`, not `/health`.
+
+The contract ids the app loads are in `apps/web/public/kwanpass.staging.json` (the table above). A fresh `scripts/testnet-setup.sh` deploys a new set with friendbot keys and writes `.env.testnet`. That file is gitignored.
+
 Routes are `/`, `/start`, `/commuter`, `/validator`, `/driver`, `/wallet` and `/ops`. The browser holds only a passkey and a per-phone device key; it never sees a funded signing key. The gateway signs nothing for a rider. It relays and sponsors fees through OpenZeppelin Channels, enforces an allowlist of contract calls, and rate-limits by client address. Gateway settings are listed in `services/gateway/src/main.ts`. The SEP-24 anchor (top-up with MTN MoMo or card through Paystack test mode) lives in `services/anchor`; see its README.
 
 The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md`.
@@ -96,7 +100,7 @@ The pitch script is `docs/DEMO_SCRIPT.md`. The threat model is `docs/SECURITY.md
 `render.yaml` and `render.anchor.yaml` are the Blueprints. The qns7 stack is built from the `feat/render-deploy` branch: `kwanpass-web-stellar` (static site), `kwanpass-gateway`, and the Anchor Platform with its KwanPass business server. The repository and the live services stay private to the team. Everything runs on Stellar Testnet with Paystack in test mode.
 
 - App: https://kwanpass-web-stellar-qns7.onrender.com
-- Gateway health: https://kwanpass-gateway-qns7.onrender.com/health
+- Gateway health: https://kwanpass-gateway-qns7.onrender.com/api/health
 
 What a judge should click, in order: `/start` (create a passkey card) → `/commuter` (top up with the MTN test number 0551234987, then see the balance) → `/validator` (register this phone, then tap the card on a bus and a train inside an hour) → `/driver` (taxi trip) → `/ops` (operator view: split, block a card, switch a validator). Cards 1001–1040 are demo cards that were topped up for the rehearsal.
 
