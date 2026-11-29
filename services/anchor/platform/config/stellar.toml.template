@@ -17,7 +17,7 @@ anchor_asset_type = "fiat"
 anchor_asset = "GHS"
 display_decimals = 2
 name = "KwanPass Cedi (test)"
-desc = "Transit stored value, 1 KGHS = GH₵1. Testnet only."
+desc = "Transit stored value, 1 KGHS = GHS 1. Testnet only."
 redemption_instructions = "Withdraw to mobile money through SEP-24."
 
 [DOCUMENTATION]

@@ -15,11 +15,11 @@ import {
 import { gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
-import { formatMoney, formatWhen } from "../display";
+import { formatKghs, formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
 import { formatHero } from "../display";
 import { CountUp, useTilt } from "../motion";
-import { CapMeter } from "../ui";
+import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
@@ -348,16 +348,19 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added GHS {creditedGhs ?? ghs}</h2>
+                <h2 id="topup-title">Added KGHS {creditedGhs ?? ghs}</h2>
                 <p><span className="badge">Confirmed</span></p>
                 <dl>
-                  <dt>Amount</dt>
+                  <dt>You paid</dt>
                   <dd>GHS {ghs}</dd>
+                  <dt>Added to card</dt>
+                  <dd>KGHS {creditedGhs ?? ghs}</dd>
                   <dt>Method</dt>
                   <dd>KwanPass anchor (SEP-24)</dd>
                   <dt>Card</dt>
                   <dd>{card.toString()}</dd>
                 </dl>
+                <KghsNote />
                 <TxLink hash={txHash} />
               </article>
             </SheetFrame>
@@ -400,6 +403,7 @@ export function TransferCallout({ saved }: { saved: bigint | null }) {
 function tripRows(entry: HistoryEntry): Array<[string, string]> {
   const rows: Array<[string, string]> = [
     ["Amount", `${entry.kind === "topup" ? "+" : "−"}${formatMoney(entry.amount)}`],
+    ["On Stellar", `${entry.kind === "topup" ? "+" : "−"}${formatKghs(entry.amount)} (1 KGHS = GHS 1)`],
     ["When", formatWhen(entry.at) || "Pending time"],
     ["Transfer discount", entry.discounted ? "Applied" : "None"],
   ];

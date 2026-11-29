@@ -72,7 +72,7 @@ ${badge.length ? `<span class="badge">${ico("flask")}${esc(badge.join(" · "))}<
 <section class="pass" aria-labelledby="t">
 <p class="eyebrow">${ico("nfc")}Tap-to-pay transit card</p>
 <h1 id="t">${input.card ? `<span>Top up card</span>${esc(input.card)}` : "Top up your card"}</h1>
-<p class="sub">Your money becomes KGHS, a Ghana cedi token on Stellar${input.network ? ` ${esc(input.network)}` : ""}. 1 KGHS = GH₵1.</p>
+<p class="sub">Your money becomes KGHS, a Ghana cedi token on Stellar${input.network ? ` ${esc(input.network)}` : ""}. 1 KGHS = GHS 1.</p>
 </section>
 
 <p id="live" class="sr" role="status" aria-live="polite"></p>
@@ -107,15 +107,15 @@ ${badge.length ? `<span class="badge">${ico("flask")}${esc(badge.join(" · "))}<
 <fieldset>
 <legend>Amount</legend>
 <div class="chips" role="group" aria-label="Quick amounts">
-${[10, 20, 50, 100].map((n) => `<label class="chip"><input type="radio" name="quick" value="${n}"><span>GH₵${n}</span></label>`).join("")}
+${[10, 20, 50, 100].map((n) => `<label class="chip"><input type="radio" name="quick" value="${n}"><span>GHS ${n}</span></label>`).join("")}
 </div>
-<div style="margin-top:12px"><label class="lbl" for="amount">Or enter another amount (GH₵)</label>
-<div class="field"><span class="pre" aria-hidden="true">GH₵</span><input class="in pad" id="amount" name="amount" inputmode="decimal" autocomplete="off" required aria-describedby="amount-err amount-hint" value="${amount}"></div>
-<p class="hint" id="amount-hint">Between GH₵1 and GH₵1,000.</p>
+<div style="margin-top:12px"><label class="lbl" for="amount">Or enter another amount (GHS)</label>
+<div class="field"><span class="pre" aria-hidden="true">GHS</span><input class="in pad" id="amount" name="amount" inputmode="decimal" autocomplete="off" required aria-describedby="amount-err amount-hint" value="${amount}"></div>
+<p class="hint" id="amount-hint">Between GHS 1 and GHS 1,000.</p>
 <p class="err" id="amount-err" hidden>${ico("alert")}<span></span></p></div>
 <dl class="sum" aria-label="Summary">
 <div><dt>You pay</dt><dd id="s-pay">—</dd></div>
-<div><dt>Fee</dt><dd>GH₵0.00</dd></div>
+<div><dt>Fee</dt><dd>GHS 0.00</dd></div>
 <div class="get"><dt>You get</dt><dd id="s-get">—</dd></div>
 </dl>
 </fieldset>

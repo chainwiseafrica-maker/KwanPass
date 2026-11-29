@@ -4,6 +4,7 @@ import { bindCard, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, withdrawFromCard } from "../passkey";
 import { useClients } from "../useClients";
+import { KghsNote } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 
@@ -123,7 +124,7 @@ export function WalletPage() {
       if (tx.status === "completed") {
         // The pool watcher credits the card with top_up_ref a few seconds after the anchor pays.
         await new Promise((r) => setTimeout(r, 8000));
-        return { text: `Top-up of GHS ${amount} completed through the KwanPass anchor (SEP-24).`, hash: tx.stellar_transaction_id };
+        return { text: `Top-up of KGHS ${amount} completed through the KwanPass anchor (SEP-24).`, hash: tx.stellar_transaction_id };
       }
       if (tx.status === "error" || tx.status === "expired") throw new Error(`The top-up ended with status ${tx.status}.`);
     }
@@ -181,7 +182,7 @@ export function WalletPage() {
         </div>
         {state && card !== null ? (
           <dl className="stack">
-            <div><dt>Balance</dt><dd data-testid="wallet-balance">GHS {formatGhs(state.balance)}</dd></div>
+            <div><dt>Balance</dt><dd data-testid="wallet-balance">KGHS {formatGhs(state.balance)}</dd></div>
             <div><dt>Owner</dt><dd>{state.owner ? (state.owner === wallet ? "This wallet" : `${state.owner.slice(0, 6)}…`) : "Not linked"}</dd></div>
             <div><dt>Status</dt><dd>{state.blocked ? "Frozen" : "Active"}</dd></div>
           </dl>
@@ -211,11 +212,11 @@ export function WalletPage() {
               {busy === "freeze" ? "Confirm with your passkey…" : state?.blocked ? "Card is frozen" : "Freeze lost card"}
             </button>
             <label>
-              Move balance to my wallet (GHS)
+              Move balance to my wallet (KGHS)
               <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
             </label>
             <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("refund", async () => ({
-              text: `Moved GHS ${refund} from the card to your wallet.`,
+              text: `Moved KGHS ${refund} from the card to your wallet.`,
               hash: await withdrawFromCard(clients, wallet!, card!, parseGhs(refund)),
             }))}>
               {busy === "refund" ? "Confirm with your passkey…" : "Move to wallet"}
@@ -228,12 +229,13 @@ export function WalletPage() {
         <h2 id="topup-title">Top up with mobile money or card</h2>
         <p className="hint">Paid through the KwanPass anchor (Stellar SEP-24). The anchor sends KGHS on Stellar and your card is credited once, even if a payment notice repeats.</p>
         <label>
-          Amount (GHS)
+          Amount to add (KGHS)
           <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="topup-amount" />
         </label>
         <button className="button xl wide" type="button" data-testid="topup-start" disabled={!ready || card === null || busy !== null} onClick={() => void run("topup", topUp)}>
           {busy === "topup" ? "Finish paying in the window…" : "Top up"}
         </button>
+        <KghsNote />
       </section>
 
       {note ? (

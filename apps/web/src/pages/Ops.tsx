@@ -14,7 +14,7 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
-import { formatClock, formatMoney, formatMoneyShort, formatWhen } from "../display";
+import { formatClock, formatKghs, formatMoney, formatMoneyShort, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
 import { useSignIn } from "../signin";
@@ -271,6 +271,7 @@ export function OpsPage() {
                   hash={selected.txHash}
                   rows={[
                     ["Amount", formatMoney(selected.amount)],
+                    ["On Stellar", `${formatKghs(selected.amount)} (1 KGHS = GHS 1)`],
                     ["When", formatWhen(selected.at) || "Pending time"],
                     ["Transfer discount", selected.discounted ? "Applied" : "None"],
                     ...(selected.card !== undefined ? [["Card", selected.card.toString()] as [string, string]] : []),
