@@ -52,6 +52,15 @@ function world(file?: string) {
     assetIssuer: ISSUER,
     payments,
     platform: {
+      getTransaction: async () => ({
+        id: TX,
+        sep: "24",
+        kind: "withdrawal",
+        status: "pending_user_transfer_start",
+        memo,
+        memo_type: "id",
+        amount_in: { amount: "10.00", asset: `stellar:KGHS:${ISSUER}` },
+      }),
       rpc: async (method, params) => {
         rpc.push({ method, params });
         return {} as never;
@@ -122,5 +131,91 @@ describe("SEP-24 withdrawal watcher", () => {
     expect(wrongAmount.burns).toEqual([]);
     expect(wrongAmount.store.withdraw(TX)?.state).toBe("error");
     expect(wrongAmount.store.withdraw(TX)?.error).toMatch(/9\.0000000/);
+  });
+
+  it("skips notify_onchain_funds_received when the platform is already pending_anchor", async () => {
+    const w = world();
+    const hash = "18637db2e8131e85f9dc79741385112b3b19ad5fd321c4786ffbbd3880e5a60b";
+    const pay = payment(w.memo, { transaction_hash: hash });
+    await pollWithdrawals({
+      ...w.deps(async () => [pay]),
+      platform: {
+        getTransaction: async () => ({
+          id: TX,
+          sep: "24",
+          kind: "withdrawal",
+          status: "pending_anchor",
+          memo: w.memo,
+          memo_type: "id",
+          amount_in: { amount: "10.00", asset: `stellar:KGHS:${ISSUER}` },
+          stellar_transactions: [{ id: hash }],
+        }),
+        rpc: async (method, params) => {
+          w.rpc.push({ method, params });
+          return {};
+        },
+      },
+    });
+    expect(w.rpc.map((call) => call.method)).not.toContain("notify_onchain_funds_received");
+    expect(w.burns).toEqual([TX]);
+    expect(w.transfers).toEqual(["transfer"]);
+    expect(w.rpc.map((call) => call.method)).toEqual(["notify_offchain_funds_sent"]);
+  });
+
+  it("leaves a retryable platform error unprocessed and succeeds on the next pass", async () => {
+    const w = world();
+    let notifies = 0;
+    const pay = payment(w.memo, { paging_token: "400" });
+    const deps = w.deps(async () => [pay]);
+    deps.platform = {
+      getTransaction: async () => ({ id: TX, sep: "24", kind: "withdrawal", status: "pending_user_transfer_start", memo: w.memo, memo_type: "id" }),
+      rpc: async (method, params) => {
+        if (method === "notify_onchain_funds_received" && notifies++ === 0) {
+          throw new Error("platform rpc notify_onchain_funds_received failed: unavailable");
+        }
+        w.rpc.push({ method, params });
+        return {};
+      },
+    };
+    await pollWithdrawals(deps);
+    expect(w.store.withdraw(TX)?.state).toBe("awaiting");
+    expect(w.store.hasWithdrawPayment(pay.paging_token)).toBe(false);
+    expect(w.burns).toEqual([]);
+    expect(w.rpc.map((call) => call.method)).not.toContain("notify_transaction_error");
+    await pollWithdrawals(deps);
+    expect(w.burns).toEqual([TX]);
+    expect(w.transfers).toEqual(["transfer"]);
+    expect(w.store.withdraw(TX)?.state).toBe("sent");
+  });
+
+  it("recovers an error row into one burn and one transfer, then does nothing", async () => {
+    const w = world();
+    const hash = "18637db2e8131e85f9dc79741385112b3b19ad5fd321c4786ffbbd3880e5a60b";
+    w.store.patchWithdraw(TX, { state: "error", error: "RPC method[notify_onchain_funds_received] is not supported. Status[pending_anchor]", burn_hash: null });
+    const deps = w.deps(async () => []);
+    deps.platform = {
+      getTransaction: async () => ({
+        id: TX,
+        sep: "24",
+        kind: "withdrawal",
+        status: "error",
+        memo: w.memo,
+        memo_type: "id",
+        amount_in: { amount: "10.00", asset: `stellar:KGHS:${ISSUER}` },
+        stellar_transactions: [{ id: hash }],
+      }),
+      rpc: async (method, params) => {
+        w.rpc.push({ method, params });
+        return {};
+      },
+    };
+    await pollWithdrawals(deps);
+    expect(w.rpc.map((call) => call.method)).toEqual(["notify_transaction_recovery", "notify_offchain_funds_sent"]);
+    expect(w.burns).toEqual([TX]);
+    expect(w.transfers).toEqual(["transfer"]);
+    await pollWithdrawals(deps);
+    expect(w.burns).toEqual([TX]);
+    expect(w.transfers).toEqual(["transfer"]);
+    expect(w.rpc).toHaveLength(2);
   });
 });
