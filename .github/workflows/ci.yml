@@ -43,6 +43,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+          components: rustfmt
       - uses: pnpm/action-setup@v4
         with:
           version: 10.33.4
@@ -52,11 +56,5 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        run: pnpm -r typecheck
-      - name: Tests
-        run: pnpm -r test
-      - name: Web lint
-        run: pnpm --dir apps/web exec eslint src
-      - name: Web build
-        run: pnpm --dir apps/web build
+      - name: pnpm check
+        run: pnpm check
