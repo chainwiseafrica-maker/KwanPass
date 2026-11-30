@@ -1,5 +1,5 @@
 import { CreditCard, List, Wallet, type LucideIcon } from "lucide-react";
-import { NavLink, Link } from "react-router-dom";
+import { NavLink, Link, useLocation } from "react-router-dom";
 import type { ChromeKind } from "./chrome";
 
 const riderTabs: ReadonlyArray<readonly [string, string, LucideIcon, boolean]> = [
@@ -20,9 +20,9 @@ const operatorJobs: ReadonlyArray<readonly [string, string, boolean]> = [
   ["/ops/system", "System", false],
 ];
 
-export function Brand({ to }: { to: string }) {
+export function Brand() {
   return (
-    <Link className="brand" to={to}>
+    <Link className="brand" to="/">
       <span className="mark" aria-hidden="true">K</span>
       <span className="brand-name">
         <strong>KwanPass</strong>
@@ -33,13 +33,16 @@ export function Brand({ to }: { to: string }) {
 }
 
 export function PublicHeader() {
+  const { pathname } = useLocation();
+  const home = pathname === "/";
   return (
     <header className="site-header">
-      <Brand to="/" />
-      <nav className="site-nav" aria-label="Public">
-        <Link to="/fares">Fares</Link>
-        <Link className="button" to="/start">Get your card</Link>
-      </nav>
+      <Brand />
+      {home ? null : (
+        <nav className="site-nav" aria-label="Public">
+          <Link className="button" to="/start?role=rider">Get your card</Link>
+        </nav>
+      )}
     </header>
   );
 }
@@ -47,7 +50,7 @@ export function PublicHeader() {
 export function StaffHeader() {
   return (
     <header className="site-header">
-      <Brand to="/staff" />
+      <Brand />
       <p className="env-pill">Testnet</p>
     </header>
   );
@@ -77,11 +80,25 @@ export function PublicFooter() {
         <strong>KwanPass</strong>
         <p>One card for buses, trains, and metered taxis in Accra.</p>
       </div>
-      <nav aria-label="Footer">
-        <Link to="/fares">Fares</Link>
-        <Link to="/start">Get your card</Link>
-        <Link to="/staff">Staff</Link>
-      </nav>
+      <div className="footer-groups">
+        <nav aria-label="Riders">
+          <h2>Riders</h2>
+          <Link to="/start?role=rider">I&apos;m a rider</Link>
+          <Link to="/card">Your card</Link>
+        </nav>
+        <nav aria-label="Drivers and staff">
+          <h2>Drivers and staff</h2>
+          <Link to="/start?role=driver">I&apos;m a driver</Link>
+          <Link to="/validator">Validate</Link>
+          <Link to="/driver">Drive</Link>
+          <Link to="/ops">Operate</Link>
+        </nav>
+        <nav aria-label="About">
+          <h2>About</h2>
+          <Link to="/fares">Fares</Link>
+          <Link to="/">Home</Link>
+        </nav>
+      </div>
       <div className="footer-meta">
         <p className="env-pill">Testnet</p>
       </div>
@@ -114,12 +131,11 @@ function JobNav({ label, items }: { label: string; items: ReadonlyArray<readonly
 
 /** Product chrome sits after the page in the DOM so Skip lands on the task. */
 export function ProductChrome({ kind }: { kind: ChromeKind }) {
-  const home = kind === "rider" ? "/card" : "/staff";
   return (
     <>
       <header className="mobile-bar">
         <div className={kind === "rider" ? "mobile-bar-inner" : "mobile-bar-inner is-narrow"}>
-          <Brand to={home} />
+          <Brand />
           {kind === "validator" || kind === "driver" ? <Link className="staff-back" to="/staff">Staff</Link> : null}
           {kind === "driver" ? <JobNav label="Driver" items={driverJobs} /> : null}
           {kind === "operator" ? <JobNav label="Operator" items={operatorJobs} /> : null}
@@ -128,7 +144,7 @@ export function ProductChrome({ kind }: { kind: ChromeKind }) {
       {kind === "rider" ? (
         <aside className="sidenav">
           <div className="sidenav-stick">
-            <Brand to="/card" />
+            <Brand />
             <p className="sidenav-label">Menu</p>
             <RiderBar />
           </div>

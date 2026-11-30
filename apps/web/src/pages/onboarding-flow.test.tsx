@@ -65,6 +65,7 @@ describe("onboarding screens", () => {
     expect(html).toContain("Basic");
     expect(html).toContain("GHS 20.00");
     expect(html).toContain("Add money");
+    expect(html).toContain("Next: add money");
     expect(html).toContain('data-testid="onboard-add"');
     expect(html).not.toMatch(BANNED);
   });

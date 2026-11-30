@@ -419,6 +419,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                 />
                 <p><span className="basic-badge" data-testid="tier-basic">Basic</span></p>
                 <p>Bus and train share a {limit} limit each day. A taxi fare comes off your balance in full.</p>
+                <p>Next: add money. The first payment checks your number. You&apos;ll finish on your card, ready to tap.</p>
                 {riderCardOnly ? (
                   <Link className="button xl wide" to="/card" onClick={() => { update({ cardSeen: true }); finish(); }} data-testid="onboard-add">
                     Open my card
@@ -432,6 +433,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
             ) : cardPath === "virtual" ? (
               <>
                 <p>A card number, linked to your passkey, so only you can freeze it or move the balance.</p>
+                <p>Next: the card appears here, then you add money.</p>
                 <button className="button xl wide" type="button" data-testid="onboard-issue" disabled={busy !== null || !state.wallet} onClick={() => void getVirtualCard()}>
                   {busy === "issue" ? "Creating your card…" : "Create my card"}
                 </button>
@@ -467,6 +469,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
             <p className="eyebrow">Step 3 of 3</p>
             <h2 id="step-title" ref={headingRef} tabIndex={-1}>Add money</h2>
               <p>Choose an amount. Pay with mobile money or a card. The first time, we check your mobile number and Ghana Card number before the payment starts.</p>
+              <p>You&apos;ll finish on your card, ready to tap.</p>
               <div className="amounts" role="group" aria-label="Amount">
                 {AMOUNTS.map((amount) => (
                   <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} disabled={phase !== "idle"} onClick={() => setGhs(amount)}>
