@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { ONBOARDING_KEY } from "../onboarding";
 import type { SignIn } from "../signin";
 import { OnboardingPage } from "./Onboarding";
 import { SignInPanel } from "./SignInPanel";
@@ -42,10 +43,23 @@ describe("OnboardingPage", () => {
   it("starts at the passkey step with the Testnet labelled and progress announced", () => {
     const html = renderToStaticMarkup(<MemoryRouter><OnboardingPage /></MemoryRouter>);
     expect(html).toContain("Get your KwanPass");
-    expect(html).toContain("Stellar Testnet");
-    expect(html).toContain("055 123 4987");
+    expect(html).toContain("Testnet");
+    expect(html).toContain("No real money moves.");
+    expect(html).not.toContain("055 123 4987");
     expect(html).toContain('aria-current="step"');
     expect(html).toContain("Step 1 of 3");
     expect(html).toContain("Create passkey wallet");
+  });
+
+  it("keeps the test payment numbers on the pay step", () => {
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => (key === ONBOARDING_KEY ? JSON.stringify({ wallet: "C1", card: "1001" }) : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    };
+    const html = renderToStaticMarkup(<MemoryRouter><OnboardingPage /></MemoryRouter>);
+    expect(html).toContain("Test payment details");
+    expect(html).toContain("055 123 4987");
+    expect(html).toContain("4084 0840 8408 4081");
   });
 });

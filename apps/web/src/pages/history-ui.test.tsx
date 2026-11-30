@@ -50,4 +50,14 @@ describe("TripHistory", () => {
     );
     expect(html).toContain("No trips in the last 7 days");
   });
+  it("names the loading skeleton for assistive tech", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <TripHistory trips={[]} ready={false} loadingEarlier={false} onSelect={() => undefined} nowMs={now} />
+      </MemoryRouter>,
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-label="Loading trips"');
+    expect(html).not.toContain("No trips in the last 7 days");
+  });
 });

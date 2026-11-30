@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
+import { writeDemoCard } from "../demo-card";
 import { bindCard, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
@@ -79,7 +80,10 @@ export function WalletPage() {
 
   useEffect(() => {
     void refresh();
-    if (!previewOpen && card !== null) localStorage.setItem(CARD_KEY, card.toString());
+    if (!previewOpen && card !== null) {
+      localStorage.setItem(CARD_KEY, card.toString());
+      writeDemoCard(card.toString());
+    }
   }, [clients, cardText, previewOpen]);
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {
@@ -184,7 +188,8 @@ export function WalletPage() {
       </section>
 
       <section className="panel stack" aria-labelledby="card-title">
-        <h2 id="card-title">Your card</h2>
+        <h2 id="card-title">Card on this phone</h2>
+        <p className="hint">Use another card by entering its number. Add money from the card page.</p>
         <label>
           Card number
           <input inputMode="numeric" value={cardText} onChange={(e) => setCardText(e.target.value.trim())} data-testid="wallet-card" />

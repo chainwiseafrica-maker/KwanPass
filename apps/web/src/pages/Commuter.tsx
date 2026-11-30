@@ -13,7 +13,7 @@ import {
   type HistoryEntry,
 } from "@kwanpass/clients";
 import { gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
-import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
@@ -23,14 +23,13 @@ import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
-import { Link } from "react-router-dom";
-import { onboarded } from "../onboarding";
+import { Link, useLocation } from "react-router-dom";
+import { TestPaymentNote } from "./TestPayment";
 
 const amounts = ["20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
-  const [cardText, setCardText] = useState(readDemoCard);
   const [card, setCard] = useState<bigint | null>(() => {
     try {
       const text = readDemoCard();
@@ -46,7 +45,9 @@ export function CommuterPage() {
   const [dailyCap, setDailyCap] = useState<bigint>(ECONOMICS.dailyCap);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [past, setPast] = useState<HistoryEntry[]>([]);
-  const [historyReady, setHistoryReady] = useState(false);
+  const [historyReady, setHistoryReady] = useState(() => {
+    try { return readDemoCard().trim() === ""; } catch { return true; }
+  });
   const [earlierLoading, setEarlierLoading] = useState(false);
   const tiltRef = useTilt();
   const [pressed, setPressed] = useState(false);
@@ -66,7 +67,7 @@ export function CommuterPage() {
   const [showQr, setShowQr] = useState(false);
   const [topUpSheet, setTopUpSheet] = useState(false);
   const [selected, setSelected] = useState<HistoryEntry | null>(null);
-  const balanceSlow = useWake(balance === null && !balanceError);
+  const balanceSlow = useWake(card !== null && balance === null && !balanceError);
   const paymentSlow = useWake(phase === "pending", 2000);
 
   const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
@@ -87,7 +88,15 @@ export function CommuterPage() {
   }, [payload]);
 
   useEffect(() => {
-    if (!clients || card === null) return;
+    if (card === null) {
+      setHistory([]);
+      setPast([]);
+      setBalance(null);
+      setSpent(null);
+      setHistoryReady(true);
+      return;
+    }
+    if (!clients) return;
     let cancelled = false;
     readCfg(clients).then((cfg) => { if (!cancelled) setDailyCap(cfg.daily_cap); }).catch(() => undefined);
     const refresh = () => {
@@ -128,28 +137,10 @@ export function CommuterPage() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [clients, card]);
 
-  function applyCard(value: string) {    const parsed = parseCardId(value);
-    setCardText(parsed.toString());
-    setCard(parsed);
-    setBad(null);
-    setBalance(null);
-    setSpent(null);
-    setHistoryReady(false);
-    writeDemoCard(parsed.toString());
-  }
-
   function presentCard() {
     setPressed(true);
     setPulse((value) => value + 1);
     window.setTimeout(() => setPressed(false), 1200);
-  }
-
-  function switchCard() {
-    try {
-      applyCard(cardText);
-    } catch (error) {
-      setBad(error instanceof Error ? error.message : "Enter a card number.");
-    }
   }
 
   useEffect(() => {
@@ -158,7 +149,6 @@ export function CommuterPage() {
       if (!detail) return;
       try {
         const parsed = parseCardId(detail);
-        setCardText(parsed.toString());
         setCard(parsed);
         setBalance(null);
         setSpent(null);
@@ -238,20 +228,25 @@ export function CommuterPage() {
     () => [...history, ...past].filter((entry) => entry.kind !== "withdraw").sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     [history, past],
   );
+  const tripsView = useLocation().pathname.endsWith("/trips");
+  const latest = trips[0];
 
   return (
     <Shell
-      role="Card"
-      title="Your card"
-      lede="Your balance, today's cap, and every trip on this card."
+      crumbs={false}
+      role={tripsView ? "Trips" : "Card"}
+      title={tripsView ? "Trips" : "Your card"}
+      lede={tripsView ? "Receipts from the last 7 days." : "Your balance, today's cap, and a way to add money."}
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      {!onboarded() ? (
-        <aside className="start-callout" data-testid="start-callout" aria-label="Get your own card">
-          <p><strong>New to KwanPass?</strong> Get your own card: a passkey wallet, a card linked to it, and a first top-up in about two minutes.</p>
-          <Link className="button" to="/start">Get your card</Link>
-        </aside>
+      {card === null ? (
+        <section className="panel stack empty" data-testid="no-card">
+          <h2>No card yet</h2>
+          <p>Get a card on this phone. A passkey, then a card number, then you can add money.</p>
+          <Link className="button xl" to="/start">Get your card</Link>
+        </section>
       ) : null}
+      {card !== null && !tripsView ? (
       <div className="ride-board">
         <div className="stack">
           <div className="tilt-clip">
@@ -272,7 +267,7 @@ export function CommuterPage() {
               {balanceError ? <span className="balance-error">Unavailable</span> : null}
               {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
             </p>
-            <p className="number">{card === null ? "No card yet" : card.toString()}</p>
+            <p className="number">{card.toString()}</p>
             <p className="hint">Tap to present. Bus and train share {formatMoney(dailyCap)} today.</p>
             <span key={pulse} className="ripple" aria-hidden="true" />
             <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
@@ -305,7 +300,7 @@ export function CommuterPage() {
               <span>Balance is low: about {(balance / ECONOMICS.busFare).toString()} bus {balance / ECONOMICS.busFare === 1n ? "ride" : "rides"} left. <a href="#top-up">Top up</a></span>
             </p>
           ) : null}
-          {balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
+          {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
@@ -320,15 +315,16 @@ export function CommuterPage() {
             )
           ) : null}
           <CapMeter spent={spent} cap={dailyCap} />
-          <TransferCallout saved={trips.find((entry) => entry.discounted)?.amount ?? null} />
-          <details className="fold switch-card" id="switch-card">
-            <summary>Use another card</summary>
-            <label>
-              Card number
-              <input data-testid="card-input" inputMode="numeric" value={cardText} onChange={(event) => setCardText(event.target.value)} />
-            </label>
-            <button className="button secondary" type="button" data-testid="card-switch" onClick={switchCard}>Use card</button>
-          </details>
+          <section className="panel stack" aria-labelledby="last-ride">
+            <h2 id="last-ride">Last ride</h2>
+            {!historyReady ? (
+              <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading trips"><div className="skeleton-line" /></div>
+            ) : latest ? (
+              <p>{entryLabel(latest)} · {formatMoney(latest.amount)} <Link to="/card/trips">All trips</Link></p>
+            ) : (
+              <p>No trips yet. <Link to="/card/trips">Trips</Link></p>
+            )}
+          </section>
         </div>
         <div className="stack">
           <section className="panel stack topup-panel" id="top-up">
@@ -347,6 +343,7 @@ export function CommuterPage() {
             <button className="button xl wide" type="button" data-testid="topup" disabled={busy || phase === "pending" || !gatewayEnabled(clients)} onClick={() => void topUp()}>
               {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Add GHS ${ghs}`}
             </button>
+            <TestPaymentNote />
             {phase === "pending" ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
             {phase === "pending" && checkout ? (
               <a href={checkout} target="_blank" rel="noreferrer">Reopen the payment window</a>
@@ -382,7 +379,17 @@ export function CommuterPage() {
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
         </div>
       </div>
-          <TripHistory trips={trips} ready={historyReady} loadingEarlier={earlierLoading} onSelect={setSelected} />
+      ) : null}
+      {tripsView ? (
+          <TripHistory
+            trips={card === null ? [] : trips}
+            ready={card === null || historyReady}
+            loadingEarlier={card !== null && earlierLoading}
+            onSelect={setSelected}
+            emptyTitle={card === null ? "No card yet" : undefined}
+            emptyHint={card === null ? "Get a card, then rides from the last 7 days show up here." : undefined}
+          />
+      ) : null}
           {selected ? (
             <Modal open onClose={() => setSelected(null)} labelledBy="trip-title">
               <TxDetail
@@ -395,21 +402,6 @@ export function CommuterPage() {
           ) : null}
 
     </Shell>
-  );
-}
-
-export function TransferCallout({ saved }: { saved: bigint | null }) {
-  return (
-    <aside className="transfer-callout" data-testid="transfer-callout">
-      <p className="eyebrow">Bus to train</p>
-      <h2>Transfer discount applied by the contract</h2>
-      <p>
-        {saved !== null
-          ? `The latest discounted train fare on this card was ${formatMoney(saved)}. The fare contract applied the discount because a bus tap was still inside the hour.`
-          : "Tap a bus, then a train within the hour. The fare contract charges half the train fare. This phone does not calculate it."}
-      </p>
-      <p className="hint">Bus and train share a GHS 20 cap. A taxi is charged in full and does not use that cap.</p>
-    </aside>
   );
 }
 
