@@ -39,26 +39,57 @@ describe("role chrome", () => {
     expect(staff).toContain("Drive");
     expect(staff).toContain("Operate");
     expect(staff).toContain(">Testnet<");
+    expect(staff).not.toContain("footer-groups");
+    expect(staff).toContain('data-testid="env-pill"');
     const home = html("/");
-    expect(home).toContain('href="/fares"');
+    expect(home).toContain('href="/?menu=1"');
     expect(home).toContain('href="/start?role=rider"');
-    expect(home).toContain('href="/validator"');
-    expect(home).toContain('href="/driver"');
-    expect(home).toContain('href="/ops"');
-    expect(home).toContain("Validate");
-    expect(home).toContain("Drive");
-    expect(home).toContain("Operate");
+    expect(home).toContain("Get your card");
+    expect(home).toContain("pass-fan");
+    expect(home).not.toContain("path-card");
     expect(home).not.toContain("Choose a role");
+    expect(home).not.toContain("work-line");
+    expect(home).not.toContain("Drive a taxi");
+    expect(home).not.toContain("footer-groups");
     const header = home.slice(home.indexOf("<header"), home.indexOf("</header>") + "</header>".length);
     expect(header).toContain('href="/"');
+    expect(header).toContain('href="/?menu=1"');
+    expect(header).toContain("Menu");
     expect(header).not.toContain("Get your card");
-    const driverSetup = html("/start?role=driver");
-    const driverHeader = driverSetup.slice(driverSetup.indexOf("<header"), driverSetup.indexOf("</header>") + "</header>".length);
-    expect(driverHeader).toContain('href="/"');
-    expect(driverHeader).not.toContain("Get your card");
+    expect(header).not.toContain('href="/?fares=1"');
+    const menu = html("/?menu=1");
+    expect(menu).toContain('data-testid="home-menu"');
+    expect(menu).toContain('href="/start?role=driver"');
+    expect(menu).toContain('href="/validator"');
+    expect(menu).toContain('href="/ops"');
+    expect(menu).toContain("Drive a taxi");
+    expect(menu).toContain("Charge bus or train");
+    expect(menu).toContain("Operate");
+    expect(menu).toContain("Fares");
+    for (const path of ["/start?role=rider", "/start?role=driver", "/staff"]) {
+      const page = html(path);
+      expect(page, path).not.toContain("footer-groups");
+      expect(page, path).not.toContain("I'm a rider");
+      expect(page, path).not.toContain(">Riders<");
+      expect(page, path).not.toContain("site-footer-quiet");
+      expect((page.match(/>Testnet</g) || []).length, path).toBe(1);
+      expect(page, path).toContain('data-testid="env-pill"');
+      const pageHeader = page.slice(page.indexOf("<header"), page.indexOf("</header>") + "</header>".length);
+      expect(pageHeader, path).toContain("Testnet");
+      expect(pageHeader, path).not.toContain("Get your card");
+      if (path !== "/staff") {
+        expect(pageHeader, path).toContain("Menu");
+        expect(pageHeader, path).not.toContain("Fares");
+        expect(page, path).toContain("surface-dense");
+        expect(page, path).not.toContain("No real money moves");
+        expect(page, path).not.toContain("No real cedis");
+      }
+    }
     const card = html("/card");
     expect(card).toContain('class="brand"');
     expect(card.slice(card.indexOf('class="brand"'), card.indexOf('class="brand"') + 80)).toContain('href="/"');
+    expect(card).not.toContain("footer-groups");
+    expect(card).not.toContain("site-footer-quiet");
   });
 
   it("keeps a staff control in the validator header", () => {

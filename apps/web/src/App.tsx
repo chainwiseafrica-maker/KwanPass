@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { chromeFor } from "./chrome";
-import { ProductChrome, PublicFooter, PublicHeader, StaffFooter, StaffHeader } from "./nav";
+import { ProductChrome, PublicHeader, StaffHeader } from "./nav";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { CommuterPage } from "./pages/Commuter";
 import { DriverEntry } from "./pages/DriverEntry";
@@ -12,6 +12,7 @@ import { OnboardingPage } from "./pages/Onboarding";
 import { OpsPage } from "./pages/Ops";
 import { StaffPage } from "./pages/Staff";
 import { ValidatorPage } from "./pages/Validator";
+import { TaxiApprovalPage } from "./pages/TaxiApproval";
 import { VerifyDriverPage, VerifyLimitPage, VerifyRiderPage } from "./pages/Verify";
 import { WalletPage } from "./pages/Wallet";
 
@@ -25,11 +26,18 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="kente" aria-hidden="true" />
       <div className="shell">
         {marketing ? (
-          <div className="shell-body">
-            <div className="site">
+          <div className={[
+            "shell-body",
+            pathname === "/" ? "shell-body-home" : "",
+            pathname === "/start" ? "shell-body-start" : "",
+          ].filter(Boolean).join(" ")}>
+            <div className={[
+              "site",
+              pathname === "/" ? "site-home" : "",
+              pathname === "/start" ? "site-start" : "",
+            ].filter(Boolean).join(" ")}>
               {pathname === "/staff" ? <StaffHeader /> : <PublicHeader />}
               <div key={pathname} className="page">{children}</div>
-              {pathname === "/staff" ? <StaffFooter /> : <PublicFooter />}
             </div>
           </div>
         ) : (
@@ -55,6 +63,7 @@ export function App() {
             <Route path="/start" element={<OnboardingPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/card" element={<CommuterPage />} />
+            <Route path="/card/taxi" element={<TaxiApprovalPage />} />
             <Route path="/card/trips" element={<CommuterPage />} />
             <Route path="/commuter" element={<Navigate to="/card" replace />} />
             <Route path="/wallet" element={<WalletPage />} />

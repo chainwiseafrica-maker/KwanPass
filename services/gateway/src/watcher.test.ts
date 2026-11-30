@@ -36,7 +36,7 @@ function harness(opts: {
       : { _embedded: { records: [payment("11")] } };
     return new Response(JSON.stringify(body), { status: 200 });
   };
-  const watcher = new PoolWatcher({
+  const deps: WatcherDeps = {
     horizonUrl: "https://horizon.test",
     pool,
     assetCode: "KGHS",
@@ -50,9 +50,11 @@ function harness(opts: {
     confirm: opts.confirm ?? { timeoutMs: 5_000, pollMs: 1, now: () => 0, sleep: async () => undefined },
     log: () => undefined,
     fetchImpl: fetchImpl as typeof fetch,
-  });
+  };
+  const watcher = new PoolWatcher(deps);
   return {
     watcher,
+    restart: () => new PoolWatcher(deps),
     credits,
     cursor: () => (JSON.parse(readFileSync(statePath, "utf8")) as { cursor: string }).cursor,
   };
@@ -106,5 +108,20 @@ describe("pool watcher confirmation", () => {
     });
     await expect(h.watcher.tick()).rejects.toThrow(/not confirmed/);
     expect(h.cursor()).toBe("10");
+  });
+});
+
+describe("durable credit receipts", () => {
+  it("records the exact payment and credit only after chain confirmation", async () => {
+    const h = harness({getTransaction:async()=>({status:"SUCCESS"})});
+    expect(h.watcher.receiptForPayment("payhash")).toBeNull();
+    await h.watcher.tick();
+    expect(h.watcher.receiptForPayment("payhash")).toEqual({card:"1001",amount:"100000000",paymentHash:"payhash",hash:"topup-hash"});
+    expect(h.restart().receiptForPayment("payhash")).toEqual(h.watcher.receiptForPayment("payhash"));
+  });
+  it("does not expose a failed credit as paid", async () => {
+    const h = harness({getTransaction:async()=>({status:"FAILED"})});
+    await expect(h.watcher.tick()).rejects.toThrow();
+    expect(h.watcher.receiptForPayment("payhash")).toBeNull();
   });
 });

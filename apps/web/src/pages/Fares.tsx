@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { formatGhs } from "@kwanpass/clients";
 import { loadFareTable, publishedFares, type FareTable } from "../fare-table";
+import { useDialog } from "../feedback";
 import { useClients } from "../useClients";
-import { Banner } from "./Shell";
 
 export type FareView =
   | { status: "loading" }
@@ -17,28 +18,39 @@ function transferTotals(table: FareTable): { apart: bigint; together: bigint } {
   return { apart: table.bus + table.train, together: table.bus + table.trainAfterBus };
 }
 
+/** Compact price board for the overlay. */
 export function FareGrid({ table }: { table: FareTable }) {
+  const trip = transferTotals(table);
   const rows = [
-    ["Bus", money(table.bus), "Flat fare"],
-    ["Train", money(table.train), "On its own"],
-    ["Train after a bus", money(table.trainAfterBus), "Within the hour, same card"],
-    ["Daily cap", money(table.cap), "Bus and train only"],
-    ["Taxi", money(table.taxiBase), `then ${formatGhs(table.perKm)}/km + ${formatGhs(table.perMin)}/min`],
+    ["Bus", money(table.bus), "Flat"],
+    ["Train", money(table.train), "Alone"],
+    ["After a bus", money(table.trainAfterBus), "Within an hour"],
+    ["Daily cap", money(table.cap), "Bus and train"],
+    ["Taxi", money(table.taxiBase), `${formatGhs(table.perKm)}/km · ${formatGhs(table.perMin)}/min`],
   ] as const;
   return (
-    <div className="fare-board" data-testid="fare-board" data-source={table.source}>
+    <div className="fare-board fare-board-compact" data-testid="fare-board" data-source={table.source}>
       {rows.map(([label, figure, note]) => (
-        <article key={label}>
+        <article key={label} data-testid={label === "Daily cap" ? "daily-cap" : undefined}>
           <span>{label}</span>
           <strong>{figure}</strong>
           <em>{note}</em>
         </article>
       ))}
+      <p
+        className="fare-transfer"
+        data-testid="transfer-example"
+        data-apart={formatGhs(trip.apart)}
+        data-together={formatGhs(trip.together)}
+      >
+        Bus then train: {money(trip.together)}
+        <span> (was {money(trip.apart)})</span>
+      </p>
     </div>
   );
 }
 
-function useFareView(enabled: boolean): FareView {
+export function useFareView(enabled: boolean): FareView {
   const { clients, error: configError } = useClients();
   const [view, setView] = useState<FareView>({ status: "loading" });
   useEffect(() => {
@@ -58,40 +70,58 @@ function useFareView(enabled: boolean): FareView {
   return view;
 }
 
-export function FaresPage({ view }: { view?: FareView }) {
-  const live = useFareView(view === undefined);
+export function FaresOverlay({
+  open,
+  onClose,
+  view,
+}: {
+  open: boolean;
+  onClose: () => void;
+  view?: FareView;
+}) {
+  const live = useFareView(open && view === undefined);
   const shown = view ?? live;
   const table = shown.status === "ready" ? shown.table : publishedFares();
-  const trip = transferTotals(table);
+  const ref = useDialog(open, onClose);
   const status = shown.status === "loading"
-    ? "Checking the fares for today."
+    ? "Checking today’s fares…"
     : shown.status === "error"
-      ? `${shown.message} These are the published fares.`
-      : "These are the fares for today.";
+      ? "Showing published fares."
+      : "Today’s fares";
+
+  if (!open) return null;
+
   return (
-    <main id="content" className="band phone-column">
-      <div className="band-head">
-        <p className="eyebrow">Fares</p>
-        <h1>What a ride costs</h1>
-        <p>Bus, train, and taxi. Bus and train share one daily cap.</p>
-      </div>
-      <p className="hint" role="status" aria-live="polite" data-testid="fares-status">{status}</p>
-      {shown.status === "error" ? <Banner kind="bad">{shown.message} These are the published fares.</Banner> : null}
-      <aside className="cap-callout" data-testid="daily-cap">
-        <p className="eyebrow">Daily cap</p>
-        <strong>{money(table.cap)}</strong>
-        <p>Bus and train stop here for the day. A taxi is charged in full and does not use this cap.</p>
-      </aside>
-      <section
-        className="transfer-example"
-        data-testid="transfer-example"
-        data-apart={formatGhs(trip.apart)}
-        data-together={formatGhs(trip.together)}
+    <>
+      <button type="button" className="sheet-scrim how-scrim" aria-label="Dismiss" onClick={onClose} />
+      <div
+        className="how-overlay fares-overlay"
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fares-title"
+        data-testid="fares-overlay"
       >
-        <h2>Bus, then a train within the hour</h2>
-        <p>On their own that is {money(trip.apart)}. With the transfer discount it is {money(trip.together)}.</p>
-      </section>
-      <FareGrid table={table} />
-    </main>
+        <div className="how-overlay-head">
+          <div>
+            <p className="eyebrow">Fares</p>
+            <h2 id="fares-title">What a ride costs</h2>
+          </div>
+          <button type="button" className="icon-button" data-sheet-focus aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <p className="hint" role="status" aria-live="polite" data-testid="fares-status">{status}</p>
+        <FareGrid table={table} />
+        <button className="button xl wide" type="button" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </>
   );
+}
+
+/** Old /fares URL opens the home overlay. */
+export function FaresPage() {
+  return <Navigate to="/?fares=1" replace />;
 }

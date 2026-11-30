@@ -1,4 +1,5 @@
 /** Browser client for the KwanPass gateway (services/gateway). */
+import type { TopUpStatus } from "./topup";
 import type { KwanpassClients } from "@kwanpass/clients";
 
 function base(clients: KwanpassClients): string {
@@ -45,7 +46,7 @@ export function startTopUp(clients: KwanpassClients, card: bigint, amount: strin
 }
 
 export function topUpStatus(clients: KwanpassClients, id: string) {
-  return call<{ status: string; stellar_transaction_id?: string; amount_in?: { amount: string } }>(`${base(clients)}/api/topups/sep24/${id}`);
+  return call<TopUpStatus>(`${base(clients)}/api/topups/sep24/${id}`);
 }
 
 export function relayEndpoint(clients: KwanpassClients): string {

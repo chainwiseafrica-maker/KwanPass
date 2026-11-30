@@ -1,98 +1,123 @@
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { readDemoCard } from "../demo-card";
 import { driverDone, loadOnboarding, riderDone } from "../onboarding";
-import { CARD_TIERS, tierLabel } from "../pass";
-
-const steps = [
-  ["01", "Get a card", "A passkey on this phone. There is no seed phrase to write down."],
-  ["02", "Add money", "Mobile money or a card. The money lands on your card."],
-  ["03", "Tap to ride", "Bus, train, or taxi. Every charge has a receipt."],
-] as const;
-
-const jobs = [
-  ["/validator", "Validate", "Charge a bus or a train tap."],
-  ["/driver", "Drive", "Run the meter and charge the card."],
-  ["/ops", "Operate", "See the day and stop a lost card."],
-] as const;
+import { PassFace } from "../PassFace";
+import { SHOWCASE } from "../pass";
+import { FaresOverlay } from "./Fares";
+import { HomeMenuDrawer, type HomeMenuItem } from "./HomeMenu";
+import { HowItWorksOverlay } from "./HowItWorks";
 
 export function LandingPage() {
   const state = loadOnboarding();
   const riderReady = riderDone(state) || Boolean(readDemoCard().trim());
   const driverReady = driverDone(state);
+  const startHref = riderReady ? "/card" : "/start?role=rider";
+  const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
+  const faresOpen = search.get("fares") === "1";
+  const menuOpen = search.get("menu") === "1";
+  const [howOpen, setHowOpen] = useState(false);
+
+  useEffect(() => {
+    if (faresOpen || menuOpen) setHowOpen(false);
+  }, [faresOpen, menuOpen]);
+
+  function patchQuery(mutate: (next: URLSearchParams) => void) {
+    const next = new URLSearchParams(search);
+    mutate(next);
+    setSearch(next, { replace: true });
+    if ([...next.keys()].length === 0) navigate("/", { replace: true });
+  }
+
+  function closeFares() {
+    patchQuery((next) => { next.delete("fares"); });
+  }
+
+  function closeMenu() {
+    patchQuery((next) => { next.delete("menu"); });
+  }
+
+  function openFares() {
+    patchQuery((next) => {
+      next.delete("menu");
+      next.set("fares", "1");
+    });
+  }
+
+  const menuItems: HomeMenuItem[] = [
+    {
+      key: "fares",
+      label: "Fares",
+      copy: "What a bus, train, or taxi costs today.",
+      onSelect: openFares,
+      testId: "menu-fares",
+    },
+    {
+      key: "driver",
+      to: driverReady ? "/driver" : "/start?role=driver",
+      label: driverReady ? "Open the meter" : "Drive a taxi",
+      copy: driverReady ? "This phone is ready for the meter." : "Set up this phone as a taxi meter.",
+      testId: "cta-driver",
+    },
+    {
+      key: "validator",
+      to: "/validator",
+      label: "Charge bus or train",
+      copy: "Tap a card at the gate on this phone.",
+      testId: "menu-validator",
+    },
+    {
+      key: "ops",
+      to: "/ops",
+      label: "Operate",
+      copy: "See the day, settle fares, and stop a lost card.",
+      testId: "menu-ops",
+    },
+  ];
+
   return (
-    <main id="content">
+    <main id="content" className="landing-stage">
       <section className="hero-grid">
         <div className="hero-copy">
-          <p className="eyebrow">Accra</p>
+          <p className="eyebrow">Accra transit, on Stellar</p>
+          <p className="hero-brand">KwanPass</p>
           <h1>One card for the bus, the train, and the taxi.</h1>
           <p className="lede">
             Add money once. Tap on the way. The fare, the daily cap, and who gets paid are decided on the network, not on this phone.
           </p>
-        </div>
-        <div className="tier-fan" aria-hidden="true">
-          {CARD_TIERS.map((tier) => (
-            <p key={tier} className={`tier-preview tier-${tier}`}>{tierLabel(tier)}</p>
-          ))}
-        </div>
-      </section>
-
-      <section className="band" aria-labelledby="paths-title">
-        <div className="band-head">
-          <h2 id="paths-title">Start here</h2>
-          <p>Two paths. Each one tells you where you finish.</p>
-        </div>
-        <div className="path-grid">
-          <article className="path-card">
-            <h3>I&apos;m a rider</h3>
-            <p>Get a card on this phone. The first time you add money, a short check asks for your number.</p>
-            <p className="path-finish">You&apos;ll finish at your card, ready to tap.</p>
-            <Link className="button xl" to={riderReady ? "/card" : "/start?role=rider"} data-testid="cta-rider">
-              {riderReady ? "Open my card" : "Start as a rider"}
+          <div className="hero-actions">
+            <Link className="button xl" to={startHref} data-testid="cta-rider">
+              {riderReady ? "Open my card" : "Get your card"}
             </Link>
-          </article>
-          <article className="path-card">
-            <h3>I&apos;m a driver</h3>
-            <p>Set up the taxi, then the check before the meter starts.</p>
-            <p className="path-finish">You&apos;ll finish at the meter.</p>
-            <Link className="button secondary xl" to={driverReady ? "/driver" : "/start?role=driver"} data-testid="cta-driver">
-              {driverReady ? "Open the meter" : "Start as a driver"}
-            </Link>
-          </article>
+            <button
+              type="button"
+              className="button secondary xl"
+              data-testid="cta-how"
+              onClick={() => setHowOpen(true)}
+            >
+              How it works
+            </button>
+          </div>
+        </div>
+        <div className="hero-product">
+          <div className="pass-fan" aria-hidden="true">
+            {SHOWCASE.map((card) => (
+              <PassFace
+                key={card.tier}
+                tier={card.tier}
+                name={card.name}
+                balance={card.balance}
+                last4={card.last4}
+                className={card.tier === "platinum" ? "pass-fan-front" : `pass-fan-${card.tier}`}
+              />
+            ))}
+          </div>
         </div>
       </section>
-
-      <section className="band" aria-labelledby="staff-home">
-        <div className="band-head">
-          <h2 id="staff-home">Staff</h2>
-          <p>Validate, drive, or operate. These stay on the page.</p>
-        </div>
-        <nav className="staff-list" aria-label="Staff jobs">
-          {jobs.map(([to, title, copy]) => (
-            <Link className="staff-job" key={to} to={to}>
-              <strong>{title}</strong>
-              <span>{copy}</span>
-              <span className="staff-go">Open</span>
-            </Link>
-          ))}
-        </nav>
-      </section>
-
-      <section className="band" aria-labelledby="how-title">
-        <div className="band-head">
-          <h2 id="how-title">How it works</h2>
-          <p>Three steps. The phone presents the card. The network prices the ride.</p>
-        </div>
-        <ol className="how-steps">
-          {steps.map(([index, title, copy]) => (
-            <li className="how-step" key={index}>
-              <em>{index}</em>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </li>
-          ))}
-        </ol>
-        <p>The phone does not set the price. A receipt for every charge opens on Stellar Expert.</p>
-      </section>
+      <HowItWorksOverlay open={howOpen} onClose={() => setHowOpen(false)} startHref={startHref} />
+      <HomeMenuDrawer open={menuOpen && !faresOpen} onClose={closeMenu} items={menuItems} />
+      <FaresOverlay open={faresOpen} onClose={closeFares} />
     </main>
   );
 }

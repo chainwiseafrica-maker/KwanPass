@@ -24,7 +24,7 @@ Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next uni
 
 ## Skills
 
-Resume: `.cursor/skills/kwanpass-continue/SKILL.md`. Stage skills: `.cursor/skills/test-driven-development/SKILL.md`, `.cursor/skills/spec-driven-development/SKILL.md`, `.cursor/skills/planning-and-task-breakdown/SKILL.md`, `.cursor/skills/browser-testing/SKILL.md`, `.cursor/skills/security-and-hardening/SKILL.md`, `.cursor/skills/code-simplification/SKILL.md`, `.cursor/skills/code-review/SKILL.md`.
+Resume: `.cursor/skills/kwanpass-continue/SKILL.md`. UI polish: `.cursor/skills/kwanpass-ui-craft/SKILL.md` (Daylight Kente; helpers under `.agents/skills/`). Stage skills: `.cursor/skills/test-driven-development/SKILL.md`, `.cursor/skills/spec-driven-development/SKILL.md`, `.cursor/skills/planning-and-task-breakdown/SKILL.md`, `.cursor/skills/browser-testing/SKILL.md`, `.cursor/skills/security-and-hardening/SKILL.md`, `.cursor/skills/code-simplification/SKILL.md`, `.cursor/skills/code-review/SKILL.md`.
 
 ## Never touch
 

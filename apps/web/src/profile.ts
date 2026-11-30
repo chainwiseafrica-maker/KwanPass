@@ -12,7 +12,7 @@ export interface DriverProfile {
   permit: string;
 }
 
-export const PHONE_HINT = "10 digits, like 024 123 4567.";
+export const PHONE_HINT = "10 digits starting with 02, 03, or 05.";
 export const VEHICLE_HINT = "Like GR 1234-21.";
 export const PERMIT_HINT = "Letters and numbers on the taxi permit, like TP-10482.";
 export const GHANA_CARD_HINT = "Like GHA-123456789-0.";

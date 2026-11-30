@@ -74,7 +74,7 @@ describe("onboarding screens", () => {
     seed({ role: "rider", wallet: "C1", card: "7000001", cardSeen: true, phone: "0241234567" });
     const html = page();
     expect(html).toContain("Pay GHS 20");
-    expect(html).toContain("Test payment details");
+    expect(html).toContain("Paystack test payment");
     expect(html).toContain("Ghana Card");
     expect(html).not.toContain('data-testid="kyc-rider-submit"');
     expect(html).not.toContain('type="file"');
