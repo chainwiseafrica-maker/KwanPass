@@ -53,7 +53,7 @@ export function VerifyRiderPage() {
         <section className="panel stack kyc" data-testid="kyc-done">
           <h2>You're checked</h2>
           <Saved result={saved} />
-          <Link className="button xl wide" to={next}>Back to my card</Link>
+          <Link className="button xl wide" to={next}>Continue</Link>
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
@@ -106,7 +106,7 @@ export function VerifyLimitPage() {
         <section className="panel stack kyc" data-testid="kyc-done">
           <h2>Limit raised</h2>
           <Saved result={saved} />
-          <Link className="button xl wide" to={next}>Back to my card</Link>
+          <Link className="button xl wide" to={next}>Continue</Link>
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>

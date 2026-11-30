@@ -1404,7 +1404,46 @@ details.fold[open] > summary::after { transform: rotate(-135deg) translate(-2px,
 }
 .site-footer strong { font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: var(--text-xl); }
 .site-footer p { margin: 6px 0 0; color: var(--muted); }
-.site-footer nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.site-footer nav { display: grid; gap: 2px; align-content: start; }
+.site-footer nav h2 { margin: 0 0 6px; font-size: 1rem; }
+.footer-groups { display: grid; gap: var(--space-5); }
+.path-grid { display: grid; gap: var(--space-4); }
+.path-card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.path-card h3 { margin: 0; }
+.path-card p { margin: 0; color: var(--muted); }
+.path-finish { color: var(--ink) !important; font-weight: 750; }
+.tier-fan {
+  position: relative;
+  width: min(100%, 320px);
+  height: 220px;
+  margin: 0 auto;
+}
+.tier-preview {
+  position: absolute;
+  width: 86%;
+  height: 84px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: 18px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+.tier-gold { top: 0; left: 0; background: var(--tier-gold); color: var(--tier-gold-ink); transform: rotate(-5deg); }
+.tier-silver { top: 62px; left: 22px; background: var(--tier-silver); color: var(--tier-silver-ink); transform: rotate(-1.5deg); }
+.tier-platinum { top: 124px; left: 8px; background: var(--tier-platinum); color: var(--tier-platinum-ink); }
 .footer-meta { display: grid; gap: var(--space-3); justify-items: start; }
 
 .action-bar {
@@ -1774,7 +1813,9 @@ input[aria-invalid="true"] { border-color: var(--kola); }
     align-items: baseline;
     gap: 12px;
   }
-  .site-footer { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  .site-footer { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); align-items: start; }
+  .footer-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+  .path-grid { grid-template-columns: 1fr 1fr; }
   .footer-meta { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; justify-items: start; }
   .footer-meta p:last-child { justify-self: end; margin: 0; }
   a.button.jump-topup { display: none; }
