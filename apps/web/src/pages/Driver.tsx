@@ -290,8 +290,8 @@ export function DriverPage() {
               </button>
             )}
           </div>
-          <button className="link-button" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
-          <p><Link to="/driver/payout">Payout</Link></p>
+          <button className="button secondary wide" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
+          <Link className="button secondary wide" to="/driver/payout">Payout</Link>
           {busy && !payNote ? <p className="banner ok" role="status">Charge sent. Waiting for confirmation.</p> : null}
           {payNote ? (
             <SheetFrame open={paySheet} onClose={() => setPaySheet(false)} labelledBy="pay-result-title">
@@ -401,8 +401,8 @@ function DriverStanding({ account }: { account: string | null }) {
       <p className={`driver-status${online ? " is-verified" : " is-waiting"}`} data-testid="driver-status" role="status">
         {driverOnlineMessage(account)}
       </p>
-      <Link className="text-link" to={card ? "/card" : "/start?intent=rider-card"} data-testid="use-rider-card">Use my rider card</Link>
-      <Link className="text-link" to="/start?change=1">Change role</Link>
+      <Link className="button secondary wide" to={card ? "/card" : "/start?intent=rider-card"} data-testid="use-rider-card">Use my rider card</Link>
+      <Link className="button secondary wide" to="/start?change=1">Change role</Link>
     </div>
   );
 }

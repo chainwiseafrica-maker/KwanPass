@@ -44,6 +44,32 @@ export function PublicHeader() {
   );
 }
 
+export function StaffHeader() {
+  return (
+    <header className="site-header">
+      <Brand to="/staff" />
+      <p className="env-pill">Testnet</p>
+    </header>
+  );
+}
+
+export function StaffFooter() {
+  return (
+    <footer className="site-footer">
+      <div>
+        <strong>KwanPass</strong>
+        <p>Staff phones start here.</p>
+      </div>
+      <nav aria-label="Footer">
+        <Link to="/">Home</Link>
+      </nav>
+      <div className="footer-meta">
+        <p className="env-pill">Testnet</p>
+      </div>
+    </footer>
+  );
+}
+
 export function PublicFooter() {
   return (
     <footer className="site-footer">
@@ -92,9 +118,9 @@ export function ProductChrome({ kind }: { kind: ChromeKind }) {
   return (
     <>
       <header className="mobile-bar">
-        <div className={kind === "validator" ? "mobile-bar-inner is-narrow" : "mobile-bar-inner"}>
+        <div className={kind === "rider" ? "mobile-bar-inner" : "mobile-bar-inner is-narrow"}>
           <Brand to={home} />
-          {kind === "validator" ? <Link className="staff-back" to="/staff">Staff</Link> : null}
+          {kind === "validator" || kind === "driver" ? <Link className="staff-back" to="/staff">Staff</Link> : null}
           {kind === "driver" ? <JobNav label="Driver" items={driverJobs} /> : null}
           {kind === "operator" ? <JobNav label="Operator" items={operatorJobs} /> : null}
         </div>

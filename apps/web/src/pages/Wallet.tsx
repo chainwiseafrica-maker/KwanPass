@@ -123,12 +123,13 @@ export function WalletPage() {
   const mine = Boolean(wallet && state?.owner === wallet);
 
   return (
-    <Shell role="Wallet" title="Your KwanPass wallet" lede="A passkey wallet that owns your card on Stellar. No seed phrase, no XLM needed: KwanPass sponsors the network fees.">
+    <Shell role="Wallet" title="Your KwanPass wallet" lede="A passkey signs you in. The wallet owns the card. The card is what you tap. KwanPass covers the Testnet fee.">
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      {clients && !ready ? <Banner kind="warn">Passkey wallets need the KwanPass gateway. This network config does not have one.</Banner> : null}
+      {clients && !ready ? <Banner kind="warn">A passkey needs the KwanPass service. This network config does not have one.</Banner> : null}
 
       <section className="panel stack" aria-labelledby="wallet-title">
-        <h2 id="wallet-title">Passkey wallet</h2>
+        <h2 id="wallet-title">Passkey</h2>
+        <p className="hint">This signs you in on this phone. It is not the card.</p>
         {wallet ? (
           <>
             <p data-testid="wallet-address">
@@ -146,20 +147,20 @@ export function WalletPage() {
               setWallet(made.contractId);
               return { text: "Wallet created with your passkey.", hash: made.hash };
             })}>
-              {busy === "create" ? "Creating…" : "Create wallet with a passkey"}
+              {busy === "create" ? "Creating…" : "Create a passkey"}
             </button>
             <button className="button secondary wide" type="button" disabled={!ready || busy !== null} onClick={() => clients && void run("connect", async () => {
               setWallet(await connectPasskeyWallet(clients));
             })}>
-              I already have one
+              I already have a passkey
             </button>
           </>
         )}
       </section>
 
       <section className="panel stack" aria-labelledby="card-title">
-        <h2 id="card-title">Card on this phone</h2>
-        <p className="hint">Use another card by entering its number. Add money from the card page.</p>
+        <h2 id="card-title">Card</h2>
+        <p className="hint">This is the number you tap. It is not the passkey. Add money from the card page.</p>
         <label>
           Card number
           <input inputMode="numeric" value={cardText} onChange={(e) => setCardText(e.target.value.trim())} data-testid="wallet-card" />
@@ -248,7 +249,7 @@ export function WalletPage() {
       </section>
 
       <p className="hint">Add money on your card. That is the only top-up.</p>
-      <Link className="button" to="/card#top-up">Top up your card</Link>
+      <Link className={wallet && !(card !== null && !mine) ? "button wide" : "button secondary wide"} to="/card#top-up">Top up your card</Link>
 
       {note ? (
         <Banner kind={note.kind}>

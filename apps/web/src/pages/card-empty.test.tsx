@@ -23,8 +23,10 @@ describe("empty card", () => {
   it("says there is no card and does not pretend the network is waking", () => {
     const html = page("/card");
     expect(html).toContain("No card yet");
+    expect(html).toContain("Balance appears after you add money");
     expect(html).toContain('href="/start"');
     expect(html).toContain("Get your card");
+    expect(html).not.toMatch(/GHS \d/);
     expect(html).not.toContain("Waking the network");
     expect(html).not.toContain("Use another card");
     expect(html).not.toContain("Loading trips");

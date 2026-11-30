@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { chromeFor } from "./chrome";
-import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
+import { ProductChrome, PublicFooter, PublicHeader, StaffFooter, StaffHeader } from "./nav";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { CommuterPage } from "./pages/Commuter";
 import { DriverEntry } from "./pages/DriverEntry";
@@ -27,9 +27,9 @@ function Frame({ children }: { children: ReactNode }) {
         {marketing ? (
           <div className="shell-body">
             <div className="site">
-              <PublicHeader />
+              {pathname === "/staff" ? <StaffHeader /> : <PublicHeader />}
               <div key={pathname} className="page">{children}</div>
-              <PublicFooter />
+              {pathname === "/staff" ? <StaffFooter /> : <PublicFooter />}
             </div>
           </div>
         ) : (

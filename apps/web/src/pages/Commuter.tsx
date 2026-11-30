@@ -21,10 +21,10 @@ import { formatHero } from "../display";
 import { useTilt } from "../motion";
 import { loadOnboarding } from "../onboarding";
 import { PassFace } from "../PassFace";
-import { parseCardTier } from "../pass";
-import { CapMeter, KghsNote } from "../ui";
+import { maskCardNumber, parseCardTier } from "../pass";
+import { CapMeter, Glyph, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
-import { TripHistory, entryLabel } from "./TripHistory";
+import { TripHistory, entryLabel, glyphFor } from "./TripHistory";
 import { signal } from "../signal";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { riderRecord } from "../kyc-client";
@@ -92,7 +92,7 @@ export function CommuterPage() {
       setQr("");
       return;
     }
-    QRCode.toDataURL(payload, { margin: 1, width: 336 }).then(setQr).catch(() => setQr(""));
+    QRCode.toDataURL(payload, { margin: 4, width: 520 }).then(setQr).catch(() => setQr(""));
   }, [payload]);
 
   useEffect(() => {
@@ -250,7 +250,10 @@ export function CommuterPage() {
   const [params] = useSearchParams();
   const tier = parseCardTier(params.get("tier"));
   const holder = loadOnboarding().holder?.trim() || "KwanPass rider";
-  const latest = trips[0];
+  const gate = card === null ? null : requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+  const checkTo = card !== null && gate && gate.status !== "verified" && gate.to
+    ? `${gate.to}?next=/card&card=${card.toString()}&amount=${ghs}`
+    : undefined;
 
   return (
     <Shell
@@ -261,14 +264,15 @@ export function CommuterPage() {
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {card === null ? (
-        <section className="panel stack empty" data-testid="no-card">
+        <section className="panel stack empty empty-next" data-testid="no-card">
+          <p className="empty-card">Balance appears after you add money</p>
           <h2>No card yet</h2>
-          <p>Get a card on this phone. A passkey, then a card number, then you can add money.</p>
-          <Link className="button xl" to="/start">Get your card</Link>
+          <p>This phone does not have a card yet. Create one with a passkey, then add money and ride.</p>
+          <Link className="button xl wide" to="/start">Get your card</Link>
         </section>
       ) : null}
       {card !== null && !tripsView ? (
-      <div className="ride-board">
+      <div className="card-desk">
         <div className="stack">
           <div className="tilt-clip">
           <div className="pass-stage" ref={tiltRef}>
@@ -317,38 +321,26 @@ export function CommuterPage() {
             </p>
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
-          <KycStatus customer={riderRecord(card.toString())} />
-          <a className="button xl wide jump-topup" href="#top-up">Top up</a>
-          <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
+          <KycStatus customer={riderRecord(card.toString())} checkTo={checkTo} />
+          <a className="button secondary wide jump-topup" href="#top-up">Top up</a>
+          <button className="button secondary wide show-code" type="button" aria-expanded={showQr} aria-controls="card-code-title" onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
           </button>
-          {showQr ? (
-            qr ? (
-              <div className="qr">
-                <img alt={`QR code for KwanPass card ${card?.toString() ?? ""}`} src={qr} />
-              </div>
-            ) : (
-              <div className="skeleton-line" aria-hidden="true" />
-            )
-          ) : null}
+          <Modal open={showQr} onClose={() => setShowQr(false)} labelledBy="card-code-title">
+            <CardCodePanel number={maskCardNumber(card.toString())} src={qr} />
+          </Modal>
           <CapMeter spent={spent} cap={dailyCap} />
-          <section className="panel stack" aria-labelledby="last-ride">
-            <h2 id="last-ride">Last ride</h2>
-            {!historyReady ? (
-              <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading trips"><div className="skeleton-line" /></div>
-            ) : latest ? (
-              <p>{entryLabel(latest)} · {formatMoney(latest.amount)} <Link to="/card/trips">All trips</Link></p>
-            ) : (
-              <p>No trips yet. <Link to="/card/trips">Trips</Link></p>
-            )}
-          </section>
         </div>
         <div className="stack">
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
-            <p className="hint">
-              Add money with mobile money or a card. The balance updates when the payment is confirmed.
-            </p>
+            {gate && gate.status !== "verified" ? (
+              <p className="kyc-inline" data-testid="topup-kyc">{gate.message}</p>
+            ) : (
+              <p className="hint">
+                Add money with mobile money or a card. The balance updates when the payment is confirmed.
+              </p>
+            )}
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
                 <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
@@ -395,6 +387,7 @@ export function CommuterPage() {
           ) : null}
           {phase !== "confirmed" && message ? <Banner kind="ok">{message} {txHash ? <TxLink hash={txHash} /> : null}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
+          <RecentActivity trips={trips} ready={historyReady} />
         </div>
       </div>
       ) : null}
@@ -420,6 +413,48 @@ export function CommuterPage() {
           ) : null}
 
     </Shell>
+  );
+}
+
+export function CardCodePanel({ number, src }: { number: string; src: string }) {
+  return (
+    <section className="card-code">
+      <h2 id="card-code-title">Show this at the gate</h2>
+      {src ? (
+        <div className="qr">
+          <img alt="" width={260} height={260} src={src} />
+        </div>
+      ) : (
+        <p role="status">Preparing the code.</p>
+      )}
+      <p className="code-number">{number}</p>
+      <p>This code refreshes while it is open. Hold it up for the gate to scan.</p>
+    </section>
+  );
+}
+
+export function RecentActivity({ trips, ready }: { trips: HistoryEntry[]; ready: boolean }) {
+  const ride = trips.find((entry) => entry.kind === "bus" || entry.kind === "train" || entry.kind === "taxi");
+  const shown = ride ?? trips[0] ?? null;
+  return (
+    <section className="panel stack recent" aria-labelledby="recent-activity">
+      <h2 id="recent-activity">Recent activity</h2>
+      {!ready ? (
+        <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading trips"><div className="skeleton-line" /></div>
+      ) : shown ? (
+        <div className="recent-row">
+          <Glyph kind={glyphFor(shown.kind)} />
+          <div>
+            <strong>{entryLabel(shown)}</strong>
+            <p>{formatWhen(shown.at)}</p>
+          </div>
+          <strong>{formatMoney(shown.amount)}</strong>
+        </div>
+      ) : (
+        <p>No trips yet. Add money, then ride.</p>
+      )}
+      <Link className="button secondary" to="/card/trips">All trips</Link>
+    </section>
   );
 }
 
