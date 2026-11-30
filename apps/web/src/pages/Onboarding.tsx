@@ -517,6 +517,11 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                 </ol>
               ) : null}
               {phase !== "idle" && topup.pending ? <a href={topup.pending.url} target="kwanpass-topup" rel="noreferrer">Reopen the payment window</a> : null}
+              {phase !== "idle" ? (
+                <button className="link-button" type="button" data-testid="onboard-topup-dismiss" onClick={() => topup.dismiss()}>
+                  {phase === "crediting" ? "Balance already updated? Clear this wait" : "Cancel this wait"}
+                </button>
+              ) : null}
             <button className="link-button" type="button" disabled={phase !== "idle"} onClick={() => update({ skippedTopUp: true })} data-testid="onboard-skip">
               Skip for now
             </button>

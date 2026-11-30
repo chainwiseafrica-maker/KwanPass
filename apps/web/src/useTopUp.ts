@@ -21,6 +21,7 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
   const [busy, setBusy] = useState(false);
   const starting = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [creditWait, setCreditWait] = useState(0);
   const pending = session?.key === key ? session.pending : null;
   const credit = completed?.key === key ? completed.credit : null;
 
@@ -35,6 +36,8 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     if (!clients || !key || !pending) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    let waits = 0;
+    setCreditWait(0);
     const poll = async () => {
       try {
         const status = await topUpStatus(clients, pending.id);
@@ -45,19 +48,24 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
           setError(`The payment did not complete. Support reference: ${pending.id}.`);
           return;
         }
-        setStage(
+        const nextStage =
           status.status === "completed"
             ? "crediting"
             : ["pending_stellar", "pending_anchor"].includes(status.status)
               ? "anchor"
-              : "paying",
-        );
+              : "paying";
+        setStage(nextStage);
+        if (nextStage === "crediting") {
+          waits += 1;
+          setCreditWait(waits);
+        }
         const receipt = confirmedCredit(pending, status);
         if (receipt) {
           clearPendingTopUp(key);
           setSession(null);
           setCompleted({ key, credit: receipt });
           setError(null);
+          setCreditWait(0);
           return;
         }
       } catch {
@@ -71,6 +79,15 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
       clearTimeout(timer);
     };
   }, [clients, key, pending]);
+
+  function dismiss() {
+    if (!key) return;
+    clearPendingTopUp(key);
+    setSession(null);
+    setCreditWait(0);
+    setStage("paying");
+    setError(null);
+  }
 
   async function start(amount: string): Promise<boolean> {
     if (!clients || !key || !card || starting.current) return false;
@@ -111,5 +128,5 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     }
   }
 
-  return { pending, credit, busy, error, stage, start };
+  return { pending, credit, busy, error, stage, creditWait, start, dismiss };
 }
