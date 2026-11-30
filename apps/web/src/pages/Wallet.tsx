@@ -248,7 +248,7 @@ export function WalletPage() {
       </section>
 
       <p className="hint">Add money on your card. That is the only top-up.</p>
-      <Link className="button" to="/card#top-up">Top up your card</Link>
+      <Link className={wallet && !(card !== null && !mine) ? "button wide" : "button secondary wide"} to="/card#top-up">Top up your card</Link>
 
       {note ? (
         <Banner kind={note.kind}>

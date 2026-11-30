@@ -8,15 +8,16 @@ const jobs = [
 
 export function StaffPage() {
   return (
-    <main id="content" className="staff-gate">
+    <main id="content" className="staff-gate phone-column">
       <p className="eyebrow">Staff</p>
       <h1>Which job is this phone doing?</h1>
       <p className="lede">One job at a time. Riders never see this screen.</p>
       <nav className="staff-list" aria-label="Staff jobs">
         {jobs.map(([to, title, copy]) => (
-          <Link key={to} to={to}>
+          <Link className="staff-job" key={to} to={to}>
             <strong>{title}</strong>
             <span>{copy}</span>
+            <span className="staff-go">Open</span>
           </Link>
         ))}
       </nav>

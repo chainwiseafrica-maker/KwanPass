@@ -64,7 +64,7 @@ export function FaresPage({ view }: { view?: FareView }) {
       ? `${shown.message} These are the published fares.`
       : "Read from the fare and taxi contracts.";
   return (
-    <main id="content" className="band">
+    <main id="content" className="band phone-column">
       <div className="band-head">
         <p className="eyebrow">Fares</p>
         <h1>What a ride costs</h1>

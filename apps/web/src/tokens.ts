@@ -4,7 +4,7 @@ export const palette = {
   surface: "#ffffff",
   card: "#f7f9f5",
   ink: "#0f2a1f",
-  muted: "#4a5d54",
+  muted: "#24382f",
   gold: "#8a6400",
   kente: "#f2b705",
   link: "#0a6b47",
