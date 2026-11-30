@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   MAX_HISTORY_DAYS,
   loadActivity,
@@ -14,6 +15,7 @@ import {
   type LedgerActivity,
   type TodaySummary,
 } from "@kwanpass/clients";
+import { explorerContract } from "@kwanpass/clients/network";
 import { formatClock, formatKghs, formatMoney, formatMoneyShort, formatWhen } from "../display";
 import { Modal, WakeNotice, useWake } from "../feedback";
 import { useClients } from "../useClients";
@@ -111,7 +113,7 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
       <h2>Admin settings</h2>
       <p className="lock-note">Read from the ledger. Changes stay with the operator wallet.</p>
       {error ? <Banner kind="bad">{error}</Banner> : null}
-      {rows === null && !error ? <div className="skeleton-line" aria-busy="true" aria-label="Loading settings" /> : null}
+      {rows === null && !error ? <div className="skeleton-line" role="status" aria-busy="true" aria-label="Loading settings" /> : null}
       {rows ? (
         <table className="data-table">
           <caption className="visually-hidden">Current network settings</caption>
@@ -129,10 +131,47 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
   );
 }
 
+function ContractLinks({ clients }: { clients: NonNullable<ReturnType<typeof useClients>["clients"]> }) {
+  const contracts = clients.config.contracts;
+  const rows = [
+    ["Fare engine", contracts.fareEngine],
+    ["Taxi tariff", contracts.taxiTariff],
+    ["Settlement", contracts.settlement],
+    ["KGHS asset", contracts.kghsSac],
+  ] as const;
+  return (
+    <section className="panel stack" aria-label="Contracts">
+      <h2>Contracts</h2>
+      <ul className="contract-list">
+        {rows.map(([name, id]) => (
+          <li key={name}>
+            <a href={explorerContract(id)}>{name}</a>
+            <span className="hint" translate="no"> {id.slice(0, 4)}…{id.slice(-4)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function opsView(pathname: string): "today" | "settlement" | "cards" | "system" {
+  if (pathname.endsWith("/settlement")) return "settlement";
+  if (pathname.endsWith("/cards")) return "cards";
+  if (pathname.endsWith("/system")) return "system";
+  return "today";
+}
+
+const viewCopy = {
+  today: ["Today", "Today", "Revenue, taps, and the latest fares."],
+  settlement: ["Settlement", "Settlement", "Who is owed, and the split of each fare."],
+  cards: ["Cards", "Cards", "Look up a card, block it, and refund it to the address the owner saved."],
+  system: ["System", "System", "Fares, role grants, and the contract links. Admin only."],
+} as const;
+
 export function OpsPage() {
+  const view = opsView(useLocation().pathname);
   const { clients, error: configError } = useClients();
   const auth = useSignIn(clients, "ops");
-  const previewRefund = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "refund";
   // OpsAdmin signs admin calls with an external wallet; a passkey operator uses the fraud desk.
   const address = auth.signer?.kind === "wallet" ? auth.signer.address : null;
   const [summary, setSummary] = useState<TodaySummary>(empty);
@@ -160,7 +199,7 @@ export function OpsPage() {
       ]);
       setSummary(summarizeToday(activity, day, cfg.train_fare));
       setPending({ operator, driver, union, platform });
-      const rows = activity.filter((event) => event.name !== "topup").slice(0, 40);
+      const rows = activity.filter((event) => event.name !== "topup").slice(0, 8);
       // Highlight rows that were not on the previous read. The first read is the baseline.
       const { ids, added } = newRowIds(known.current, rows);
       if (added.size > 0) {
@@ -201,12 +240,16 @@ export function OpsPage() {
 
   const waiting = !updated && !bad;
   const slow = useWake(waiting);
+  const [role, title, lede] = viewCopy[view];
+  const owed = pending.operator + pending.driver + pending.union + pending.platform;
+  const shown = view === "today" ? feed.slice(0, 8) : feed;
 
   return (
     <Shell
-      role="Operations"
-      title="Today"
-      lede="Taps, fares, and what has settled on the network."
+      role={role}
+      title={title}
+      lede={lede}
+      crumbs={false}
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {bad ? <Banner kind="bad">{bad}</Banner> : null}
@@ -216,33 +259,30 @@ export function OpsPage() {
           <button className="button secondary" type="button" onClick={() => void refresh()}>Refresh</button>
         </div>
         {waiting ? <WakeNotice show={slow} kind="ledger" /> : null}
-        <div className="metrics" aria-busy={waiting}>
+        {view === "today" ? (
+        <>
+        <div className="metrics metrics-four" aria-busy={waiting}>
           <article className="stat stat-hero"><span>Revenue today</span><strong data-testid="ops-revenue">{figure(updated, bad, formatMoneyShort(summary.revenue))}</strong></article>
           <article className="stat"><span>Bus taps</span><strong data-testid="ops-bus">{figure(updated, bad, summary.busTaps)}</strong></article>
           <article className="stat"><span>Train taps</span><strong data-testid="ops-train">{figure(updated, bad, summary.trainTaps)}</strong></article>
           <article className="stat"><span>Taxi trips</span><strong data-testid="ops-taxi">{figure(updated, bad, summary.taxiTrips)}</strong></article>
-          <article className="stat"><span>Discounts</span><strong data-testid="ops-discount">{figure(updated, bad, `${summary.discountCount} · ${formatMoneyShort(summary.discountValue)}`)}</strong></article>
-          <article className="stat"><span>Operator credited</span><strong data-testid="ops-operator">{figure(updated, bad, formatMoneyShort(summary.operator))}</strong></article>
-          <article className="stat"><span>Driver credited</span><strong>{figure(updated, bad, formatMoneyShort(summary.driver))}</strong></article>
-          <article className="stat"><span>Union + platform</span><strong>{figure(updated, bad, formatMoneyShort(summary.union + summary.platform))}</strong></article>
         </div>
         <section className="panel stack" aria-label="Revenue this week">
           <h2>Last 7 days</h2>
           <EarningsChart rows={week} copy={revenueCopy} />
         </section>
-        <div className="ops-split">
+        {updated && owed > 0n ? <p><Link to="/ops/settlement">Money is still pending settlement.</Link></p> : null}
         <section className="panel stack ops-feed">
             <h2>Event feed</h2>
             {!updated && !bad ? <div className="skeleton-line" aria-hidden="true" /> : null}
-            {updated && feed.length === 0 ? (
+            {updated && shown.length === 0 ? (
               <div className="empty">
-                <p className="empty-title">No trips yet today</p>
-                <p className="hint">Bus taps, a discounted train, and taxi fares show up here.</p>
+                <p className="empty-title">No fares yet today</p>
               </div>
             ) : null}
             {fresh.size > 0 ? <p className="visually-hidden" role="status">{fresh.size} new {fresh.size === 1 ? "event" : "events"} on the network</p> : null}
             <ul className="history trips dense" data-testid="ops-feed">
-              {feed.map((event, index) => {
+              {shown.map((event, index) => {
                 const isNew = fresh.has(rowId(event));
                 return (
                   <li key={feedKey(event, index)} className={isNew ? "is-new" : undefined}>
@@ -281,6 +321,9 @@ export function OpsPage() {
               </Modal>
             ) : null}
         </section>
+        </>
+        ) : null}
+        {view === "settlement" ? (
         <div className="stack">
           <section className="panel stack">
             <h2>Pending settlement</h2>
@@ -294,37 +337,34 @@ export function OpsPage() {
               </tbody>
             </table>
           </section>
-          <section className="panel stack">
-            <h2>Operator cash out</h2>
-            <p className="hint" data-testid="ops-cashout">
-              The operator withdraws KGHS on-chain to its own wallet (sign in with that wallet below). Turning KGHS into cedis needs a
-              licensed off-ramp partner, which is not available on Testnet.
-            </p>
-          </section>
           <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
-        </div>
-        </div>
-        {clients && (auth.signer?.kind === "passkey" || previewRefund) ? (
-          <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading the fraud desk" />}>
-            <OpsDesk
-              clients={clients}
-              address={auth.signer?.kind === "passkey" ? auth.signer.address : "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED"}
-              onDone={() => void refresh()}
-              preview={previewRefund}
-            />
+          {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="withdraw" /> : null}
+          <Suspense fallback={<div className="panel skeleton-block" role="status" aria-label="Loading settlement split">Loading settlement</div>}>
+            <SettlementBoard feed={feed} />
           </Suspense>
+        </div>
         ) : null}
-        <Suspense fallback={<div className="panel skeleton-block" aria-label="Loading settlement split" />}>
-          <SettlementBoard feed={feed} />
-        </Suspense>
-        {clients ? <AdminSettings clients={clients} /> : null}
-        {!clients && !configError ? (
-          <div className="ops-admin-grid" aria-busy="true" aria-label="Loading network controls">
-            <div className="panel skeleton-block" />
-            <div className="panel skeleton-block" />
-            <div className="panel skeleton-block" />
+        {view === "cards" ? (
+          <div className="stack">
+            <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
+            {clients && auth.signer?.kind === "passkey" ? (
+              <Suspense fallback={<div className="panel skeleton-block" role="status" aria-busy="true" aria-label="Loading the card desk">Loading the card desk</div>}>
+                <OpsDesk clients={clients} address={auth.signer.address} onDone={() => void refresh()} />
+              </Suspense>
+            ) : (
+              <p className="hint">Sign in with the operator passkey to look up, block, or refund a card.</p>
+            )}
           </div>
-        ) : clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} /> : null}
+        ) : null}
+        {view === "system" ? (
+          <div className="stack">
+            <p className="env-pill">Testnet</p>
+            {clients ? <ContractLinks clients={clients} /> : null}
+            {clients ? <AdminSettings clients={clients} /> : null}
+            <SignInPanel auth={auth} title={auth.signer ? "Admin sign-in" : "Admin sign-in"} who="operator" passkeyName="KwanPass operator" />
+            {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="settings" /> : null}
+          </div>
+        ) : null}
       </div>
     </Shell>
   );
