@@ -804,7 +804,10 @@ fn balance_and_spent_live_for_thirty_days() {
     let env = Env::default();
     let world = world(&env);
     fund(&world, 42, 200_000_000);
-    ride(&world, &world.validator, 42, MODE_BUS, 1);
+    // Both taps belong to this fixture. A process-global sequence can be 9
+    // depending on parallel test scheduling and collide with the batch below.
+    let first = world.fare.tap_seq(&world.validator, &42, &MODE_BUS, &1, &8);
+    assert_eq!(first.status, TapStatus::Ok);
     let taps = taps_of(&env, &[row(42, MODE_TRAIN, 2, 9)]);
     let results = world.fare.tap_batch(&world.validator, &taps);
     assert_eq!(results.get(0).unwrap().status, TapStatus::Ok);
