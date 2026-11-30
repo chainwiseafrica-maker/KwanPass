@@ -164,10 +164,19 @@ $("form").addEventListener("submit",async function(e){
   if(!okA){$("amount").focus();return}
   if(!okP){$("phone").focus();return}
   if(!okE){$("email").focus();return}
+  var needKyc=!!$("kyc")&&!$("kyc").hidden;
+  if(needKyc){
+    var kp=digits($("kyc-phone").value),kid=($("kyc-id").value||"").trim().toUpperCase();
+    if(kp.length!==10||kp.charAt(0)!=="0"){setErr("kyc-phone","Enter a 10-digit Ghana mobile number");$("kyc-phone").focus();return}
+    setErr("kyc-phone");
+    if(!/^GHA-\d{9}-\d$/.test(kid)){setErr("kyc-id","Enter a Ghana Card number like GHA-000000001-0");$("kyc-id").focus();return}
+    setErr("kyc-id");
+  }
   setBusy(true);
   try{
     var body={amount:amountValue().toFixed(2),method:method,email:$("email").value.trim()};
     if(method==="momo"){body.provider=provider();body.phone=digits($("phone").value)}
+    if(needKyc){body.mobile_number=digits($("kyc-phone").value);body.id_number=($("kyc-id").value||"").trim().toUpperCase()}
     var j=await post("pay",body);
     reference=j.reference;
     if(j.next==="redirect"){live("Opening Paystack checkout…");location.href=j.url;return}
@@ -175,9 +184,10 @@ $("form").addEventListener("submit",async function(e){
     progressUI(true);showRecap();
     if(j.next==="otp"){setStep("approve","active","Paystack sent a code to your phone. Enter it below.","Enter the code");payText="Paystack sent a code to your phone.";$("otpform").hidden=false;$("otp").focus()}
     poll();
-  }catch(err){
+  }  catch(err){
     var m=String(err.message||err),exact=/Pay exactly GHS ([\d.]+)/.exec(m);
     if(exact){$("amount").value=exact[1];refreshSummary();m="This top-up is already set to GHS "+money(exact[1])+". Pay that amount to continue."}
+    if(/Check needed|Ghana Card|mobile number/i.test(m)&&$("kyc")){$("kyc").hidden=false;if(!needKyc)m="Enter your mobile number and Ghana Card number below, then pay again. Nothing was charged."}
     formError(m);setBusy(false);$("formerr").focus();
   }
 });

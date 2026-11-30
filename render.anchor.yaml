@@ -242,6 +242,12 @@ services:
           name: kwanpass-anchor
           type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # Forward /api/kyc accepts to the business server so /sep24/pay sees the same rider.
+      # Pinned after first deploy (suffix qns7). fromService here formed a cycle with WEB_HOSTS.
+      - key: ANCHOR_BUSINESS_URL
+        value: https://kwanpass-anchor-biz-qns7.onrender.com
+      - key: CALLBACK_API_SECRET
+        sync: false
       # Pinned after first deploy. fromService here cycled with GATEWAY_HOST on the static site.
       - key: WEB_HOSTS
         value: kwanpass-web-stellar-qns7.onrender.com,kwanpass-web-rpq9.onrender.com

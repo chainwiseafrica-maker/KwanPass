@@ -18,6 +18,8 @@ export interface DepositPageInput {
   resume?: boolean;
   /** Set when the rider reopens a top-up that has already left the payment form. */
   watch?: { reference: string; state: string; detail: string; stellar_tx: string; support: string } | null;
+  /** Show the first-time Ghana Card check on this page when the anchor has no accepted rider. */
+  needsKyc?: boolean;
 }
 
 /** The KwanPass mark: used inline in the header and as the tab icon (/sep24/assets/icon.svg). */
@@ -53,6 +55,7 @@ export function depositPage(input: DepositPageInput): string {
     explorer: input.explorer ?? "https://stellar.expert/explorer/testnet",
     resume: Boolean(input.resume),
     watch: input.watch ?? null,
+    needsKyc: Boolean(input.needsKyc),
   };
   const badge = [input.network ? `${input.network}` : "", input.testMode ? "Paystack test mode" : ""].filter(Boolean);
   const title = input.card ? `Top up card ${esc(input.card)}` : "Top up your card";
@@ -154,6 +157,19 @@ ${input.testMode ? `<div class="note warn" style="margin-top:10px">${ico("flask"
 <label class="lbl" for="email">Receipt email</label>
 <input class="in" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required aria-describedby="email-err" value="${input.testMode ? "rider@example.com" : ""}">
 <p class="err" id="email-err" hidden>${ico("alert")}<span></span></p>
+</div>
+
+<div id="kyc" ${input.needsKyc ? "" : "hidden"}>
+<fieldset>
+<legend>Check before you pay</legend>
+<p class="hint" style="margin:0 0 12px">The first time you add money, enter your mobile number and Ghana Card number. Test mode: GHA-000000001-0 passes.</p>
+<label class="lbl" for="kyc-phone">Mobile number</label>
+<input class="in" id="kyc-phone" name="mobile_number" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="0240000000" aria-describedby="kyc-phone-err" value="${input.testMode && input.needsKyc ? "0240000000" : ""}">
+<p class="err" id="kyc-phone-err" hidden>${ico("alert")}<span></span></p>
+<label class="lbl" for="kyc-id" style="margin-top:12px">Ghana Card number</label>
+<input class="in" id="kyc-id" name="id_number" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="GHA-000000001-0" aria-describedby="kyc-id-err" value="${input.testMode && input.needsKyc ? "GHA-000000001-0" : ""}">
+<p class="err" id="kyc-id-err" hidden>${ico("alert")}<span></span></p>
+</fieldset>
 </div>
 
 <p class="err formerr" id="formerr" role="alert" tabindex="-1" hidden>${ico("alert")}<span></span></p>

@@ -119,6 +119,30 @@ describe("SEP-12 customer callbacks", () => {
     }
   });
 
+  it("accepts the Ghana Card check on the pay form and then charges", async () => {
+    const { server, base, charges } = await boot();
+    try {
+      const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+      const res = await fetch(`${base}/sep24/pay`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          session,
+          amount: "20.00",
+          method: "momo",
+          phone: "0551234987",
+          email: "a@b.co",
+          mobile_number: "0240000000",
+          id_number: GHANA_CARD_OK,
+        }),
+      });
+      expect(res.status).toBe(200);
+      expect(charges).toEqual(["momo"]);
+    } finally {
+      server.close();
+    }
+  });
+
   it("charges a checked rider for a normal amount and blocks a higher one", async () => {
     const { server, base, auth, charges } = await boot();
     try {
