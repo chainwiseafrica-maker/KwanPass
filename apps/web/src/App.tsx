@@ -60,6 +60,7 @@ export function App() {
             <Route path="/commuter" element={<Navigate to="/card" replace />} />
             <Route path="/wallet" element={<WalletPage />} />
             <Route path="/validator" element={<ValidatorPage />} />
+            <Route path="/validator/setup" element={<ValidatorPage />} />
             <Route path="/driver" element={<DriverPage />} />
             <Route path="/driver/payout" element={<DriverPage />} />
             <Route path="/ops" element={<OpsPage />} />

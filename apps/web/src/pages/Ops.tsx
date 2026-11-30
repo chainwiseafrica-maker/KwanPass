@@ -337,7 +337,7 @@ export function OpsPage() {
               </tbody>
             </table>
           </section>
-          <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" />
+          <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" allowWallet />
           {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="withdraw" /> : null}
           <Suspense fallback={<div className="panel skeleton-block" role="status" aria-label="Loading settlement split">Loading settlement</div>}>
             <SettlementBoard feed={feed} />
@@ -361,7 +361,7 @@ export function OpsPage() {
             <p className="env-pill">Testnet</p>
             {clients ? <ContractLinks clients={clients} /> : null}
             {clients ? <AdminSettings clients={clients} /> : null}
-            <SignInPanel auth={auth} title={auth.signer ? "Admin sign-in" : "Admin sign-in"} who="operator" passkeyName="KwanPass operator" />
+            <SignInPanel auth={auth} title="Admin sign-in" who="operator" passkeyName="KwanPass operator" allowWallet />
             {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="settings" /> : null}
           </div>
         ) : null}

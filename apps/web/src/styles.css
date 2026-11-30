@@ -2025,6 +2025,17 @@ input[aria-invalid="true"] { border-color: var(--kola); }
 .chrome-validator .shell-body {
   padding-bottom: calc(var(--space-8) + var(--safe-bottom));
 }
+.chrome-validator .action-bar,
+.chrome-driver .action-bar {
+  position: static;
+  bottom: auto;
+  background: none;
+}
+.enrol-slot {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+}
 .chrome-rider .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .jobnav {
   display: flex;

@@ -17,12 +17,15 @@ export function SignInPanel({
   title,
   who,
   passkeyName,
+  allowWallet = false,
 }: {
   auth: SignIn;
   title: string;
   /** "driver" / "operator": used in the copy. */
   who: string;
   passkeyName: string;
+  /** A Stellar wallet pays its own fee. Drivers see it on Payout only. */
+  allowWallet?: boolean;
 }) {
   const { signer, busy, error, noPasskey, passkeyReady } = auth;
   const headingId = `signin-${who}`;
@@ -57,7 +60,7 @@ export function SignInPanel({
           <p className="hint">
             Use a passkey on this device: your fingerprint, face, or screen lock. No seed phrase, no XLM. KwanPass pays the network fee on Testnet.
           </p>
-          {!passkeySupported() ? <Banner kind="warn">This browser can&apos;t use passkeys. Use a Stellar wallet instead.</Banner> : null}
+          {!passkeySupported() ? <Banner kind="warn">This browser can&apos;t use passkeys. Open KwanPass in Chrome, Safari, or Edge.</Banner> : null}
           {passkeyReady ? (
             noPasskey ? (
               <>
@@ -83,9 +86,11 @@ export function SignInPanel({
               {busy === "create" ? "Creating your wallet…" : "New here? Create a passkey wallet"}
             </button>
           ) : null}
-          <button className="button secondary wide" type="button" data-testid="signin-wallet" disabled={busy !== null} onClick={() => void auth.connectExternal()}>
-            {busy === "wallet" ? "Opening wallets…" : "Use a Stellar wallet instead"}
-          </button>
+          {allowWallet ? (
+            <button className="button secondary wide" type="button" data-testid="signin-wallet" disabled={busy !== null} onClick={() => void auth.connectExternal()}>
+              {busy === "wallet" ? "Opening wallets…" : "Use a Stellar wallet instead"}
+            </button>
+          ) : null}
         </>
       )}
       {error ? <Banner kind="bad">{error}</Banner> : null}

@@ -17,7 +17,7 @@ function auth(patch: Partial<SignIn> = {}): SignIn {
 
 describe("SignInPanel", () => {
   it("offers passkey first and keeps the Stellar wallet as an alternative", () => {
-    const html = renderToStaticMarkup(<SignInPanel auth={auth()} title="Driver sign-in" who="driver" passkeyName="d" />);
+    const html = renderToStaticMarkup(<SignInPanel auth={auth()} title="Driver sign-in" who="driver" passkeyName="d" allowWallet />);
     expect(html).toContain("Sign in with passkey");
     expect(html).toContain("Use a Stellar wallet instead");
     expect(html.indexOf("signin-passkey")).toBeLessThan(html.indexOf("signin-wallet"));
