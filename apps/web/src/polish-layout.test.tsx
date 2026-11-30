@@ -68,11 +68,11 @@ describe("buttons and columns", () => {
     expect(css).toContain("var(--column)");
   });
 
-  it("steps the home fan far enough that each balance can show", () => {
-    const peek = css.match(/--fan-peek:\s*(\d+)px/);
-    expect(Number(peek?.[1] ?? 0)).toBeGreaterThanOrEqual(140);
-    expect(css).toContain("top: var(--fan-peek)");
-    expect(css).toContain("top: calc(var(--fan-peek) * 2)");
+  it("fans the home cards at an angle so Platinum sits in front", () => {
+    expect(css).toContain(".pass-fan .pass-fan-gold");
+    expect(css).toContain("transform: rotate(-8deg)");
+    expect(css).toContain("transform: rotate(-4deg)");
+    expect(css).toContain(".pass-fan .pass-fan-front");
   });
 
   it("keeps rider links out of the staff header and makes the jobs tappable", () => {

@@ -1,18 +1,13 @@
 import { Link } from "react-router-dom";
 import { readDemoCard } from "../demo-card";
 import { driverDone, loadOnboarding, riderDone } from "../onboarding";
-import { CARD_TIERS, tierLabel } from "../pass";
+import { PassFace } from "../PassFace";
+import { SHOWCASE } from "../pass";
 
 const steps = [
   ["01", "Get a card", "A passkey on this phone. There is no seed phrase to write down."],
   ["02", "Add money", "Mobile money or a card. The money lands on your card."],
   ["03", "Tap to ride", "Bus, train, or taxi. Every charge has a receipt."],
-] as const;
-
-const jobs = [
-  ["/validator", "Validate", "Charge a bus or a train tap."],
-  ["/driver", "Drive", "Run the meter and charge the card."],
-  ["/ops", "Operate", "See the day and stop a lost card."],
 ] as const;
 
 export function LandingPage() {
@@ -23,58 +18,45 @@ export function LandingPage() {
     <main id="content">
       <section className="hero-grid">
         <div className="hero-copy">
-          <p className="eyebrow">Accra</p>
+          <p className="hero-brand">KwanPass</p>
+          <p className="eyebrow">Accra transit, on Stellar</p>
           <h1>One card for the bus, the train, and the taxi.</h1>
           <p className="lede">
             Add money once. Tap on the way. The fare, the daily cap, and who gets paid are decided on the network, not on this phone.
           </p>
-        </div>
-        <div className="tier-fan" aria-hidden="true">
-          {CARD_TIERS.map((tier) => (
-            <p key={tier} className={`tier-preview tier-${tier}`}>{tierLabel(tier)}</p>
-          ))}
-        </div>
-      </section>
-
-      <section className="band" aria-labelledby="paths-title">
-        <div className="band-head">
-          <h2 id="paths-title">Start here</h2>
-          <p>Two paths. Each one tells you where you finish.</p>
-        </div>
-        <div className="path-grid">
-          <article className="path-card">
-            <h3>I&apos;m a rider</h3>
-            <p>Get a card on this phone. The first time you add money, a short check asks for your number.</p>
-            <p className="path-finish">You&apos;ll finish at your card, ready to tap.</p>
-            <Link className="button xl" to={riderReady ? "/card" : "/start?role=rider"} data-testid="cta-rider">
-              {riderReady ? "Open my card" : "Start as a rider"}
+          <div className="hero-actions">
+            <Link
+              className="button xl"
+              to={riderReady ? "/card" : "/start?role=rider"}
+              data-testid="cta-rider"
+            >
+              {riderReady ? "Open my card" : "Get your card"}
             </Link>
-          </article>
-          <article className="path-card">
-            <h3>I&apos;m a driver</h3>
-            <p>Set up the taxi, then the check before the meter starts.</p>
-            <p className="path-finish">You&apos;ll finish at the meter.</p>
-            <Link className="button secondary xl" to={driverReady ? "/driver" : "/start?role=driver"} data-testid="cta-driver">
-              {driverReady ? "Open the meter" : "Start as a driver"}
+          </div>
+          <p className="work-line">
+            <Link to={driverReady ? "/driver" : "/start?role=driver"} data-testid="cta-driver">
+              {driverReady ? "Open the meter" : "Drive a taxi"}
             </Link>
-          </article>
+            <span aria-hidden="true">·</span>
+            <Link to="/validator">Charge bus or train</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/ops">Operate</Link>
+          </p>
         </div>
-      </section>
-
-      <section className="band" aria-labelledby="staff-home">
-        <div className="band-head">
-          <h2 id="staff-home">Staff</h2>
-          <p>Validate, drive, or operate. These stay on the page.</p>
+        <div className="hero-product">
+          <div className="pass-fan" aria-hidden="true">
+            {SHOWCASE.map((card) => (
+              <PassFace
+                key={card.tier}
+                tier={card.tier}
+                name={card.name}
+                balance={card.balance}
+                last4={card.last4}
+                className={card.tier === "platinum" ? "pass-fan-front" : `pass-fan-${card.tier}`}
+              />
+            ))}
+          </div>
         </div>
-        <nav className="staff-list" aria-label="Staff jobs">
-          {jobs.map(([to, title, copy]) => (
-            <Link className="staff-job" key={to} to={to}>
-              <strong>{title}</strong>
-              <span>{copy}</span>
-              <span className="staff-go">Open</span>
-            </Link>
-          ))}
-        </nav>
       </section>
 
       <section className="band" aria-labelledby="how-title">
