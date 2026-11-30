@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { chromeFor } from "./chrome";
 import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
+import { FaresPage } from "./pages/Fares";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
 import { StaffPage } from "./pages/Staff";
@@ -51,6 +52,7 @@ export function App() {
         <Suspense fallback={<div className="panel skeleton-block" role="status" aria-live="polite" aria-busy="true">Loading</div>}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/fares" element={<FaresPage />} />
             <Route path="/start" element={<OnboardingPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/card" element={<CommuterPage />} />

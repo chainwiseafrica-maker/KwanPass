@@ -207,7 +207,7 @@ export function OnboardingPage() {
       )}
 
       <div className="onboard">
-        <ol className="steps" aria-label="Setup progress">
+        <ol className="setup-steps" aria-label="Setup progress">
           {STEPS.map(([id, label], index) => {
             const done = index < stepIndex;
             const current = index === stepIndex;

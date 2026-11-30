@@ -1775,8 +1775,62 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   .onboard { grid-template-columns: 260px minmax(0, 620px); }
   .onboard > .banner { grid-column: 2; }
 }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-@media (min-width: 1024px) { .steps { grid-template-columns: 1fr; position: sticky; top: var(--space-6); } }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+@media (min-width: 1024px) { .setup-steps { grid-template-columns: 1fr; position: sticky; top: var(--space-6); } }
+.how-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.how-step {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-height: 8.5rem;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.how-step em {
+  color: var(--kente-ink);
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.how-step p { margin: 0; color: var(--muted); }
+.fare-board {
+  display: grid;
+  gap: var(--space-3);
+}
+.fare-board article {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 7.5rem;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.fare-board strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.fare-board em { color: var(--muted); font-style: normal; }
+.balance-blank {
+  display: block;
+  height: 0.7em;
+  margin: var(--space-3) 0;
+  border-bottom: 2px solid var(--kente);
+  width: 8ch;
+}
+@media (min-width: 768px) {
+  .how-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fare-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .fare-board { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .step {
   display: flex;
   align-items: center;
