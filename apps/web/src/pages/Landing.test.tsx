@@ -3,8 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEMO_CARD_KEY } from "../demo-card";
 import { ONBOARDING_KEY } from "../onboarding";
+import { FaresOverlay } from "./Fares";
 import { HowItWorksOverlay } from "./HowItWorks";
 import { LandingPage } from "./Landing";
+import { publishedFares } from "../fare-table";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -60,6 +62,24 @@ describe("Landing", () => {
     expect(open).toContain("Next");
     expect(open).toContain("how-slide");
     expect(open).toContain("Stellar Expert");
+  });
+
+  it("opens fares from the query as a compact overlay, not a page", () => {
+    const closed = html();
+    expect(closed).not.toContain("fares-overlay");
+    const open = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/?fares=1"]}>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+    expect(open).toContain('data-testid="fares-overlay"');
+    expect(open).toContain("What a ride costs");
+    const board = renderToStaticMarkup(
+      <FaresOverlay open onClose={() => undefined} view={{ status: "ready", table: publishedFares() }} />,
+    );
+    expect(board).toContain('data-testid="fare-board"');
+    expect(board).toContain("fare-board-compact");
+    expect(board).not.toContain("phone-column");
   });
 
   it("sends a returning rider to their card", () => {

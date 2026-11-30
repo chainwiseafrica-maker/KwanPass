@@ -61,7 +61,7 @@ describe("buttons and columns", () => {
 
   it("centres the rider pages in one phone-width column", () => {
     expect(css).toContain("--column: 42rem");
-    for (const path of ["/start", "/fares", "/card", "/wallet", "/staff"]) {
+    for (const path of ["/start", "/card", "/wallet", "/staff"]) {
       expect(html(path), path).toContain("phone-column");
     }
     expect(css).toContain(".phone-column");

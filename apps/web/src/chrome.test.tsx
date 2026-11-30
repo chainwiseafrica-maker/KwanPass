@@ -40,7 +40,7 @@ describe("role chrome", () => {
     expect(staff).toContain("Operate");
     expect(staff).toContain(">Testnet<");
     const home = html("/");
-    expect(home).toContain('href="/fares"');
+    expect(home).toContain('href="/?fares=1"');
     expect(home).toContain('href="/start?role=rider"');
     expect(home).toContain('href="/start?role=driver"');
     expect(home).toContain('href="/validator"');
@@ -54,7 +54,7 @@ describe("role chrome", () => {
     expect(home).not.toContain("Choose a role");
     const header = home.slice(home.indexOf("<header"), home.indexOf("</header>") + "</header>".length);
     expect(header).toContain('href="/"');
-    expect(header).toContain('href="/fares"');
+    expect(header).toContain('href="/?fares=1"');
     expect(header).not.toContain("Get your card");
     const driverSetup = html("/start?role=driver");
     const driverHeader = driverSetup.slice(driverSetup.indexOf("<header"), driverSetup.indexOf("</header>") + "</header>".length);

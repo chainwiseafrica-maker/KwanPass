@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { readDemoCard } from "../demo-card";
 import { driverDone, loadOnboarding, riderDone } from "../onboarding";
 import { PassFace } from "../PassFace";
 import { SHOWCASE } from "../pass";
+import { FaresOverlay } from "./Fares";
 import { HowItWorksOverlay } from "./HowItWorks";
 
 export function LandingPage() {
@@ -11,7 +12,21 @@ export function LandingPage() {
   const riderReady = riderDone(state) || Boolean(readDemoCard().trim());
   const driverReady = driverDone(state);
   const startHref = riderReady ? "/card" : "/start?role=rider";
+  const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
+  const faresOpen = search.get("fares") === "1";
   const [howOpen, setHowOpen] = useState(false);
+
+  useEffect(() => {
+    if (faresOpen) setHowOpen(false);
+  }, [faresOpen]);
+
+  function closeFares() {
+    const next = new URLSearchParams(search);
+    next.delete("fares");
+    setSearch(next, { replace: true });
+    if ([...next.keys()].length === 0) navigate("/", { replace: true });
+  }
 
   return (
     <main id="content" className="landing-stage">
@@ -62,6 +77,7 @@ export function LandingPage() {
         </div>
       </section>
       <HowItWorksOverlay open={howOpen} onClose={() => setHowOpen(false)} startHref={startHref} />
+      <FaresOverlay open={faresOpen} onClose={closeFares} />
     </main>
   );
 }

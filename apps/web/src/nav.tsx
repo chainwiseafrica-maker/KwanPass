@@ -42,7 +42,7 @@ export function PublicHeader() {
     <header className="site-header">
       <Brand />
       <nav className="site-nav" aria-label="Public">
-        <Link to="/fares">Fares</Link>
+        <Link to="/?fares=1">Fares</Link>
         {home || driving ? null : (
           <Link to="/start?role=rider">Get your card</Link>
         )}
@@ -98,7 +98,7 @@ export function PublicFooter() {
         </nav>
         <nav aria-label="About">
           <h2>About</h2>
-          <Link to="/fares">Fares</Link>
+          <Link to="/?fares=1">Fares</Link>
           <Link to="/">Home</Link>
         </nav>
       </div>
