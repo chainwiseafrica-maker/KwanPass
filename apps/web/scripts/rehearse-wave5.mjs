@@ -91,6 +91,7 @@ console.log("topup", hashes.topup);
 
 await page.goto(`${base}/validator`, { waitUntil: "domcontentloaded" });
 await caption("Bus tap. Five cedis, and the daily cap starts at twenty.");
+await page.getByTestId("more-tools").click();
 await page.getByTestId("mode-bus").click();
 await page.getByTestId("km").fill("3");
 await page.getByTestId("card-manual").fill(card);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { explainError, formatGhs, parseCardId, presentationOf, sponsoredInvoke, type KwanpassClients } from "@kwanpass/clients";
 import { loadOrCreateDeviceKey, nextDeviceSeq, type DeviceKey } from "../device-key";
 import { relayEndpoint } from "../gateway";
@@ -114,7 +115,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, re
       }
       return;
     }
-    setOutcome({ ok: false, error: "Present the card with NFC or its QR. A typed number is not charged." });
+    setOutcome({ ok: false, error: "Tap the card, scan its code, or use the card on this phone. A typed number is not charged." });
   }
 
   async function toggleNfc() {
@@ -136,25 +137,25 @@ export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, re
 
   return (
     <section className="panel stack" aria-labelledby="nfc-title" data-testid="nfc-panel">
-      <h2 id="nfc-title">Tap with this phone</h2>
+      <h2 id="nfc-title">Hold the card to this phone</h2>
       <p className="hint">
-        This phone signs taps with its own device key. The device key is on the setup screen. The relay pays the fee.
+        Android Chrome can read the card. KwanPass pays the network fee.
       </p>
       {registered === "no" && device ? (
         <Banner kind="warn">
-          This phone isn&apos;t registered yet. Set it up once, then NFC and taps switch on.
+          This phone is not registered yet. <Link to="/validator/setup">Register this phone</Link>, then the reader works.
         </Banner>
       ) : null}
       {nfcSupported() ? (
         <button className={`button xl wide${listening ? " secondary" : ""}`} type="button" data-testid="nfc-toggle" disabled={registered !== "yes"} onClick={() => void toggleNfc()}>
-          {listening ? "Stop NFC reader" : "Start NFC reader"}
+          {listening ? "Stop card reader" : "Start card reader"}
         </button>
       ) : (
-        <p className="hint">NFC needs Chrome on Android. Scan the QR on the rider&apos;s phone instead.</p>
+        <p className="hint">This phone cannot read a card. Scan the code or type the number.</p>
       )}
       {nfcNote ? <p className="hint" role="status">{nfcNote}</p> : null}
-      <button className="button wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes" || !presented} onClick={() => tapCard(cardText)}>
-        {busy ? "Charging…" : `Charge card ${cardText || "…"} (sponsored)`}
+      <button className="button secondary wide" type="button" data-testid="sponsored-tap" disabled={busy || registered !== "yes" || !presented} onClick={() => tapCard(cardText)}>
+        {busy ? "Charging…" : "Charge this card"}
       </button>
       {outcome?.ok ? (
         <Banner kind="ok">
@@ -167,7 +168,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, re
           <Banner kind="bad">{outcome.error}</Banner>
           {retry.current ? (
             <button className="button secondary wide" type="button" disabled={busy} onClick={() => retry.current && void charge(retry.current.card, retry.current.seq)}>
-              Retry the same tap (seq {outcome.seq})
+              Try the same tap again
             </button>
           ) : null}
         </>

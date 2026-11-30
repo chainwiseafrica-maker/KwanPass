@@ -59,6 +59,7 @@ async function run(width, height, tag) {
   });
 
   await page.goto("http://127.0.0.1:5173/validator");
+  await page.getByTestId("more-tools").click();
   await page.getByTestId("snapshot-cards").fill(`${ride},${blocked}`);
   const before = await page.getByTestId("snapshot-time").innerText();
   await page.getByTestId("snapshot-refresh").click();

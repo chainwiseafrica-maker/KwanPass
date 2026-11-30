@@ -2127,11 +2127,42 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   z-index: 21;
   margin: 0;
   min-height: var(--tap);
-  padding: calc(var(--space-2) + var(--safe-top)) var(--space-4) var(--space-2);
+  padding:
+    calc(var(--space-2) + var(--safe-top))
+    max(var(--space-4), var(--safe-right))
+    var(--space-2)
+    max(var(--space-4), var(--safe-left));
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
+.mobile-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+.mobile-bar-inner.is-narrow { width: min(42rem, 100%); margin-inline: auto; }
+.staff-back {
+  flex: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 750;
+  font-size: var(--text-md);
+  text-decoration: none;
+  box-shadow: var(--shadow-1);
+}
+.staff-back::before { content: "‹"; font-size: 1.25rem; line-height: 1; }
 .product .shell-body {
   padding-top: calc(64px + var(--safe-top));
 }
@@ -2150,13 +2181,12 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   background: none;
 }
 .enrol-slot {
-  height: var(--tap);
   min-height: var(--tap);
   display: flex;
   align-items: center;
-  overflow: hidden;
 }
-.fare-hint { min-height: 3rem; }
+.enrol-slot .button { width: 100%; }
+.fare-hint { min-height: 0; }
 .surface-validator .check { min-height: var(--tap); }
 .chrome-rider .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .jobnav {
@@ -2224,4 +2254,75 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   .chrome-validator .mobile-bar { display: flex; }
   .jobnav { flex: 1 1 auto; justify-content: flex-end; }
   .jobnav a { flex: 0 0 auto; }
+}
+
+/* Validator tap: one centred column a conductor can use at a stop. */
+.surface-validator {
+  width: min(42rem, 100%);
+  margin-inline: auto;
+}
+.surface-validator .lede { font-size: 1rem; color: var(--ink); max-width: none; }
+.surface-validator .page-title h1 { flex: 1; min-width: 0; }
+.surface-validator label { font-size: 1rem; }
+.validator-desk { display: grid; gap: var(--space-3); min-width: 0; }
+.validator-desk .hint,
+.validator-desk .charge-note,
+.validator-desk .card-readout {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink);
+  font-weight: 550;
+}
+.validator-desk .charge-note,
+.validator-desk .card-readout { font-weight: 700; }
+.card-readout { font-variant-numeric: tabular-nums; }
+.tap-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.queue-count {
+  margin: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #ecd58a;
+  font-weight: 800;
+  font-size: 1rem;
+}
+.segment.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.segment.thirds button {
+  min-height: var(--tap);
+  white-space: normal;
+  line-height: 1.15;
+  padding: 8px 6px;
+  font-size: 0.9375rem;
+  transition: none;
+}
+.segment.thirds button[aria-pressed="true"],
+.segment.thirds button[aria-pressed="true"]:hover {
+  background: var(--forest-deep);
+  color: #fff;
+  border-color: var(--forest-deep);
+  box-shadow: inset 0 -4px 0 var(--kente);
+}
+.surface-validator button.charge-go.is-waiting:disabled,
+.surface-validator button.charge-go.is-waiting:disabled:hover {
+  opacity: 1;
+  cursor: not-allowed;
+  background: #e7ece4;
+  color: var(--ink);
+  border: 2px dashed #6d7f74;
+  box-shadow: none;
+  transform: none;
+}
+.surface-validator button.charge-go { transition: none; }
+.surface-validator button.charge-go.is-ready,
+.surface-validator button.charge-go.is-ready:hover {
+  opacity: 1;
+  background: var(--forest);
+  color: #fff;
+  border: 2px solid var(--forest-deep);
+  box-shadow: inset 0 -5px 0 var(--kente), 0 10px 24px -12px rgba(13, 59, 42, 0.7);
 }
