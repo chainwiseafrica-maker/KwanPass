@@ -1,9 +1,20 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
-import { DriverPage } from "./Driver";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ONBOARDING_KEY } from "../onboarding";
+import { DriverEntry } from "./DriverEntry";
 import { ValidatorPage } from "./Validator";
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+  };
+});
 
 function html(node: ReactNode, path: string) {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>);
@@ -42,13 +53,22 @@ describe("phone jobs", () => {
   });
 
   it("gates the meter on sign-in and keeps the preset trip off the page", () => {
-    const page = html(<DriverPage />, "/driver");
+    store.set(ONBOARDING_KEY, JSON.stringify({
+      role: "driver",
+      wallet: "C1",
+      driver: { fullName: "Ama Mensah", phone: "0241234567", momo: "0201234567", vehicle: "GR 1234-21", permit: "TP-10482" },
+      identitySubmitted: true,
+      meterReady: true,
+    }));
+    const page = html(<DriverEntry />, "/driver");
     expect(page).toContain("Driver sign-in");
+    expect(page).toContain("Use my rider card");
+    expect(page).toContain('data-can-go-online="false"');
     expect(page).not.toContain("3.2 km");
     expect(page).not.toContain("demo");
-    expect(page).not.toContain("Use a Stellar wallet instead");
-    const payout = html(<DriverPage />, "/driver/payout");
+    expect(page).not.toContain("Use a Stellar app instead");
+    const payout = html(<DriverEntry />, "/driver/payout");
     expect(payout).toContain("Payout");
-    expect(payout).toContain("Use a Stellar wallet instead");
+    expect(payout).toContain("Use a Stellar app instead");
   });
 });

@@ -4,7 +4,7 @@ import { chromeFor } from "./chrome";
 import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { CommuterPage } from "./pages/Commuter";
-import { DriverPage } from "./pages/Driver";
+import { DriverEntry } from "./pages/DriverEntry";
 import { FaresPage } from "./pages/Fares";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
@@ -63,8 +63,8 @@ export function App() {
             <Route path="/verify/driver" element={<VerifyDriverPage />} />
             <Route path="/validator" element={<ValidatorPage />} />
             <Route path="/validator/setup" element={<ValidatorPage />} />
-            <Route path="/driver" element={<DriverPage />} />
-            <Route path="/driver/payout" element={<DriverPage />} />
+            <Route path="/driver" element={<DriverEntry />} />
+            <Route path="/driver/payout" element={<DriverEntry />} />
             <Route path="/ops" element={<OpsPage />} />
             <Route path="/ops/settlement" element={<OpsPage />} />
             <Route path="/ops/cards" element={<OpsPage />} />

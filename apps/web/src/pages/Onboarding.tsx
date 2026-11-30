@@ -1,16 +1,37 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Check, CreditCard, Fingerprint, KeyRound, Nfc, ShieldCheck, Smartphone, Wallet } from "lucide-react";
-import { decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Bus, Car, Check, Fingerprint } from "lucide-react";
+import { ECONOMICS, decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
 import { classifyError } from "../human";
 import { bindCard, gatewayEnabled, issueCard, startTopUp, topUpStatus } from "../gateway";
 import { writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
-import { KghsNote } from "../ui";
 import { nfcSupported, watchCards } from "../nfc";
-import { riderRecord } from "../kyc-client";
-import { riderTopUpHook } from "../kyc-flow";
-import { loadOnboarding, saveOnboarding, shortAddress, stepFor, STEPS, type Onboarding, type Step } from "../onboarding";
+import { requireKyc } from "../kyc";
+import {
+  DRIVER_PROGRESS,
+  RIDER_PROGRESS,
+  loadOnboarding,
+  saveOnboarding,
+  shownStep,
+  type AccountRole,
+  type Onboarding,
+  type Step,
+} from "../onboarding";
+import {
+  PHONE_HINT,
+  PERMIT_HINT,
+  VEHICLE_HINT,
+  FULL_NAME_HINT,
+  digitsPhone,
+  driverProfileComplete,
+  normalizePermit,
+  normalizeVehicle,
+  validFirstName,
+  validFullName,
+  validPhone,
+  type DriverProfile,
+} from "../profile";
 import { passkeySupported } from "../passkey-support";
 import { signal } from "../signal";
 import { useClients } from "../useClients";
@@ -19,22 +40,40 @@ import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx, StatePanel } from "./StatePanel";
+import { MeterSetup } from "./MeterSetup";
 
 const AMOUNTS = ["20", "50", "100"];
-type TopUpPhase = "idle" | "paying" | "anchor" | "crediting";
+type TopUpPhase = "idle" | "paying" | "sending" | "crediting";
+
+function roleFromQuery(value: string | null): AccountRole | undefined {
+  return value === "rider" || value === "driver" ? value : undefined;
+}
 
 /**
- * First run: zero to a passkey wallet, a card bound to it on-chain, and a first top-up.
- * Every step is a real Testnet transaction. KwanPass holds no key for the rider: the
- * passkey signs, the relay pays fees, the anchor (SEP-24) takes the payment.
+ * First run. One passkey for both roles. A rider gets a card and adds money.
+ * A driver records the taxi, submits the identity check, and sets this phone up as the meter.
  */
-export function OnboardingPage() {
+export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: AccountRole; onAdvanced?: () => void }) {
   const { clients, error: configError } = useClients();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [state, setState] = useState<Onboarding>(loadOnboarding);
+  const change = params.get("change") === "1";
+  const intent = params.get("intent");
+  const [state, setState] = useState<Onboarding>(() => {
+    const loaded = loadOnboarding();
+    if (change) return loaded;
+    const role = loaded.role ?? initialRole ?? roleFromQuery(params.get("role"));
+    if (role && role !== loaded.role) {
+      const next = { ...loaded, role };
+      saveOnboarding(next);
+      return next;
+    }
+    return loaded;
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(state.holder ?? "");
+  const [phone, setPhone] = useState(state.phone ?? "");
   const [cardPath, setCardPath] = useState<"virtual" | "physical">("virtual");
   const [cardText, setCardText] = useState("");
   const [proof, setProof] = useState("");
@@ -42,10 +81,20 @@ export function OnboardingPage() {
   const [phase, setPhase] = useState<TopUpPhase>("idle");
   const [checkout, setCheckout] = useState<string | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
+  const [driverForm, setDriverForm] = useState<DriverProfile>({
+    fullName: state.driver?.fullName ?? state.holder ?? "",
+    phone: state.driver?.phone ?? "",
+    momo: state.driver?.momo ?? "",
+    vehicle: state.driver?.vehicle ?? "",
+    permit: state.driver?.permit ?? "",
+  });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const lastStep = useRef<Step | null>(null);
-  const step = stepFor(state);
+  const driverCheck = requireKyc("driver-go-online", { account: state.wallet ?? "" });
+  const step = shownStep(driverCheck.status === "verified" ? { ...state, identitySubmitted: true } : state, { change, intent });
+  const riderCardOnly = intent === "rider-card";
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
+  const driving = state.role === "driver" && !riderCardOnly;
 
   function update(patch: Partial<Onboarding>) {
     setState((current) => {
@@ -53,11 +102,9 @@ export function OnboardingPage() {
       saveOnboarding(next);
       return next;
     });
+    onAdvanced?.();
   }
 
-  // Move focus to the new step's heading so screen readers hear the change.
-  // Compared with the last step (not a first-render flag) so StrictMode's double effect run
-  // doesn't steal focus on page load.
   useEffect(() => {
     if (lastStep.current !== null && lastStep.current !== step) headingRef.current?.focus();
     lastStep.current = step;
@@ -86,21 +133,50 @@ export function OnboardingPage() {
     }
   }
 
-  function createWallet() {
+  function createPasskey() {
     return run("create", async () => {
       if (!clients) return;
+      const trimmed = name.trim();
+      let holder = trimmed;
+      let nextPhone = state.phone;
+      if (driving) {
+        if (!validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
+      } else {
+        if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
+        nextPhone = digitsPhone(phone);
+        if (!validPhone(nextPhone)) throw new Error("Enter a Ghana phone number, 10 digits, like 024 123 4567.");
+        holder = trimmed;
+      }
       const { createPasskeyWallet } = await import("../passkey");
-      const made = await createPasskeyWallet(clients, name.trim() || "KwanPass rider");
+      const made = await createPasskeyWallet(clients, holder || "KwanPass rider");
       signal("ok");
-      update({ wallet: made.contractId, walletTx: made.hash, holder: name.trim() || undefined });
+      update({
+        wallet: made.contractId,
+        walletTx: made.hash,
+        holder: holder || undefined,
+        phone: driving ? state.phone : nextPhone,
+      });
     });
   }
 
   function connectExisting() {
     return run("connect", async () => {
       if (!clients) return;
+      let nextPhone = state.phone;
+      const trimmed = name.trim();
+      if (driving) {
+        if (!validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
+      } else {
+        if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
+        nextPhone = digitsPhone(phone);
+        if (!validPhone(nextPhone)) throw new Error("Enter a Ghana phone number, 10 digits, like 024 123 4567.");
+      }
       const { connectPasskeyWallet } = await import("../passkey");
-      update({ wallet: await connectPasskeyWallet(clients) });
+      update({
+        wallet: await connectPasskeyWallet(clients),
+        holder: trimmed || state.holder,
+        phone: driving ? state.phone : nextPhone,
+      });
     });
   }
 
@@ -119,7 +195,7 @@ export function OnboardingPage() {
       const card = parseCardId(cardText);
       if (!/^[0-9a-f]{32}$/.test(proof)) throw new Error("The link code is 32 letters and numbers, printed on the card or stored on its tag.");
       const owner = await clients.fare.owner_of({ card });
-      if (owner.result && owner.result !== state.wallet) throw new Error("This card already belongs to another wallet. Ask operations to move it.");
+      if (owner.result && owner.result !== state.wallet) throw new Error("This card already belongs to someone else. Ask operations to move it.");
       const res = await bindCard(clients, card, state.wallet, proof);
       signal("ok");
       update({ card: card.toString(), cardTx: res.hash });
@@ -142,20 +218,19 @@ export function OnboardingPage() {
     try {
       await watchCards((text) => { applyTag(text); controller.abort(); }, (message) => setBad(message), controller.signal);
     } catch (error) {
-      setBad(error instanceof Error ? error.message : "NFC did not start.");
+      setBad(error instanceof Error ? error.message : "The card could not be read.");
     }
   }
 
   async function topUp() {
     if (!clients || !state.card) return;
-    const gate = riderTopUpHook(riderRecord(state.card), Number(ghs).toFixed(2));
-    if (!gate.allow) {
-      navigate(`${gate.to}?next=/start&card=${state.card}&amount=${ghs}`);
+    const decision = requireKyc("rider-first-topup", { card: state.card, amountGhs: Number(ghs).toFixed(2) });
+    if (decision.status !== "verified") {
+      navigate(`${decision.to}?next=/start&card=${state.card}&amount=${ghs}`);
       return;
     }
     const card = BigInt(state.card);
     setBad(null);
-    // Open the window inside the click so the browser allows it, then point it at the anchor.
     const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
     try {
       setPhase("paying");
@@ -168,10 +243,9 @@ export function OnboardingPage() {
         const tx = await topUpStatus(clients, start.id).catch(() => null);
         if (!tx) continue;
         if (tx.status === "error" || tx.status === "expired") throw new Error(`The payment ended with status “${tx.status}”. Nothing was charged to the card.`);
-        if (tx.status === "pending_stellar" || tx.status === "pending_anchor") setPhase("anchor");
+        if (tx.status === "pending_stellar" || tx.status === "pending_anchor") setPhase("sending");
         if (tx.status !== "completed") continue;
         setPhase("crediting");
-        // The pool watcher credits the card (top_up_ref) a few seconds after the anchor pays.
         for (let j = 0; j < 40; j += 1) {
           const now = await readBalance(clients, card).catch(() => before);
           if (now > before) {
@@ -183,9 +257,9 @@ export function OnboardingPage() {
           }
           await new Promise((resolve) => setTimeout(resolve, 3000));
         }
-        throw new Error("The anchor paid, but the card isn't credited yet. It usually lands within a minute: check your card page.");
+        throw new Error("The payment was confirmed, but the card isn't credited yet. It usually lands within a minute. Check your card.");
       }
-      throw new Error("The payment is still open. Finish it in the KwanPass anchor window, then try again.");
+      throw new Error("The payment is still open. Finish it in the payment window, then try again.");
     } catch (error) {
       setPhase("idle");
       setBad(error instanceof Error ? error.message : "The top-up did not finish.");
@@ -202,98 +276,172 @@ export function OnboardingPage() {
     }
   }
 
-  const stepIndex = step === "done" ? STEPS.length : STEPS.findIndex(([id]) => id === step);
+  function pickRole(role: AccountRole) {
+    update({ role });
+    if (change || params.get("role")) navigate("/start", { replace: true });
+  }
+
+  function leaveDriver() {
+    update({ role: undefined });
+    navigate("/start", { replace: true });
+  }
+
+  function saveDriver() {
+    const next: DriverProfile = {
+      fullName: (state.holder || driverForm.fullName).trim().replace(/\s+/g, " "),
+      phone: digitsPhone(driverForm.phone),
+      momo: digitsPhone(driverForm.momo),
+      vehicle: normalizeVehicle(driverForm.vehicle),
+      permit: normalizePermit(driverForm.permit),
+    };
+    if (!driverProfileComplete(next)) {
+      setBad("Check the phone numbers, the plate, and the permit. Each hint shows the shape we expect.");
+      return;
+    }
+    setBad(null);
+    update({ driver: next, holder: next.fullName });
+  }
+
+  const limit = formatMoney(ECONOMICS.dailyCap);
+  const progress = driving ? DRIVER_PROGRESS : RIDER_PROGRESS;
+  const progressOrder = driving ? ["passkey", "details", "identity", "meter"] : ["passkey", "card", "topup"];
+  const progressIndex = step === "done" ? progress.length : progressOrder.indexOf(step);
+
+  const title = step === "role" ? "Get your KwanPass" : driving ? "Drive with KwanPass" : "Get your card";
+  const lede = step === "role"
+    ? "A card for the ride, or a meter if you drive a taxi. One passkey covers both."
+    : driving
+      ? "Your name, the taxi, an identity check, then this phone as the meter."
+      : "A passkey, your card, then money on it. About two minutes.";
 
   return (
-    <Shell role="Start" title="Get your KwanPass" lede="Three steps, about two minutes: a passkey wallet, a card that belongs to it, and your first top-up.">
+    <Shell role="Start" title={title} lede={lede}>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       <p className="env-pill" data-testid="testnet-note">Testnet</p>
       <p className="hint">No real money moves.</p>
 
       <div className="onboard">
-        <ol className="setup-steps" aria-label="Setup progress">
-          {STEPS.map(([id, label], index) => {
-            const done = index < stepIndex;
-            const current = index === stepIndex;
-            const detail =
-              id === "wallet" && state.wallet ? shortAddress(state.wallet)
-              : id === "card" && state.card ? `Card ${state.card}`
-              : id === "topup" && state.topupTx ? `KGHS ${state.topupGhs} added`
-              : id === "topup" && state.skippedTopUp ? "Skipped"
-              : current ? "Now" : "Next";
-            return (
-              <li key={id} className={`step${done ? " is-done" : ""}${current ? " is-current" : ""}`} aria-current={current ? "step" : undefined}>
-                <span className="step-dot" aria-hidden="true">{done ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
-                <span className="step-text">
-                  <strong>{label}</strong>
-                  <span translate={id === "wallet" && state.wallet ? "no" : undefined}>{detail}</span>
-                </span>
-                <span className="visually-hidden">{done ? ", done" : current ? ", current step" : ""}</span>
-              </li>
-            );
-          })}
-        </ol>
+        {progressIndex >= 0 ? (
+          <ol className="setup-steps" aria-label="Setup progress">
+            {progress.map((label, index) => {
+              const done = index < progressIndex;
+              const current = index === progressIndex;
+              return (
+                <li key={label} className={`step${done ? " is-done" : ""}${current ? " is-current" : ""}`} aria-current={current ? "step" : undefined}>
+                  <span className="step-dot" aria-hidden="true">{done ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
+                  <span className="step-text"><strong>{label}</strong></span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
 
-        {step === "wallet" ? (
-          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-wallet">
-            <p className="eyebrow">Step 1 of 3</p>
-            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Create your passkey wallet</h2>
-            <p>Your phone&apos;s fingerprint, face, or screen lock becomes the key to your money. There&apos;s no seed phrase to write down and no password to forget.</p>
-            <ul className="promise">
-              <li><Fingerprint size={20} strokeWidth={1.9} aria-hidden="true" /><span>The key stays on this device. KwanPass never sees it.</span></li>
-              <li><ShieldCheck size={20} strokeWidth={1.9} aria-hidden="true" /><span>A smart wallet on Stellar that only your passkey can move.</span></li>
-              <li><Wallet size={20} strokeWidth={1.9} aria-hidden="true" /><span>KwanPass pays the network fee, so you never need XLM.</span></li>
-            </ul>
+        {step === "role" ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-role">
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>What do you want to do?</h2>
+            <div className="role-pick">
+              <button type="button" className="choice-card" data-testid="role-rider" onClick={() => pickRole("rider")}>
+                <Bus size={28} strokeWidth={1.8} aria-hidden="true" />
+                <strong>I&apos;m riding</strong>
+                <span>A card for the bus, the train, and the taxi.</span>
+              </button>
+              <button type="button" className="choice-card" data-testid="role-driver" onClick={() => pickRole("driver")}>
+                <Car size={28} strokeWidth={1.8} aria-hidden="true" />
+                <strong>I drive a taxi</strong>
+                <span>Take fares on this phone and get paid.</span>
+              </button>
+            </div>
+            <Link className="staff-signin" to="/staff">Staff sign-in</Link>
+          </section>
+        ) : null}
+
+        {step === "passkey" ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-passkey">
+            <p className="eyebrow">{driving ? "Step 1 of 4" : "Step 1 of 3"}</p>
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Create your passkey</h2>
+            <p>
+              {driving
+                ? "Your fingerprint, face, or screen lock signs you in. You will use it to get paid."
+                : "Your fingerprint, face, or screen lock opens your card. There is no password to remember."}
+            </p>
             {!passkeySupported() ? <Banner kind="warn">This browser can&apos;t create passkeys. Open KwanPass in Chrome, Safari, or Edge on your phone.</Banner> : null}
-            {clients && !ready ? <Banner kind="warn">This network config has no KwanPass gateway, so passkey wallets are off.</Banner> : null}
+            {clients && !ready ? <Banner kind="warn">Passkeys need the KwanPass connection, which this network does not have.</Banner> : null}
             <label>
-              <span>Your first name <span className="optional">(optional)</span></span>
-              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="given-name" placeholder="Ama…" maxLength={40} data-testid="onboard-name" />
+              <span>{driving ? "Full name" : <>First name <span className="optional">(optional)</span></>}</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete={driving ? "name" : "given-name"}
+                placeholder={driving ? "Ama Mensah" : "Ama"}
+                maxLength={80}
+                data-testid="onboard-name"
+              />
+              {driving ? <span className="hint">{FULL_NAME_HINT}</span> : null}
             </label>
-            <p className="hint">It labels the passkey on this phone. It isn&apos;t stored on-chain.</p>
-            <button className="button xl wide" type="button" data-testid="onboard-create" disabled={!ready || !passkeySupported() || busy !== null} onClick={() => void createWallet()}>
+            {driving ? null : (
+              <label>
+                Phone number
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="024 123 4567"
+                  data-testid="onboard-phone"
+                />
+                <span className="hint">{PHONE_HINT} Used the first time you add money.</span>
+              </label>
+            )}
+            <button className="button xl wide" type="button" data-testid="onboard-create" disabled={!ready || !passkeySupported() || busy !== null} onClick={() => void createPasskey()}>
               <Fingerprint size={22} strokeWidth={2} aria-hidden="true" />
-              {busy === "create" ? "Confirm, then creating your wallet…" : "Create passkey wallet"}
+              {busy === "create" ? "Confirm, then creating your passkey…" : "Create passkey"}
             </button>
-            {busy === "create" ? <p className="hint" role="status">Your wallet is being deployed on Stellar Testnet. This takes about 10 seconds.</p> : null}
+            {busy === "create" ? <p className="hint" role="status">This takes about 10 seconds on Testnet.</p> : null}
             <button className="link-button" type="button" disabled={!ready || busy !== null} onClick={() => void connectExisting()}>
-              {busy === "connect" ? "Waiting for your passkey…" : "I already have a KwanPass passkey"}
+              {busy === "connect" ? "Waiting for your passkey…" : "I already have a passkey"}
             </button>
+            {driving ? <button className="link-button" type="button" data-testid="not-a-driver" onClick={leaveDriver}>Not a driver? Go back</button> : null}
           </section>
         ) : null}
 
         {step === "card" ? (
           <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-card">
             <p className="eyebrow">Step 2 of 3</p>
-            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Get your card</h2>
-            <p>Your card is a number on the fare contract. Linking it to your wallet means only your passkey can freeze it or move its money.</p>
-            {state.walletTx ? <p className="hint">Wallet created: <TxLink hash={state.walletTx} /></p> : null}
-            <div className="choice" role="radiogroup" aria-label="Card type">
-              <button type="button" role="radio" aria-checked={cardPath === "virtual"} className="choice-card" onClick={() => setCardPath("virtual")} data-testid="choose-virtual">
-                <Smartphone size={22} strokeWidth={1.9} aria-hidden="true" />
-                <strong>Virtual card</strong>
-                <span>Ready now. Show its code on your phone at the validator.</span>
-              </button>
-              <button type="button" role="radio" aria-checked={cardPath === "physical"} className="choice-card" onClick={() => setCardPath("physical")} data-testid="choose-physical">
-                <CreditCard size={22} strokeWidth={1.9} aria-hidden="true" />
-                <strong>I have a card</strong>
-                <span>Link a KwanPass card or tag with its link code.</span>
-              </button>
-            </div>
-            {cardPath === "virtual" ? (
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>{state.card ? "Your card is ready" : "Create your card"}</h2>
+            {state.card ? (
               <>
-                <button className="button xl wide" type="button" data-testid="onboard-issue" disabled={busy !== null} onClick={() => void getVirtualCard()}>
-                  {busy === "issue" ? "Linking your card on-chain…" : "Get my virtual card"}
+                <PassFace
+                  tier="silver"
+                  name={state.holder?.trim() || "KwanPass rider"}
+                  balance={balance === null ? null : formatMoney(balance).replace("GHS ", "")}
+                  last4={state.card}
+                />
+                <p><span className="basic-badge" data-testid="tier-basic">Basic</span></p>
+                <p>Bus and train share a {limit} limit each day. A taxi fare comes off your balance in full.</p>
+                {riderCardOnly ? (
+                  <Link className="button xl wide" to="/card" onClick={() => { update({ cardSeen: true }); finish(); }} data-testid="onboard-add">
+                    Open my card
+                  </Link>
+                ) : (
+                  <button className="button xl wide" type="button" data-testid="onboard-add" onClick={() => update({ cardSeen: true })}>
+                    Add money
+                  </button>
+                )}
+              </>
+            ) : cardPath === "virtual" ? (
+              <>
+                <p>A card number, linked to your passkey, so only you can freeze it or move the balance.</p>
+                <button className="button xl wide" type="button" data-testid="onboard-issue" disabled={busy !== null || !state.wallet} onClick={() => void getVirtualCard()}>
+                  {busy === "issue" ? "Creating your card…" : "Create my card"}
                 </button>
-                <p className="hint">KwanPass picks a free Testnet card number and links it to your wallet with one on-chain transaction.</p>
+                <button className="link-button" type="button" onClick={() => setCardPath("physical")}>I already have a card</button>
               </>
             ) : (
               <form className="stack" onSubmit={(event) => { event.preventDefault(); void linkPhysicalCard(); }}>
                 <div className="chips">
                   {nfcSupported() ? (
-                    <button className="button secondary" type="button" onClick={() => void readNfc()}>
-                      <Nfc size={18} strokeWidth={2} aria-hidden="true" /> Read with NFC
-                    </button>
+                    <button className="button secondary" type="button" onClick={() => void readNfc()}>Read the card</button>
                   ) : null}
                   <Scanner onResult={applyTag} />
                 </div>
@@ -303,11 +451,12 @@ export function OnboardingPage() {
                 </label>
                 <label>
                   Link code
-                  <input autoComplete="off" spellCheck={false} value={proof} onChange={(event) => setProof(event.target.value.trim().toLowerCase())} placeholder="32 characters…" maxLength={32} data-testid="onboard-proof" translate="no" />
+                  <input autoComplete="off" spellCheck={false} value={proof} onChange={(event) => setProof(event.target.value.trim().toLowerCase())} placeholder="32 characters" maxLength={32} data-testid="onboard-proof" translate="no" />
                 </label>
                 <button className="button xl wide" type="submit" disabled={busy !== null || !cardText || proof.length !== 32} data-testid="onboard-link">
                   {busy === "link" ? "Linking your card…" : "Link this card"}
                 </button>
+                <button className="link-button" type="button" onClick={() => setCardPath("virtual")}>Create a card instead</button>
               </form>
             )}
           </section>
@@ -316,36 +465,99 @@ export function OnboardingPage() {
         {step === "topup" ? (
           <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-topup">
             <p className="eyebrow">Step 3 of 3</p>
-            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Add your first top-up</h2>
-            <p>Pay in cedis with mobile money or a card. The KwanPass anchor confirms the payment, sends KGHS on Stellar, and your card is credited once.</p>
-            {state.cardTx ? <p className="hint">Card {state.card} linked: <TxLink hash={state.cardTx} /></p> : null}
-            <div className="amounts" role="group" aria-label="Amount">
-              {AMOUNTS.map((amount) => (
-                <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} disabled={phase !== "idle"} onClick={() => setGhs(amount)}>
-                  <span>{amount}</span>
-                  <small>GHS</small>
-                </button>
-              ))}
-            </div>
-            <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || !ready} onClick={() => void topUp()}>
-              {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
-            </button>
-            <TestPaymentNote />
-            {phase !== "idle" ? (
-              <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
-                <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the KwanPass anchor window</li>
-                <li className={phase === "anchor" ? "is-current" : phase === "crediting" ? "is-done" : ""}>Anchor sends KGHS on Stellar</li>
-                <li className={phase === "crediting" ? "is-current" : ""}>Card credited on the fare contract</li>
-              </ol>
-            ) : null}
-            {phase !== "idle" && checkout ? <a href={checkout} target="kwanpass-topup" rel="noreferrer">Reopen the payment window</a> : null}
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Add money</h2>
+              <p>Choose an amount. Pay with mobile money or a card. The first time, we check your mobile number and Ghana Card number before the payment starts.</p>
+              <div className="amounts" role="group" aria-label="Amount">
+                {AMOUNTS.map((amount) => (
+                  <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} disabled={phase !== "idle"} onClick={() => setGhs(amount)}>
+                    <span>{amount}</span>
+                    <small>GHS</small>
+                  </button>
+                ))}
+              </div>
+              <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || !ready} onClick={() => void topUp()}>
+                {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
+              </button>
+              <TestPaymentNote />
+              {phase !== "idle" ? (
+                <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
+                  <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the payment window</li>
+                  <li className={phase === "sending" ? "is-current" : phase === "crediting" ? "is-done" : ""}>Sending the balance</li>
+                  <li className={phase === "crediting" ? "is-current" : ""}>Card balance updated</li>
+                </ol>
+              ) : null}
+              {phase !== "idle" && checkout ? <a href={checkout} target="kwanpass-topup" rel="noreferrer">Reopen the payment window</a> : null}
             <button className="link-button" type="button" disabled={phase !== "idle"} onClick={() => update({ skippedTopUp: true })} data-testid="onboard-skip">
               Skip for now
             </button>
           </section>
         ) : null}
 
-        {step === "done" && state.card ? (
+        {step === "details" ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-details">
+            <p className="eyebrow">Step 2 of 4</p>
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>You and your taxi</h2>
+            <p>We keep this on this phone. It is how you get paid, and which taxi the meter belongs to.</p>
+            <label>
+              Phone number
+              <input type="tel" inputMode="tel" autoComplete="tel" value={driverForm.phone} onChange={(event) => setDriverForm({ ...driverForm, phone: event.target.value })} placeholder="024 123 4567" data-testid="driver-phone" />
+              <span className="hint">{PHONE_HINT}</span>
+            </label>
+            <label>
+              Mobile money number
+              <input type="tel" inputMode="tel" autoComplete="tel" value={driverForm.momo} onChange={(event) => setDriverForm({ ...driverForm, momo: event.target.value })} placeholder="024 123 4567" data-testid="driver-momo" />
+              <span className="hint">The number that should receive your pay. {PHONE_HINT}</span>
+            </label>
+            <label>
+              Vehicle registration
+              <input value={driverForm.vehicle} onChange={(event) => setDriverForm({ ...driverForm, vehicle: event.target.value })} autoComplete="off" placeholder="GR 1234-21" data-testid="driver-vehicle" />
+              <span className="hint">{VEHICLE_HINT}</span>
+            </label>
+            <label>
+              Taxi permit
+              <input value={driverForm.permit} onChange={(event) => setDriverForm({ ...driverForm, permit: event.target.value })} autoComplete="off" placeholder="TP-10482" data-testid="driver-permit" />
+              <span className="hint">{PERMIT_HINT}</span>
+            </label>
+            <button className="button xl wide" type="button" data-testid="driver-details-save" onClick={saveDriver}>Save and continue</button>
+            <button className="link-button" type="button" data-testid="not-a-driver" onClick={leaveDriver}>Not a driver? Go back</button>
+          </section>
+        ) : null}
+
+        {step === "identity" ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-identity">
+            <p className="eyebrow">Step 3 of 4</p>
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Verify your identity</h2>
+            <p>{driverCheck.message}</p>
+            <Link
+              className="button xl wide"
+              to={`/verify/driver?next=${encodeURIComponent(initialRole === "driver" ? "/driver" : "/start")}&account=${encodeURIComponent(state.wallet ?? "")}`}
+              data-testid="kyc-driver-go-online"
+              data-kyc-gate="driver-go-online"
+            >
+              Verify your identity
+            </Link>
+            <button className="link-button" type="button" data-testid="not-a-driver" onClick={leaveDriver}>Not a driver? Go back</button>
+          </section>
+        ) : null}
+
+        {step === "meter" ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-meter">
+            <p className="eyebrow">Step 4 of 4</p>
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>Set up this phone</h2>
+            <MeterSetup clients={clients} onReady={() => { update({ meterReady: true }); navigate("/driver"); }} />
+            <button className="link-button" type="button" data-testid="not-a-driver" onClick={leaveDriver}>Not a driver? Go back</button>
+          </section>
+        ) : null}
+
+        {step === "done" && driving ? (
+          <section className="panel stack onboard-step" aria-labelledby="step-title" data-testid="step-done">
+            <h2 id="step-title" ref={headingRef} tabIndex={-1}>You&apos;re set up to drive</h2>
+            <p>Open the meter. It stays off until your identity check is confirmed.</p>
+            <Link className="button xl wide" to="/driver" data-testid="onboard-finish">Open the meter</Link>
+          </section>
+        ) : null}
+
+        {step === "done" && !driving && state.card ? (
           <section className="panel stack onboard-step onboard-done" aria-labelledby="step-title" data-testid="step-done">
             <h2 id="step-title" ref={headingRef} tabIndex={-1}>You&apos;re ready to ride</h2>
             <PassFace
@@ -354,19 +566,14 @@ export function OnboardingPage() {
               balance={balance === null ? null : formatMoney(balance).replace("GHS ", "")}
               last4={state.card}
             />
-            <p className="visually-hidden" aria-live="polite">{balance === null ? "" : `Balance ${formatMoney(balance)}`}</p>
-            <dl className="receipt-list">
-              {state.walletTx ? (<div><dt><KeyRound size={16} aria-hidden="true" /> Passkey wallet</dt><dd><TxLink hash={state.walletTx} /></dd></div>) : null}
-              {state.cardTx ? (<div><dt><CreditCard size={16} aria-hidden="true" /> Card {state.card} linked</dt><dd><TxLink hash={state.cardTx} /></dd></div>) : null}
-              {state.topupTx ? (<div><dt><Wallet size={16} aria-hidden="true" /> KGHS {state.topupGhs} top-up</dt><dd><TxLink hash={state.topupTx} /></dd></div>) : null}
-            </dl>
-            <KghsNote />
-            <Link className="button xl wide" to="/commuter" onClick={finish} data-testid="onboard-finish">Open my card</Link>
-            <Link className="button secondary wide" to="/wallet" onClick={finish}>Freeze, refund, and wallet settings</Link>
+            <p><span className="basic-badge" data-testid="tier-basic">Basic</span></p>
+            <p>Bus and train share a {limit} limit each day.</p>
+            {state.cardTx ? <p className="hint">Card {state.card} <TxLink hash={state.cardTx} /></p> : null}
+            <Link className="button xl wide" to="/card" onClick={finish} data-testid="onboard-finish">Open my card</Link>
           </section>
         ) : null}
 
-        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the card is credited." /> : null}
+        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the card balance changes." /> : null}
         {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
