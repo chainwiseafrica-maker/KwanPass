@@ -34,24 +34,7 @@ const questions = [
 
 export function LandingPage() {
   return (
-    <main id="content" className="site">
-      <header className="site-header">
-        <Link className="brand" to="/">
-          <span className="mark" aria-hidden="true">K</span>
-          <span className="brand-name">
-            <strong>KwanPass</strong>
-            <span>Accra</span>
-          </span>
-        </Link>
-        <nav className="site-nav" aria-label="On this page">
-          <a href="#how">How it works</a>
-          <a href="#fares">Fares</a>
-          <a href="#security">Security</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <Link className="button" to="/commuter">Open your card</Link>
-      </header>
-
+    <main id="content">
       <section className="hero-grid">
         <div className="hero-copy">
           <p className="eyebrow">One card for the ride</p>
@@ -172,51 +155,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="band" aria-labelledby="start-title">
-        <div className="band-head">
-          <h2 id="start-title">Get started</h2>
-          <p>The same network, four places to work.</p>
-        </div>
-        <nav className="role-grid" aria-label="Choose a role">
-          <Link className="role" to="/commuter" data-testid="role-commuter">
-            <strong>Ride</strong>
-            <span>Card, balance, top-up, and trip history</span>
-          </Link>
-          <Link className="role gold" to="/validator" data-testid="role-validator">
-            <strong>Validate</strong>
-            <span>Scan a card and charge a bus or train fare</span>
-          </Link>
-          <Link className="role taxi" to="/driver" data-testid="role-driver">
-            <strong>Drive</strong>
-            <span>Meter a taxi, take the fare, cash out</span>
-          </Link>
-          <Link className="role ink" to="/ops" data-testid="role-ops">
-            <strong>Operate</strong>
-            <span>Live fares, revenue, and network controls</span>
-          </Link>
-        </nav>
-      </section>
-
-      <footer className="site-footer">
-        <div>
-          <strong>KwanPass</strong>
-          <p>One card for Aayalolo buses, trains, and metered taxis in Accra.</p>
-        </div>
-        <nav aria-label="Footer">
-          <a href="#how">How it works</a>
-          <a href="#fares">Fares</a>
-          <a href="#security">Security</a>
-          <a href="#faq">FAQ</a>
-          <Link to="/commuter">Card</Link>
-          <Link to="/validator">Validator</Link>
-          <Link to="/driver">Driver</Link>
-          <Link to="/ops">Operations</Link>
-        </nav>
-        <div className="footer-meta">
-          <p className="testnet-flag">Running on Stellar Testnet</p>
-          <p>© 2026 KwanPass</p>
-        </div>
-      </footer>
     </main>
   );
 }

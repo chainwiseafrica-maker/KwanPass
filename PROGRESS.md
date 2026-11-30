@@ -1,11 +1,14 @@
 # Progress
 
+State of branch `feat/ui-revamp`, cut from `main` at `0976c0a` (merge of pull request `#57`) on 29 Nov 2026. The owner approved every slice in `docs/UI-REVAMP-PLAN.md`. Live contract ids are unchanged. This branch does not redeploy.
+
 State of `main` at `5f39ba6` (merge of pull request `#55`) on 29 Nov 2026, after the in-place Testnet upgrade recorded below. The live contract ids are unchanged. `node scripts/wasm-hashes.mjs` printed match true for FareEngine `bcf1053399a1d5ae171a140d3d717589b45c8df86a3ade65d736dc9f3989ab38` (22,389 bytes), Settlement `a7ba739a94cebebe20eb4f40266e66ccaf996f27f8e880ad419c78329d5eee92` (9,210 bytes), and TaxiTariff `b2a44dee203710a9a6dae4ab14c4f0924432476b237ca289d2f45ec089858125` (10,727 bytes). `pnpm check` on this branch exited 0: format, `cargo test` (39 + 13 + 14), typecheck, Vitest (clients 41, anchor 34, gateway 40, web 60), eslint, and the Vite build. The Vite build still warns that the Stellar SDK chunk is over 500 kB (`stellar-sdk-DOVIYDAg.js`, 828.17 kB). That warning does not fail the command.
 
 Status lines below carry a date and a `verify with:` command. The lead updates the line when the fact changes.
 
 ## Done
 
+- UI revamp slice 1, role navigation (29 Nov 2026). The public header is Fares and Get your card. The rider bar is Card, Trips, and Wallet. `/staff` is the only door to Validate, Drive, and Operate. `/commuter` redirects to `/card`. The footer role picker is gone. A quiet Testnet pill sits in the public footer. The test `keeps staff jobs off the rider bar` fails on the old four-role `TabBar` (it renders Validate) and passes on this chrome. Verify with: `pnpm --filter @kwanpass/web exec vitest run src/chrome.test.tsx`.
 - Three contracts are in the Cargo workspace and export `upgrade` (admin-only). `contracts/kwanpass` is excluded in the root `Cargo.toml`. FareEngine no longer exports the old single-tap or unscoped top-up entry points (`3d9f8f1`, 29 Nov 2026). Live calls are `tap_seq`, `tap_batch`, and `top_up_ref`.
 - Cap rule, `260e879` (29 Nov 2026): the tap that crosses the daily cap charges the remainder. A later bus or train tap that UTC day succeeds and charges 0. Tests: `cap_remainder_charges_the_rest_then_the_next_tap_is_free` (status Ok, charged 0, capped) and `daily_cap_partial_then_rejected` (the name says rejected; the assertion is a charged amount of 0). Taxi debits skip the cap (`taxi_debit_skips_the_daily_cap`, `7ac51ad`).
 - Taxi debit needs a card owner and a one-time grant. `authorize_tap` is the holder. `bind_tap` is the admin, and only for an allowlisted driver. `stranger_signature_must_not_debit_a_card` and `ownerless_card_is_not_debitable_by_an_allowlisted_driver` pass (`7ac51ad`).

@@ -12,8 +12,7 @@ describe("Landing hero", () => {
     );
     expect(html).toContain("One card for the ride");
     expect(html).toContain("Bus, train, and taxi on a single balance.");
-    expect(html).toContain("Open your card");
-    expect(html).toContain('href="/commuter"');
+    expect(html).toContain("Get your card");
     expect(html).not.toContain("fare-stage");
     expect(html).not.toContain("fare-pass");
     expect(html).not.toContain('aria-label="Aayalolo bus"');

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { SheetFrame, WakeNotice, wakeMessage } from "./feedback";
-import { TabBar } from "./nav";
+import { RiderBar } from "./nav";
 import { palette, contrastRatio } from "./tokens";
 import { CapMeter } from "./ui";
 
@@ -60,19 +60,19 @@ describe("CapMeter", () => {
   });
 });
 
-describe("TabBar", () => {
-  it("marks the current role and offers a 4-item primary nav", () => {
+describe("RiderBar", () => {
+  it("offers Card, Trips, and Wallet, and marks the open one", () => {
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/validator"]}>
-        <TabBar />
+      <MemoryRouter initialEntries={["/card"]}>
+        <RiderBar />
       </MemoryRouter>,
     );
-    expect(html).toContain('aria-label="Primary"');
-    expect(html).toContain("Ride");
-    expect(html).toContain("Validate");
-    expect(html).toContain("Drive");
-    expect(html).toContain("Operate");
-    expect(html).toContain('href="/validator"');
+    expect(html).toContain('aria-label="Rider"');
+    expect(html).toContain("Card");
+    expect(html).toContain("Trips");
+    expect(html).toContain("Wallet");
+    expect(html).not.toContain("Validate");
+    expect(html).toContain('href="/card"');
     expect(html).toContain('aria-current="page"');
   });
 });
