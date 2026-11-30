@@ -49,7 +49,7 @@ Anchor Platform may forward a SEP-12 upload as multipart. The business server re
 Off-chain only. The contracts are unchanged. A direct RPC call can still move a Testnet balance; that is the follow-up below.
 
 - `PUT /callbacks/customer` and `PUT /kyc/customer` on the anchor business server are the SEP-12 customer callbacks. Anchor Platform forwards wallet KYC here when `SEP12_ENABLED=true`. Both routes require the callback JWT. `stellar.toml` advertises `KYC_SERVER`.
-- `POST /sep24/pay` and `POST /sep24/withdraw` check the customer before Paystack or `request_onchain_funds`. A missing or refused check returns HTTP 403 with `code: verification_needed` or `verification_rejected` and `status: pending_customer_info_update`. Nothing is charged.
+- `POST /sep24/pay` and `POST /sep24/withdraw` check the customer before Paystack or `request_onchain_funds`. A missing or refused check returns HTTP 403 with `code: verification_needed` or `verification_rejected` and `status: pending_customer_info_update`. Nothing is charged. When the rider is not yet accepted, the interactive deposit page shows mobile number and Ghana Card fields and `POST /sep24/pay` accepts `mobile_number` and `id_number` so the check can complete on that page (covers the case where the gateway record never reached the anchor).
 - `PUT /api/kyc` and `POST /api/topups/sep24` on the gateway use the same rules. The gateway also refuses to sponsor `pay_trip`, `withdraw`, `withdraw_amount`, and `owner_withdraw` until the matching check is accepted.
 - Set `ANCHOR_BUSINESS_URL` and `CALLBACK_API_SECRET` on the gateway when both processes run, so a check saved in the app is forwarded to the anchor. No new secret belongs in git.
 

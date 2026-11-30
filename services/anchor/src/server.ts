@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { KycDirectory, parseCustomerBody, reviewCashOut, reviewTopUp, sep12Get, type KycRole } from "@kwanpass/clients";
@@ -40,6 +41,9 @@ const payBody = z.object({
   provider: z.enum(["mtn", "vod", "atl"]).optional(),
   phone: z.string().optional(),
   email: z.string().email("Enter a valid email"),
+  /** First-time rider check, collected on this page when the gateway record never reached the anchor. */
+  mobile_number: z.string().optional(),
+  id_number: z.string().optional(),
 });
 const otpBody = z.object({ session: z.string(), reference: z.string(), otp: z.string().regex(/^\d{4,8}$/) });
 
@@ -133,7 +137,22 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         }),
       );
     }
-    return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", ...pageBase }));
+    return html(
+      res,
+      200,
+      depositPage({
+        session: sessionFor(txId),
+        amount: tx.amount_expected?.amount ?? "10.00",
+        card: tx.memo ?? "",
+        needsKyc: needsRiderCheck(tx.memo),
+        ...pageBase,
+      }),
+    );
+  }
+
+  function needsRiderCheck(memo: string | undefined): boolean {
+    const holder = kyc.find({ memo, role: "rider" });
+    return !holder || holder.status !== "ACCEPTED" || holder.tier === "none";
   }
 
   async function pay(body: z.infer<typeof payBody>) {
@@ -141,7 +160,26 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const tx = await deps.platform.getTransaction(txId);
     const amount = Number(body.amount).toFixed(2);
     if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GHS 1 and GHS 1,000"), { status: 400 });
-    const holder = kyc.find({ memo: tx.memo, role: "rider" });
+    let holder = kyc.find({ memo: tx.memo, role: "rider" });
+    if ((!holder || holder.status !== "ACCEPTED") && (body.mobile_number || body.id_number)) {
+      const decided = kyc.put({
+        type: "rider",
+        memo: tx.memo ?? "",
+        mobile_number: body.mobile_number,
+        id_number: body.id_number,
+        id: holder?.id ?? randomUUID(),
+      });
+      if (decided.httpStatus !== 200 || !decided.customer) {
+        throw Object.assign(new Error(decided.body.message ?? "Check needed before you add money."), {
+          status: decided.httpStatus === 200 ? 400 : decided.httpStatus,
+          code: "verification_needed",
+          kycStatus: decided.body.status,
+          sepStatus: "pending_customer_info_update",
+          upgrade: false,
+        });
+      }
+      holder = decided.customer;
+    }
     const topUpReview = reviewTopUp(holder, amount, new Date());
     if (!topUpReview.ok) throw kycFailure(topUpReview);
     const rememberTopUp = () => {
@@ -324,7 +362,18 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         const txId = txOfSession(session);
         // Read-only: show the card and amount again when Paystack's hosted checkout sends the rider back.
         const tx = await deps.platform.getTransaction(txId).catch(() => undefined);
-        return html(res, 200, depositPage({ session, amount: tx?.amount_in?.amount ?? tx?.amount_expected?.amount ?? "", card: tx?.memo ?? "", resume: true, ...pageBase }));
+        return html(
+          res,
+          200,
+          depositPage({
+            session,
+            amount: tx?.amount_in?.amount ?? tx?.amount_expected?.amount ?? "",
+            card: tx?.memo ?? "",
+            resume: true,
+            needsKyc: needsRiderCheck(tx?.memo),
+            ...pageBase,
+          }),
+        );
       }
       if (req.method === "POST" && p === "/sep24/pay") return json(res, 200, await pay(payBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
       if (req.method === "POST" && p === "/sep24/withdraw") return json(res, 200, await withdraw(withdrawBody.parse(JSON.parse((await raw(req)).toString("utf8")))));
