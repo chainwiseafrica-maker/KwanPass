@@ -359,9 +359,9 @@ export function OpsPage() {
         {view === "system" ? (
           <div className="stack">
             <p className="env-pill">Testnet</p>
-            {clients ? <ContractLinks clients={clients} /> : null}
-            {clients ? <AdminSettings clients={clients} /> : null}
             <SignInPanel auth={auth} title="Admin sign-in" who="operator" passkeyName="KwanPass operator" allowWallet />
+            {clients ? <ContractLinks clients={clients} /> : <p className="hint" role="status">Reading the network.</p>}
+            {clients ? <AdminSettings clients={clients} /> : null}
             {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="settings" /> : null}
           </div>
         ) : null}

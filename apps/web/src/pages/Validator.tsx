@@ -86,8 +86,8 @@ export function ValidatorPage() {
   const [km, setKm] = useState("3");
   const [cardText, setCardText] = useState(readDemoCard);
   const [presented, setPresented] = useState(false);
-  const [busFare, setBusFare] = useState(ECONOMICS.busFare);
-  const [trainFare, setTrainFare] = useState(ECONOMICS.trainFare);
+  const [busFare, setBusFare] = useState<bigint>(ECONOMICS.busFare);
+  const [trainFare, setTrainFare] = useState<bigint>(ECONOMICS.trainFare);
   const [cacheText, setCacheText] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -505,6 +505,7 @@ export function ValidatorPage() {
 
   return (
     <Shell
+      crumbs={false}
       role="Validator"
       title={setup ? "Set up this phone" : mode === 1 ? "Bus tap" : "Train tap"}
       lede="Charge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns."
@@ -580,7 +581,7 @@ export function ValidatorPage() {
               <span>Train<small>{formatMoney(trainFare)}</small></span>
             </button>
           </div>
-          <p className="hint">A train within an hour of a bus on this card is {formatMoney(quoteTrainFare(trainFare, ECONOMICS.discountBps, true))}.</p>
+          <p className="hint fare-hint">A train within an hour of a bus on this card is {formatMoney(quoteTrainFare(trainFare, ECONOMICS.discountBps, true))}.</p>
           <label>
             Card number
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />

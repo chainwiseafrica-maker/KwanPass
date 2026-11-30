@@ -1,19 +1,18 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { chromeFor } from "./chrome";
 import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { CommuterPage } from "./pages/Commuter";
+import { DriverPage } from "./pages/Driver";
 import { FaresPage } from "./pages/Fares";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
+import { OnboardingPage } from "./pages/Onboarding";
+import { OpsPage } from "./pages/Ops";
 import { StaffPage } from "./pages/Staff";
-import { ErrorBoundary } from "./ErrorBoundary";
-
-const CommuterPage = lazy(() => import("./pages/Commuter").then((mod) => ({ default: mod.CommuterPage })));
-const DriverPage = lazy(() => import("./pages/Driver").then((mod) => ({ default: mod.DriverPage })));
-const OpsPage = lazy(() => import("./pages/Ops").then((mod) => ({ default: mod.OpsPage })));
-const WalletPage = lazy(() => import("./pages/Wallet").then((mod) => ({ default: mod.WalletPage })));
-const OnboardingPage = lazy(() => import("./pages/Onboarding").then((mod) => ({ default: mod.OnboardingPage })));
-const ValidatorPage = lazy(() => import("./pages/Validator").then((mod) => ({ default: mod.ValidatorPage })));
+import { ValidatorPage } from "./pages/Validator";
+import { WalletPage } from "./pages/Wallet";
 
 function Frame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -49,7 +48,6 @@ export function App() {
   return (
     <Frame>
       <ErrorBoundary>
-        <Suspense fallback={<div className="panel skeleton-block" role="status" aria-live="polite" aria-busy="true">Loading</div>}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/fares" element={<FaresPage />} />
@@ -69,7 +67,6 @@ export function App() {
             <Route path="/ops/system" element={<OpsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
-        </Suspense>
       </ErrorBoundary>
     </Frame>
   );

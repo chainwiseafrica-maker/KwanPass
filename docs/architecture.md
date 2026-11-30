@@ -37,6 +37,8 @@ flowchart LR
 
 Network passphrase `Test SDF Network ; September 2015`. RPC `https://soroban-testnet.stellar.org`. Contract ids are the README table and `apps/web/public/kwanpass.staging.json`. `contracts/kwanpass` is not deployed and is not in the Cargo workspace.
 
+The PWA splits by job. `/` and `/fares` and `/start` are public. A rider uses `/card`, `/card/trips`, and `/wallet`. Staff jobs open from `/staff`: `/validator`, `/driver`, and `/ops` with Settlement, Cards, and System. `/commuter` redirects to `/card`. Fares on `/fares` are read with `readCfg` and `readTariff`. Contract links stay on `/ops/system`. Receipts keep a short hash and a Stellar Expert link.
+
 ## Top up
 
 The rider creates a passkey smart account. The gateway deploys only the wasm hashes in `services/gateway/src/main.ts`, then `bind_card` attaches a card id. The gateway, acting as the SEP-24 wallet, opens a deposit with memo id equal to the card. The anchor's interactive page uses Paystack test mode. `cashOutReady` in `services/anchor/src/cash.ts` turns the withdraw leg on only when the Paystack key starts with `sk_test_` and `ISSUER_SECRET` matches `^S[A-Z2-7]{55}$`. Paystack does not move cedis. The anchor pays KGHS on Testnet. The gateway pool watcher credits the card once with `FareEngine.top_up_ref`. The same payment ref does not credit again (`top_up_ref_credits_once_per_payment_ref`).

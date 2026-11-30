@@ -57,7 +57,12 @@ function useFareView(enabled: boolean): FareView {
 export function FaresPage({ view }: { view?: FareView }) {
   const live = useFareView(view === undefined);
   const shown = view ?? live;
-  const table = shown.status === "ready" ? shown.table : shown.status === "error" ? publishedFares() : null;
+  const table = shown.status === "ready" ? shown.table : publishedFares();
+  const status = shown.status === "loading"
+    ? "Reading the fare contracts."
+    : shown.status === "error"
+      ? `${shown.message} These are the published fares.`
+      : "Read from the fare and taxi contracts.";
   return (
     <main id="content" className="band">
       <div className="band-head">
@@ -65,15 +70,9 @@ export function FaresPage({ view }: { view?: FareView }) {
         <h1>What a ride costs</h1>
         <p>Bus, train, the daily cap, and the taxi meter. Figures come from the fare contracts.</p>
       </div>
-      {shown.status === "loading" ? (
-        <div role="status" aria-live="polite" aria-label="Loading fares" aria-busy="true" data-testid="fares-loading">
-          <div className="skeleton-line" />
-          <div className="skeleton-line" />
-        </div>
-      ) : null}
+      <p className="hint" role="status" aria-live="polite" data-testid="fares-status">{status}</p>
       {shown.status === "error" ? <Banner kind="bad">{shown.message} These are the published fares.</Banner> : null}
-      {table ? <FareGrid table={table} /> : null}
-      {shown.status === "ready" ? <p className="hint">Read from the fare and taxi contracts.</p> : null}
+      <FareGrid table={table} />
     </main>
   );
 }

@@ -2032,10 +2032,14 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   background: none;
 }
 .enrol-slot {
+  height: var(--tap);
   min-height: var(--tap);
   display: flex;
   align-items: center;
+  overflow: hidden;
 }
+.fare-hint { min-height: 3rem; }
+.surface-validator .check { min-height: var(--tap); }
 .chrome-rider .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .jobnav {
   display: flex;
@@ -2084,6 +2088,8 @@ input[aria-invalid="true"] { border-color: var(--kola); }
 }
 .staff-list a span { color: var(--muted); }
 .site-nav a { min-height: var(--tap); }
+.site-nav a.button,
+.site-footer a.button { color: var(--button-ink); }
 @media (min-width: 1024px) {
   .chrome-rider .shell {
     display: grid;

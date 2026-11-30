@@ -236,6 +236,7 @@ export function DriverPage() {
 
   return (
     <Shell
+      crumbs={false}
       role="Driver"
       title={payout ? "Payout" : "Taxi meter"}
       lede={payout ? "What this driver is owed, and a way to withdraw it." : "The meter prices the trip. Ending it charges the card and pays the driver in the same transaction."}
