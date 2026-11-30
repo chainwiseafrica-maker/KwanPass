@@ -2472,6 +2472,37 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   gap: var(--space-4);
 }
 .phone-column .fare-board { grid-template-columns: 1fr; }
+.cap-callout, .transfer-example {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.cap-callout {
+  background: var(--warn-bg);
+  border: 2px solid var(--kente);
+  box-shadow: inset 0 -6px 0 var(--kente);
+}
+.cap-callout strong {
+  font-family: var(--display);
+  font-size: var(--text-3xl);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.cap-callout p, .transfer-example p { margin: 0; }
+.empty-next { gap: var(--space-3); }
+.empty-card {
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--forest-deep);
+  color: var(--pass);
+  font-weight: 750;
+  font-size: var(--text-md);
+}
 @container column (min-width: 520px) {
   .phone-column .fare-board { grid-template-columns: 1fr 1fr; }
 }

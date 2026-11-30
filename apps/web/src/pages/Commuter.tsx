@@ -261,10 +261,11 @@ export function CommuterPage() {
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {card === null ? (
-        <section className="panel stack empty" data-testid="no-card">
+        <section className="panel stack empty empty-next" data-testid="no-card">
+          <p className="empty-card">Balance appears after you add money</p>
           <h2>No card yet</h2>
-          <p>Get a card on this phone. A passkey, then a card number, then you can add money.</p>
-          <Link className="button xl" to="/start">Get your card</Link>
+          <p>This phone does not have a card yet. Create one with a passkey, then add money and ride.</p>
+          <Link className="button xl wide" to="/start">Get your card</Link>
         </section>
       ) : null}
       {card !== null && !tripsView ? (

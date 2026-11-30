@@ -27,12 +27,22 @@ import { OpsAdmin } from "./OpsAdmin";
 import { EarningsChart, type ChartCopy } from "./EarningsChart";
 import { newRowIds, rowId } from "../feed-diff";
 
-const revenueCopy: ChartCopy = {
+export const revenueCopy: ChartCopy = {
   noun: ["paid fare", "paid fares"],
   empty: "No fares in the last 7 days.",
-  note: "Bus and train taps plus taxi trips, by UTC day, read from the fare contracts. Whole cedis shown on the bars.",
+  note: "Each bar is one day of fares. Whole cedis. A quiet day stays empty.",
   label: "Fare revenue by day, last 7 days",
 };
+
+export function TodayEmpty() {
+  return (
+    <div className="empty empty-next" data-testid="ops-empty">
+      <p className="empty-title">No fares yet today</p>
+      <p className="hint">When a bus, train, or taxi is charged, it shows up here.</p>
+      <Link className="button secondary" to="/ops/cards">Look up a card</Link>
+    </div>
+  );
+}
 
 const feedKey = (event: LedgerActivity, index: number) => `${event.txHash}-${event.name}-${event.at}-${event.card ?? ""}-${index}`;
 
@@ -275,11 +285,7 @@ export function OpsPage() {
         <section className="panel stack ops-feed">
             <h2>Event feed</h2>
             {!updated && !bad ? <div className="skeleton-line" aria-hidden="true" /> : null}
-            {updated && shown.length === 0 ? (
-              <div className="empty">
-                <p className="empty-title">No fares yet today</p>
-              </div>
-            ) : null}
+            {updated && shown.length === 0 ? <TodayEmpty /> : null}
             {fresh.size > 0 ? <p className="visually-hidden" role="status">{fresh.size} new {fresh.size === 1 ? "event" : "events"} on the network</p> : null}
             <ul className="history trips dense" data-testid="ops-feed">
               {shown.map((event, index) => {
