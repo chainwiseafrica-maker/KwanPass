@@ -12,7 +12,7 @@ Validator taps use the per-phone device key (`apps/web/src/device-key.ts`) and `
 
 ## Routes
 
-`/`, `/start`, `/card`, `/card/trips`, `/wallet`, `/staff`, `/validator`, `/driver`, `/ops`, `/ops/settlement`, `/ops/cards`, `/ops/system`. `/` opens How it works and Fares as overlays (`/?fares=1`). `/fares` redirects there. `/commuter` redirects to `/card`. The public header is Fares and Get your card. The rider bar is Card, Trips, and Wallet. Staff jobs start at `/staff`. Contract links live on `/ops/system`. Receipts keep a short hash and a Stellar Expert link.
+`/`, `/start`, `/card`, `/card/trips`, `/wallet`, `/staff`, `/validator`, `/driver`, `/ops`, `/ops/settlement`, `/ops/cards`, `/ops/system`. `/` is a locked hero: How it works is an overlay; Menu (`/?menu=1`) is a side drawer for Fares, drive, validate, and operate. Fares also opens as `/?fares=1`. `/fares` redirects there. `/commuter` redirects to `/card`. On home the public header is Menu; elsewhere it is Fares and Get your card. The rider bar is Card, Trips, and Wallet. Staff jobs also start at `/staff`. Contract links live on `/ops/system`. Receipts keep a short hash and a Stellar Expert link.
 
 Balances, history, taps, top-ups, taxi charges, and withdraws read or submit Stellar Testnet. The home fan is a designed card for Ama Mensah. The rider card shows the ledger balance. Its tier defaults to Silver. `localStorage` key `kwanpass-demo-card` only remembers which card id the open tabs share. It is not a balance. Top-up lives on `/card`. `/wallet` links there.
 

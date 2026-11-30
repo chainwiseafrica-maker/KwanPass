@@ -38,11 +38,24 @@ export function PublicHeader() {
   const asked = new URLSearchParams(search).get("role");
   const driving = pathname === "/start" && (asked === "driver" || (asked !== "rider" && loadOnboarding().role === "driver"));
   const home = pathname === "/";
+  const menuOpen = new URLSearchParams(search).get("menu") === "1";
   return (
     <header className="site-header">
       <Brand />
       <nav className="site-nav" aria-label="Public">
-        <Link to="/?fares=1">Fares</Link>
+        {home ? (
+          <Link
+            to={menuOpen ? "/" : "/?menu=1"}
+            replace
+            data-testid="cta-menu"
+            aria-expanded={menuOpen}
+            aria-haspopup="dialog"
+          >
+            Menu
+          </Link>
+        ) : (
+          <Link to="/?fares=1">Fares</Link>
+        )}
         {home || driving ? null : (
           <Link to="/start?role=rider">Get your card</Link>
         )}
@@ -90,15 +103,9 @@ export function PublicFooter() {
           <Link to="/start?role=rider">I&apos;m a rider</Link>
           <Link to="/card">Your card</Link>
         </nav>
-        <nav aria-label="Drivers and staff">
-          <h2>Drivers and staff</h2>
-          <Link to="/start?role=driver">I&apos;m a driver</Link>
-          <Link to="/validator">Validate</Link>
-          <Link to="/ops">Operate</Link>
-        </nav>
-        <nav aria-label="About">
-          <h2>About</h2>
-          <Link to="/?fares=1">Fares</Link>
+        <nav aria-label="More">
+          <h2>More</h2>
+          <Link to="/?menu=1">Menu</Link>
           <Link to="/">Home</Link>
         </nav>
       </div>

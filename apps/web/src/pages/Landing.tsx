@@ -5,6 +5,7 @@ import { driverDone, loadOnboarding, riderDone } from "../onboarding";
 import { PassFace } from "../PassFace";
 import { SHOWCASE } from "../pass";
 import { FaresOverlay } from "./Fares";
+import { HomeMenuDrawer, type HomeMenuItem } from "./HomeMenu";
 import { HowItWorksOverlay } from "./HowItWorks";
 
 export function LandingPage() {
@@ -15,18 +16,65 @@ export function LandingPage() {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
   const faresOpen = search.get("fares") === "1";
+  const menuOpen = search.get("menu") === "1";
   const [howOpen, setHowOpen] = useState(false);
 
   useEffect(() => {
-    if (faresOpen) setHowOpen(false);
-  }, [faresOpen]);
+    if (faresOpen || menuOpen) setHowOpen(false);
+  }, [faresOpen, menuOpen]);
 
-  function closeFares() {
+  function patchQuery(mutate: (next: URLSearchParams) => void) {
     const next = new URLSearchParams(search);
-    next.delete("fares");
+    mutate(next);
     setSearch(next, { replace: true });
     if ([...next.keys()].length === 0) navigate("/", { replace: true });
   }
+
+  function closeFares() {
+    patchQuery((next) => { next.delete("fares"); });
+  }
+
+  function closeMenu() {
+    patchQuery((next) => { next.delete("menu"); });
+  }
+
+  function openFares() {
+    patchQuery((next) => {
+      next.delete("menu");
+      next.set("fares", "1");
+    });
+  }
+
+  const menuItems: HomeMenuItem[] = [
+    {
+      key: "fares",
+      label: "Fares",
+      copy: "What a bus, train, or taxi costs today.",
+      onSelect: openFares,
+      testId: "menu-fares",
+    },
+    {
+      key: "driver",
+      to: driverReady ? "/driver" : "/start?role=driver",
+      label: driverReady ? "Open the meter" : "Drive a taxi",
+      copy: driverReady ? "This phone is ready for the meter." : "Set up this phone as a taxi meter.",
+      testId: "cta-driver",
+    },
+    {
+      key: "validator",
+      to: "/validator",
+      label: "Charge bus or train",
+      copy: "Tap a card at the gate on this phone.",
+      testId: "menu-validator",
+    },
+    {
+      key: "ops",
+      to: "/ops",
+      label: "Operate",
+      copy: "See the day, settle fares, and stop a lost card.",
+      testId: "menu-ops",
+    },
+  ];
 
   return (
     <main id="content" className="landing-stage">
@@ -51,15 +99,6 @@ export function LandingPage() {
               How it works
             </button>
           </div>
-          <p className="work-line">
-            <Link to={driverReady ? "/driver" : "/start?role=driver"} data-testid="cta-driver">
-              {driverReady ? "Open the meter" : "Drive a taxi"}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/validator">Charge bus or train</Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/ops">Operate</Link>
-          </p>
         </div>
         <div className="hero-product">
           <div className="pass-fan" aria-hidden="true">
@@ -77,6 +116,7 @@ export function LandingPage() {
         </div>
       </section>
       <HowItWorksOverlay open={howOpen} onClose={() => setHowOpen(false)} startHref={startHref} />
+      <HomeMenuDrawer open={menuOpen && !faresOpen} onClose={closeMenu} items={menuItems} />
       <FaresOverlay open={faresOpen} onClose={closeFares} />
     </main>
   );

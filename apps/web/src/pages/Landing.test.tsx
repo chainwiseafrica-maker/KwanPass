@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEMO_CARD_KEY } from "../demo-card";
 import { ONBOARDING_KEY } from "../onboarding";
 import { FaresOverlay } from "./Fares";
+import { HomeMenuDrawer } from "./HomeMenu";
 import { HowItWorksOverlay } from "./HowItWorks";
 import { LandingPage } from "./Landing";
 import { publishedFares } from "../fare-table";
@@ -18,16 +19,16 @@ beforeEach(() => {
   };
 });
 
-function html() {
+function html(path = "/") {
   return renderToStaticMarkup(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <LandingPage />
     </MemoryRouter>,
   );
 }
 
 describe("Landing", () => {
-  it("is one locked hero with a how-it-works control, not an on-page band", () => {
+  it("is one locked hero with rider CTAs only; staff paths live in the menu", () => {
     const page = html();
     expect(page).toContain("landing-stage");
     expect(page).toContain("hero-brand");
@@ -35,15 +36,34 @@ describe("Landing", () => {
     expect(page).toContain("Get your card");
     expect(page).toContain('data-testid="cta-how"');
     expect(page).toContain("How it works");
-    expect(page).toContain("Drive a taxi");
     expect(page).toContain("pass-fan");
     expect(page).toContain("Ama Mensah");
+    expect(page).not.toContain("work-line");
+    expect(page).not.toContain("Drive a taxi");
+    expect(page).not.toContain("home-menu");
     expect(page).not.toContain("how-steps");
     expect(page).not.toContain("how-overlay");
     expect(page).not.toContain("path-card");
     expect(page).not.toContain("FAQ");
-    // Eyebrow leads; brand is not crushed into the line below.
     expect(page.indexOf("Accra transit, on Stellar")).toBeLessThan(page.indexOf("hero-brand"));
+  });
+
+  it("opens a side menu with fares, driver, validator, and ops", () => {
+    const closed = renderToStaticMarkup(
+      <MemoryRouter>
+        <HomeMenuDrawer open={false} onClose={() => undefined} items={[]} />
+      </MemoryRouter>,
+    );
+    expect(closed).toBe("");
+    const open = html("/?menu=1");
+    expect(open).toContain('data-testid="home-menu"');
+    expect(open).toContain('role="dialog"');
+    expect(open).toContain("More on KwanPass");
+    expect(open).toContain("Drive a taxi");
+    expect(open).toContain("Charge bus or train");
+    expect(open).toContain("Operate");
+    expect(open).toContain('data-testid="menu-fares"');
+    expect(open).toContain('data-testid="cta-driver"');
   });
 
   it("renders the how-it-works overlay as a carousel dialog when open", () => {
@@ -69,13 +89,10 @@ describe("Landing", () => {
   it("opens fares from the query as a compact overlay, not a page", () => {
     const closed = html();
     expect(closed).not.toContain("fares-overlay");
-    const open = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/?fares=1"]}>
-        <LandingPage />
-      </MemoryRouter>,
-    );
+    const open = html("/?fares=1");
     expect(open).toContain('data-testid="fares-overlay"');
     expect(open).toContain("What a ride costs");
+    expect(open).not.toContain("home-menu");
     const board = renderToStaticMarkup(
       <FaresOverlay open onClose={() => undefined} view={{ status: "ready", table: publishedFares() }} />,
     );
@@ -91,7 +108,7 @@ describe("Landing", () => {
     expect(page).toContain('href="/card"');
   });
 
-  it("sends a driver who finished setup to the meter", () => {
+  it("sends a driver who finished setup to the meter from the menu", () => {
     localStorage.setItem(ONBOARDING_KEY, JSON.stringify({
       role: "driver",
       wallet: "C1",
@@ -100,7 +117,7 @@ describe("Landing", () => {
       meterReady: true,
     }));
     localStorage.setItem(DEMO_CARD_KEY, "1001");
-    const page = html();
+    const page = html("/?menu=1");
     expect(page).toContain("Open the meter");
     expect(page).toContain('href="/driver"');
   });
