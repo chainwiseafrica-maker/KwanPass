@@ -42,6 +42,8 @@ describe("Landing", () => {
     expect(page).not.toContain("how-overlay");
     expect(page).not.toContain("path-card");
     expect(page).not.toContain("FAQ");
+    // Eyebrow leads; brand is not crushed into the line below.
+    expect(page.indexOf("Accra transit, on Stellar")).toBeLessThan(page.indexOf("hero-brand"));
   });
 
   it("renders the how-it-works overlay as a carousel dialog when open", () => {

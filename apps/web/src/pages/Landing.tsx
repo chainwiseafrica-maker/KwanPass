@@ -32,8 +32,8 @@ export function LandingPage() {
     <main id="content" className="landing-stage">
       <section className="hero-grid">
         <div className="hero-copy">
-          <p className="hero-brand">KwanPass</p>
           <p className="eyebrow">Accra transit, on Stellar</p>
+          <p className="hero-brand">KwanPass</p>
           <h1>One card for the bus, the train, and the taxi.</h1>
           <p className="lede">
             Add money once. Tap on the way. The fare, the daily cap, and who gets paid are decided on the network, not on this phone.

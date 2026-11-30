@@ -75,6 +75,13 @@ describe("buttons and columns", () => {
     expect(css).toContain(".pass-fan .pass-fan-front");
   });
 
+  it("keeps the home brand readable and the public nav on one row", () => {
+    expect(css).toMatch(/\.hero-brand\s*\{[^}]*line-height:\s*1(?:\.\d+)?/);
+    expect(css).not.toMatch(/\.site-nav\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+    expect(css).toContain(".landing-stage .hero-grid");
+    expect(css).toContain("grid-template-rows: auto minmax(0, 1fr)");
+  });
+
   it("keeps rider links out of the staff header and makes the jobs tappable", () => {
     const staff = html("/staff");
     const header = staff.slice(staff.indexOf("<header"), staff.indexOf("</header>") + "</header>".length);
