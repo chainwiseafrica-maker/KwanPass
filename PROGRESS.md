@@ -52,7 +52,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Working on `codex/platform-readiness` rebased onto `origin/main`. Unit 06 (tap sequence isolation) and unit 07 (taxi rider approval: driver QR/link, rider `authorize_tap`) are on this branch and await independent sign-off. Unit 09 (wallet vs card clarity) is implemented on this branch. Home is one locked viewport: How it works and Fares are overlays (`/?fares=1`; `/fares` redirects). Unit 08 (resumable top-ups) is lead-gated onto `feat/render-deploy`. No further redeploy is authorized by unit 09.
+Working on `codex/platform-readiness` rebased onto `origin/main`. Unit 06 (tap sequence isolation) and unit 07 (taxi rider approval: driver QR/link, rider `authorize_tap`) are on this branch and await independent sign-off. Unit 09 (wallet vs card clarity) is implemented on this branch. Home is one locked viewport: How it works and Fares are overlays (`/?fares=1`; `/fares` redirects). Unit 08 (resumable top-ups) is lead-gated onto `feat/render-deploy`. No further redeploy is authorized by unit 09. Codex orchestration run `run_8d984e7a99a9` (30 Nov 2026): workers on worktrees `kp-docs-03` (contract 03, dispatch `ctx_37cfb83d7b41`) and `kp-pitch-05` (contract 05, dispatch `ctx_e01899dcd08a`). Cursor keeps product UX, live qns7, and review. 
 
 The live anchor-biz process still runs the code from before this commit until `feat/render-deploy` contains it. The distribution float is 180 KGHS, so a top-up of that size or less can complete. A `tx_failed` result, including `op_underfunded`, is now a failed deposit with one `notify_transaction_error`, not another envelope.
 
