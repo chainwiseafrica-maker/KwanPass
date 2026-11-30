@@ -439,6 +439,11 @@ describe("A-02: no charge before the destination can hold KGHS", () => {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    await fetch(`${base}/callbacks/customer`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${signJwt(SECRET, { aud: "callback_api" }, 60)}`, "content-type": "application/json" },
+      body: JSON.stringify({ type: "rider", memo: "7372102", mobile_number: "0240000000", id_number: "GHA-000000001-0" }),
+    });
     const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
     const post = () =>
       fetch(`${base}/sep24/pay`, {
@@ -699,6 +704,12 @@ describe("SEP-24 interactive withdraw", () => {
     try {
       const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
       const session = signJwt(SECRET, { sub: "8f8097ab-c781-4118-8d71-46ff996acdfd", aud: "kwanpass-sep24-session" }, 60);
+      const checked = await fetch(`${base}/callbacks/customer`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${signJwt(SECRET, { aud: "callback_api" }, 60)}`, "content-type": "application/json" },
+        body: JSON.stringify({ type: "rider", mobile_number: "0551234987", id_number: "GHA-000000001-0" }),
+      });
+      expect(checked.status).toBe(200);
       const res = await fetch(`${base}/sep24/withdraw`, {
         method: "POST",
         headers: { "content-type": "application/json" },
