@@ -26,11 +26,19 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="kente" aria-hidden="true" />
       <div className="shell">
         {marketing ? (
-          <div className={["shell-body", pathname === "/" ? "shell-body-home" : ""].filter(Boolean).join(" ")}>
-            <div className={["site", pathname === "/" ? "site-home" : ""].filter(Boolean).join(" ")}>
+          <div className={[
+            "shell-body",
+            pathname === "/" ? "shell-body-home" : "",
+            pathname === "/start" ? "shell-body-start" : "",
+          ].filter(Boolean).join(" ")}>
+            <div className={[
+              "site",
+              pathname === "/" ? "site-home" : "",
+              pathname === "/start" ? "site-start" : "",
+            ].filter(Boolean).join(" ")}>
               {pathname === "/staff" ? <StaffHeader /> : <PublicHeader />}
               <div key={pathname} className="page">{children}</div>
-              {pathname === "/" ? null : <EnvFooter />}
+              {pathname === "/" || pathname === "/start" ? null : <EnvFooter />}
             </div>
           </div>
         ) : (

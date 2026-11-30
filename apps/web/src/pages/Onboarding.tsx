@@ -321,10 +321,9 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       : "A passkey, your card, then money on it. About two minutes.";
 
   return (
-    <Shell role="Start" title={title} lede={lede}>
+    <Shell role="Start" title={title} lede={lede} dense>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <p className="env-pill" data-testid="testnet-note">Testnet</p>
-      <p className="hint">No real money moves.</p>
+      <p className="hint onboard-note" data-testid="testnet-note">Testnet · No real money moves.</p>
 
       <div className="onboard">
         {progressIndex >= 0 ? (

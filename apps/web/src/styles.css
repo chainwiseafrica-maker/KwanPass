@@ -2338,6 +2338,57 @@ input[aria-invalid="true"] { border-color: var(--kola); }
   .onboard { grid-template-columns: 260px minmax(0, 620px); }
   .onboard > .banner { grid-column: 2; }
 }
+
+/* /start: one short stage — no footer chrome, tight vertical rhythm. */
+.shell-body-start {
+  padding-bottom: max(var(--space-4), var(--safe-bottom));
+}
+.site-start {
+  padding-bottom: var(--space-3);
+}
+.surface-dense {
+  gap: var(--space-3);
+}
+.surface-dense > .page-head {
+  gap: 4px;
+  margin-bottom: 0;
+}
+.surface-dense > .page-head h1 {
+  font-size: clamp(1.35rem, 3.2vw, 1.7rem);
+  line-height: 1.15;
+}
+.surface-dense > .page-head .lede {
+  font-size: var(--text-md);
+  line-height: 1.4;
+  max-width: 36rem;
+}
+.surface-dense .onboard-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.surface-dense .onboard { gap: var(--space-3); }
+.surface-dense .onboard-step.panel { padding: var(--space-4); }
+.surface-dense .onboard-step.stack { gap: var(--space-3); }
+.surface-dense .onboard-step h2 {
+  font-size: clamp(1.25rem, 3.4vw, 1.55rem);
+  margin: 0;
+}
+.surface-dense .onboard-step > p { font-size: var(--text-md); line-height: 1.4; }
+.surface-dense .setup-steps { gap: 4px; }
+.surface-dense .setup-steps .step {
+  gap: 4px;
+  padding: 6px 4px;
+  min-height: 0;
+}
+.surface-dense .setup-steps .step-dot {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-xs);
+}
+.surface-dense .setup-steps .step-text strong { font-size: var(--text-xs); }
+.surface-dense .button.xl { min-height: 48px; font-size: var(--text-md); }
+.surface-dense label { gap: 4px; }
+.surface-dense .hint { font-size: var(--text-sm); }
 .setup-steps {
   list-style: none;
   margin: 0;

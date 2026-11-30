@@ -71,12 +71,16 @@ describe("role chrome", () => {
       expect(page, path).not.toContain("footer-groups");
       expect(page, path).not.toContain("I'm a rider");
       expect(page, path).not.toContain(">Riders<");
-      expect(page, path).toContain("site-footer-quiet");
       const pageHeader = page.slice(page.indexOf("<header"), page.indexOf("</header>") + "</header>".length);
       expect(pageHeader, path).not.toContain("Get your card");
       if (path !== "/staff") {
         expect(pageHeader, path).toContain("Menu");
         expect(pageHeader, path).not.toContain("Fares");
+        expect(page, path).not.toContain("site-footer-quiet");
+        expect(page, path).toContain("surface-dense");
+        expect(page, path).toContain("No real money moves");
+      } else {
+        expect(page, path).toContain("site-footer-quiet");
       }
     }
     const card = html("/card");

@@ -2,11 +2,33 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { explorerTx } from "@kwanpass/clients/network";
 
-export function Shell({ role, title, lede, children, actions, crumbs = true }: { role: string; title: string; lede: string; children: ReactNode; actions?: ReactNode; crumbs?: boolean }) {
+export function Shell({
+  role,
+  title,
+  lede,
+  children,
+  actions,
+  crumbs,
+  dense = false,
+}: {
+  role: string;
+  title: string;
+  lede: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  crumbs?: boolean;
+  dense?: boolean;
+}) {
+  const showCrumbs = crumbs ?? !dense;
   return (
-    <main id="content" className={`surface surface-${role.toLowerCase()} phone-column`}>
+    <main
+      id="content"
+      className={["surface", `surface-${role.toLowerCase()}`, "phone-column", dense ? "surface-dense" : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <header className="page-head">
-        {crumbs ? (
+        {showCrumbs ? (
           <nav className="crumbs" aria-label="Breadcrumb">
             <ol>
               <li><Link to="/">Home</Link></li>
