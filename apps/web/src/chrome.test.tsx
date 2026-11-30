@@ -52,6 +52,13 @@ describe("role chrome", () => {
     const header = home.slice(home.indexOf("<header"), home.indexOf("</header>") + "</header>".length);
     expect(header).toContain('href="/"');
     expect(header).not.toContain("Get your card");
+    const driverSetup = html("/start?role=driver");
+    const driverHeader = driverSetup.slice(driverSetup.indexOf("<header"), driverSetup.indexOf("</header>") + "</header>".length);
+    expect(driverHeader).toContain('href="/"');
+    expect(driverHeader).not.toContain("Get your card");
+    const card = html("/card");
+    expect(card).toContain('class="brand"');
+    expect(card.slice(card.indexOf('class="brand"'), card.indexOf('class="brand"') + 80)).toContain('href="/"');
   });
 
   it("keeps a staff control in the validator header", () => {

@@ -11,10 +11,17 @@ import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
 import { riderRecord } from "../kyc-client";
 import { riderCashOutHook } from "../kyc-flow";
+import { requireKyc } from "../kyc";
 import { KycStatus } from "../kyc-ui";
 import { Scanner } from "./Scanner";
 
 const CARD_KEY = "kwanpass.wallet.card";
+
+function walletCheckTo(card: bigint): string | undefined {
+  const gate = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: "20.00" });
+  if (gate.status === "verified" || !gate.to) return undefined;
+  return `${gate.to}?next=/wallet&card=${card.toString()}`;
+}
 
 interface CardState {
   balance: bigint;
@@ -171,7 +178,7 @@ export function WalletPage() {
           ) : null}
           <Scanner onResult={applyTag} />
         </div>
-        {card !== null ? <KycStatus customer={riderRecord(card.toString())} /> : null}
+        {card !== null ? <KycStatus customer={riderRecord(card.toString())} checkTo={walletCheckTo(card)} /> : null}
         {state && card !== null ? (
           <dl className="stack">
             <div><dt>Balance</dt><dd data-testid="wallet-balance">KGHS {formatGhs(state.balance)}</dd></div>

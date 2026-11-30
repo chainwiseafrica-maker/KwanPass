@@ -106,6 +106,12 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   }
 
   useEffect(() => {
+    if (state.role === "driver" && !state.identitySubmitted && driverCheck.status === "verified") {
+      update({ identitySubmitted: true });
+    }
+  }, [state.role, state.identitySubmitted, driverCheck.status]);
+
+  useEffect(() => {
     if (lastStep.current !== null && lastStep.current !== step) headingRef.current?.focus();
     lastStep.current = step;
   }, [step]);
