@@ -45,6 +45,7 @@ await page.getByTestId("balance").getByText("50.00").waitFor();
 await shot("02-commuter");
 
 await page.goto("http://127.0.0.1:5173/validator");
+await page.getByTestId("more-tools").click();
 await page.getByTestId("mode-bus").click();
 await page.getByTestId("km").fill("3");
 await page.getByTestId("card-manual").fill(card);

@@ -112,6 +112,9 @@ importers:
 
   services/anchor:
     dependencies:
+      '@kwanpass/clients':
+        specifier: workspace:*
+        version: link:../../packages/kwanpass-clients
       '@stellar/stellar-sdk':
         specifier: 17.4.0
         version: 17.4.0

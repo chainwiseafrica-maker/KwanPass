@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { readDemoCard } from "../demo-card";
+import { driverDone, loadOnboarding, riderDone } from "../onboarding";
 import { PassFace } from "../PassFace";
 import { SHOWCASE } from "../pass";
 
@@ -10,7 +11,9 @@ const steps = [
 ] as const;
 
 export function LandingPage() {
-  const returning = readDemoCard().trim().length > 0;
+  const state = loadOnboarding();
+  const dest = driverDone(state) ? "/driver" : (riderDone(state) || readDemoCard().trim() ? "/card" : "/start");
+  const label = dest === "/driver" ? "Open the meter" : dest === "/card" ? "Open my card" : "Get your card";
   return (
     <main id="content">
       <section className="hero-grid">
@@ -21,8 +24,8 @@ export function LandingPage() {
             Add money once. Tap on the way. The fare, the daily cap, and who gets paid are decided on the network, not on this phone.
           </p>
           <div className="hero-actions">
-            <Link className="button xl" to={returning ? "/card" : "/start"} data-testid="cta-start">
-              {returning ? "Open my card" : "Get your card"}
+            <Link className="button xl" to={dest} data-testid="cta-start">
+              {label}
             </Link>
           </div>
         </div>

@@ -30,3 +30,5 @@ opencode.json
 *.sqlite-journal
 *.sqlite-wal
 services/api/data/
+services/anchor/data/
+services/gateway/data/

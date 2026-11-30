@@ -311,6 +311,7 @@ async function states(browser) {
   await record("offline-validator", async (page) => {
     await page.goto("http://127.0.0.1:5173/validator", { waitUntil: "domcontentloaded" });
     await settle(page);
+    await page.getByTestId("more-tools").click();
     await page.getByTestId("offline-toggle").check();
     await page.getByText("Offline").first().waitFor({ timeout: 5000 });
   });
@@ -322,6 +323,7 @@ async function states(browser) {
     });
     await page.goto("http://127.0.0.1:5173/validator", { waitUntil: "domcontentloaded" });
     await settle(page);
+    await page.getByTestId("more-tools").click();
     await page.getByTestId("offline-toggle").check();
     await page.getByTestId("testnet-demo").check();
     await page.getByTestId("present-browser-card").click();

@@ -4,7 +4,7 @@ import { chromeFor } from "./chrome";
 import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { CommuterPage } from "./pages/Commuter";
-import { DriverPage } from "./pages/Driver";
+import { DriverEntry } from "./pages/DriverEntry";
 import { FaresPage } from "./pages/Fares";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
@@ -12,6 +12,7 @@ import { OnboardingPage } from "./pages/Onboarding";
 import { OpsPage } from "./pages/Ops";
 import { StaffPage } from "./pages/Staff";
 import { ValidatorPage } from "./pages/Validator";
+import { VerifyDriverPage, VerifyLimitPage, VerifyRiderPage } from "./pages/Verify";
 import { WalletPage } from "./pages/Wallet";
 
 function Frame({ children }: { children: ReactNode }) {
@@ -57,10 +58,13 @@ export function App() {
             <Route path="/card/trips" element={<CommuterPage />} />
             <Route path="/commuter" element={<Navigate to="/card" replace />} />
             <Route path="/wallet" element={<WalletPage />} />
+            <Route path="/verify/rider" element={<VerifyRiderPage />} />
+            <Route path="/verify/rider/limit" element={<VerifyLimitPage />} />
+            <Route path="/verify/driver" element={<VerifyDriverPage />} />
             <Route path="/validator" element={<ValidatorPage />} />
             <Route path="/validator/setup" element={<ValidatorPage />} />
-            <Route path="/driver" element={<DriverPage />} />
-            <Route path="/driver/payout" element={<DriverPage />} />
+            <Route path="/driver" element={<DriverEntry />} />
+            <Route path="/driver/payout" element={<DriverEntry />} />
             <Route path="/ops" element={<OpsPage />} />
             <Route path="/ops/settlement" element={<OpsPage />} />
             <Route path="/ops/cards" element={<OpsPage />} />

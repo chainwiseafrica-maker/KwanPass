@@ -71,7 +71,7 @@ services:
       - key: SEP10_ENABLED
         value: "true"
       - key: SEP12_ENABLED
-        value: "false"
+        value: "true"
       - key: SEP24_ENABLED
         value: "true"
       - key: SEP24_DEPOSIT_INFO_GENERATOR_TYPE

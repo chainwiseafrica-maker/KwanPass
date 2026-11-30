@@ -12,7 +12,7 @@ import {
   readSpentToday,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
+import { GatewayError, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen } from "../display";
@@ -26,7 +26,10 @@ import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { riderRecord } from "../kyc-client";
+import { requireKyc } from "../kyc";
+import { KycStatus } from "../kyc-ui";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 
@@ -34,6 +37,7 @@ const amounts = ["20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
+  const navigate = useNavigate();
   const [card, setCard] = useState<bigint | null>(() => {
     try {
       const text = readDemoCard();
@@ -206,6 +210,11 @@ export function CommuterPage() {
 
   async function topUp() {
     if (!clients || card === null) return;
+    const decision = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+    if (decision.status !== "verified") {
+      navigate(`${decision.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
+      return;
+    }
     setBusy(true);
     setBad(null);
     setMessage(null);
@@ -219,9 +228,14 @@ export function CommuterPage() {
       setPaymentRef(result.id);
       setCheckout(result.url);
       setPhase("pending");
-      setMessage("Finish the payment in the KwanPass anchor window. The balance updates when it clears.");
+      setMessage("Finish the payment in the payment window. The balance updates when it clears.");
     } catch (error) {
       popup?.close();
+      if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
+        const again = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+        navigate(`${again.to || "/verify/rider"}?next=/card&card=${card.toString()}&amount=${ghs}`);
+        return;
+      }
       setBad(error instanceof Error ? error.message : "Top up failed.");
     } finally {
       setBusy(false);
@@ -303,6 +317,7 @@ export function CommuterPage() {
             </p>
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
+          <KycStatus customer={riderRecord(card.toString())} />
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
@@ -332,7 +347,7 @@ export function CommuterPage() {
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
             <p className="hint">
-              Add money with MoMo or card through the KwanPass anchor (Stellar SEP-24). The balance updates when the payment is confirmed on-chain.
+              Add money with mobile money or a card. The balance updates when the payment is confirmed.
             </p>
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
@@ -369,7 +384,7 @@ export function CommuterPage() {
                   <dt>Added to card</dt>
                   <dd>KGHS {creditedGhs ?? ghs}</dd>
                   <dt>Method</dt>
-                  <dd>KwanPass anchor (SEP-24)</dd>
+                  <dd>Mobile money or card</dd>
                   <dt>Card</dt>
                   <dd>{card?.toString()}</dd>
                 </dl>

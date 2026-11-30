@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function Scanner({ onResult }: { onResult: (value: string) => void }) {
+export function Scanner({ onResult, variant = "secondary" }: { onResult: (value: string) => void; variant?: "primary" | "secondary" }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onResultRef = useRef(onResult);
@@ -47,7 +47,7 @@ export function Scanner({ onResult }: { onResult: (value: string) => void }) {
 
   return (
     <div className="stack">
-      <button className="button secondary wide" type="button" onClick={() => { setError(null); setOpen((value) => !value); }}>
+      <button className={variant === "primary" ? "button xl wide" : "button secondary wide"} type="button" onClick={() => { setError(null); setOpen((value) => !value); }}>
         {open ? "Close camera" : "Scan card QR"}
       </button>
       {open ? <div id="qr-region" /> : null}

@@ -1,31 +1,90 @@
-/** First-run progress, kept on this device so a reload resumes where the rider stopped. */
+import { driverProfileComplete, type DriverProfile } from "./profile";
+
+/** Who this phone was set up as. Returning people land on that home. */
+export type AccountRole = "rider" | "driver";
+
+/**
+ * First-run progress, kept on this device so a reload resumes where the person stopped.
+ * Driver phone, payout number, plate, and permit stay here. There is no endpoint for them yet.
+ */
 export interface Onboarding {
-  /** Name the rider typed. It labels the card face. It is not stored on-chain. */
+  role?: AccountRole;
+  /** Name typed during setup. It labels the card face. It is not stored on-chain. */
   holder?: string;
+  /** Rider phone, local `0XXXXXXXXX`. Collected before the first top-up check. */
+  phone?: string;
   wallet?: string;
   walletTx?: string;
   card?: string;
   cardTx?: string;
-  /** Anchor KGHS payment hash for the first top-up. */
+  /** The card face has been shown. Add money comes after that. */
+  cardSeen?: boolean;
+  /** Payment hash for the first top-up. */
   topupTx?: string;
   topupGhs?: string;
   skippedTopUp?: boolean;
+  driver?: DriverProfile;
+  /** The identity step was submitted. Verification itself lives in `kyc.ts`. */
+  identitySubmitted?: boolean;
+  /** This phone was registered and a card was read on it. */
+  meterReady?: boolean;
 }
 
-export type Step = "wallet" | "card" | "topup" | "done";
-export const STEPS: ReadonlyArray<readonly [Exclude<Step, "done">, string]> = [
-  ["wallet", "Passkey wallet"],
-  ["card", "Card"],
-  ["topup", "First top-up"],
-];
+export type Step = "role" | "passkey" | "card" | "topup" | "details" | "identity" | "meter" | "done";
+
+export const RIDER_PROGRESS = ["Passkey", "Card", "Add money"] as const;
+export const DRIVER_PROGRESS = ["Passkey", "Details", "Identity", "This phone"] as const;
 
 export const ONBOARDING_KEY = "kwanpass.onboarding.v1";
 
 export function stepFor(state: Onboarding): Step {
-  if (!state.wallet) return "wallet";
-  if (!state.card) return "card";
+  if (state.role !== "rider" && state.role !== "driver") return "role";
+  if (state.role === "driver") return driverStep(state);
+  return riderStep(state);
+}
+
+function riderStep(state: Onboarding): Step {
+  if (!state.wallet) return "passkey";
+  if (!state.card || !state.cardSeen) return "card";
   if (!state.topupTx && !state.skippedTopUp) return "topup";
   return "done";
+}
+
+function driverStep(state: Onboarding): Step {
+  if (!state.wallet) return "passkey";
+  if (!driverProfileComplete(state.driver)) return "details";
+  if (!state.identitySubmitted) return "identity";
+  if (!state.meterReady) return "meter";
+  return "done";
+}
+
+/** Role picker, the direct driver link, or the "use my rider card" side path. */
+export function shownStep(state: Onboarding, options?: { change?: boolean; intent?: string | null }): Step {
+  if (options?.change) return "role";
+  if (options?.intent === "rider-card") {
+    if (!state.wallet) return "passkey";
+    if (!state.card || !state.cardSeen) return "card";
+    return "done";
+  }
+  return stepFor(state);
+}
+
+export function riderDone(state: Onboarding): boolean {
+  return state.role === "rider" && Boolean(state.wallet && state.card && state.cardSeen && (state.topupTx || state.skippedTopUp));
+}
+
+export function driverDone(state: Onboarding): boolean {
+  return state.role === "driver"
+    && Boolean(state.wallet)
+    && driverProfileComplete(state.driver)
+    && state.identitySubmitted === true
+    && state.meterReady === true;
+}
+
+export function homeFor(state: Onboarding): "/start" | "/card" | "/driver" {
+  if (driverDone(state)) return "/driver";
+  if (riderDone(state)) return "/card";
+  return "/start";
 }
 
 export function loadOnboarding(): Onboarding {
@@ -47,7 +106,8 @@ export function saveOnboarding(state: Onboarding): void {
 }
 
 export function onboarded(): boolean {
-  return stepFor(loadOnboarding()) === "done";
+  const state = loadOnboarding();
+  return riderDone(state) || driverDone(state);
 }
 
 /** Shortened Stellar address for display: first 4 and last 4 characters. */

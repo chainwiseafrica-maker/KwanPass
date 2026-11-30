@@ -92,10 +92,12 @@ export function ProductChrome({ kind }: { kind: ChromeKind }) {
   return (
     <>
       <header className="mobile-bar">
-        <Brand to={home} />
-        {kind === "validator" ? <Link className="text-link" to="/staff">Staff</Link> : null}
-        {kind === "driver" ? <JobNav label="Driver" items={driverJobs} /> : null}
-        {kind === "operator" ? <JobNav label="Operator" items={operatorJobs} /> : null}
+        <div className={kind === "validator" ? "mobile-bar-inner is-narrow" : "mobile-bar-inner"}>
+          <Brand to={home} />
+          {kind === "validator" ? <Link className="staff-back" to="/staff">Staff</Link> : null}
+          {kind === "driver" ? <JobNav label="Driver" items={driverJobs} /> : null}
+          {kind === "operator" ? <JobNav label="Operator" items={operatorJobs} /> : null}
+        </div>
       </header>
       {kind === "rider" ? (
         <aside className="sidenav">
