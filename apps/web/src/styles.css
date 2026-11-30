@@ -1517,16 +1517,21 @@ body:has(.sheet-scrim) { overflow: hidden; }
   justify-items: stretch;
 }
 
-.fares-overlay .fare-board-compact {
+/* Overlay board is always one column. The page `.fare-board` media queries
+   (3 / 5 columns) must not apply here or every row collapses into one strip. */
+.fares-overlay .fare-board.fare-board-compact {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
+  width: 100%;
 }
 .fares-overlay .fare-board-compact article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "label figure" "note figure";
-  gap: 2px 12px;
+  column-gap: 12px;
+  row-gap: 2px;
   align-items: center;
   min-height: 0;
   padding: 12px 0;
@@ -1537,17 +1542,24 @@ body:has(.sheet-scrim) { overflow: hidden; }
   box-shadow: none;
 }
 .fares-overlay .fare-board-compact article:last-of-type { border-bottom: 0; }
-.fares-overlay .fare-board-compact span { grid-area: label; font-weight: 700; }
+.fares-overlay .fare-board-compact span {
+  grid-area: label;
+  font-weight: 700;
+  min-width: 0;
+}
 .fares-overlay .fare-board-compact strong {
   grid-area: figure;
   font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 .fares-overlay .fare-board-compact em {
   grid-area: note;
   color: var(--muted);
   font-style: normal;
   font-size: var(--text-sm);
+  min-width: 0;
 }
 .fare-transfer {
   margin: var(--space-3) 0 0;
@@ -1558,6 +1570,17 @@ body:has(.sheet-scrim) { overflow: hidden; }
   font-size: var(--text-sm);
 }
 .fare-transfer span { color: var(--muted); font-weight: 600; }
+
+@media (min-width: 768px) {
+  .fares-overlay .fare-board.fare-board-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1100px) {
+  .fares-overlay .fare-board.fare-board-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @keyframes how-rise {
   from { opacity: 0; transform: translateX(-50%) translateY(28px) scale(0.98); }
   to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }

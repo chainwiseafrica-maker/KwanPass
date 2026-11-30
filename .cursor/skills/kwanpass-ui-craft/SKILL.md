@@ -42,8 +42,9 @@ Generic design-system search often returns dark blue glass, Plus Jakarta, froste
 1. Name the screen and the one memorable moment.
 2. Change tokens / CSS / shared chrome before rewriting page JSX.
 3. Keep Vitest that pins structure (`Landing.test.tsx`, chrome tests, empty card).
-4. Screenshot at 390 and 1440; check console; respect reduced motion.
-5. Run `pnpm --filter @kwanpass/web test` and eslint for `apps/web` before calling the polish done. Full `pnpm check` before a commit unit.
+4. Screenshot at 390 and 1440 **with every overlay open** (`/?fares=1`, How it works). Check console; respect reduced motion. Static Vitest alone does not catch crushed CSS grids.
+5. For layout bugs, run `python3 .agents/skills/ui-ux-pro-max/scripts/search.py "<outcome>" --domain ux` then apply Daylight Kente. Taste-skill / ui-ux-pro-max never override `docs/DESIGN.md`.
+6. Run `pnpm --filter @kwanpass/web test` and eslint for `apps/web` before calling the polish done. Full `pnpm check` before a commit unit. Commit and `git push -u origin HEAD` as `dr-winner` with no `Co-authored-by`.
 
 ## Done when
 

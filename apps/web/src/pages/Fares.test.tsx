@@ -63,4 +63,12 @@ describe("Fares overlay", () => {
     );
     expect(html).toBe("");
   });
+
+  it("keeps the compact board as one column so desktop fare-board media queries cannot crush rows", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
+    expect(css).toMatch(/\.fares-overlay \.fare-board\.fare-board-compact\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(css).toContain(".fare-board { grid-template-columns: repeat(5, minmax(0, 1fr)); }");
+  });
 });
