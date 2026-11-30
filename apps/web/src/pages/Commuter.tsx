@@ -28,7 +28,7 @@ import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { riderRecord } from "../kyc-client";
-import { riderTopUpHook } from "../kyc-flow";
+import { requireKyc } from "../kyc";
 import { KycStatus } from "../kyc-ui";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
@@ -210,9 +210,9 @@ export function CommuterPage() {
 
   async function topUp() {
     if (!clients || card === null) return;
-    const gate = riderTopUpHook(riderRecord(card.toString()), Number(ghs).toFixed(2));
-    if (!gate.allow) {
-      navigate(`${gate.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
+    const decision = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+    if (decision.status !== "verified") {
+      navigate(`${decision.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
       return;
     }
     setBusy(true);
@@ -228,12 +228,12 @@ export function CommuterPage() {
       setPaymentRef(result.id);
       setCheckout(result.url);
       setPhase("pending");
-      setMessage("Finish the payment in the KwanPass anchor window. The balance updates when it clears.");
+      setMessage("Finish the payment in the payment window. The balance updates when it clears.");
     } catch (error) {
       popup?.close();
       if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
-        const again = riderTopUpHook(riderRecord(card.toString()), Number(ghs).toFixed(2));
-        navigate(`${again.allow ? "/verify/rider" : again.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
+        const again = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+        navigate(`${again.to || "/verify/rider"}?next=/card&card=${card.toString()}&amount=${ghs}`);
         return;
       }
       setBad(error instanceof Error ? error.message : "Top up failed.");
@@ -347,7 +347,7 @@ export function CommuterPage() {
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
             <p className="hint">
-              Add money with MoMo or card through the KwanPass anchor (Stellar SEP-24). The balance updates when the payment is confirmed on-chain.
+              Add money with mobile money or a card. The balance updates when the payment is confirmed.
             </p>
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
@@ -384,7 +384,7 @@ export function CommuterPage() {
                   <dt>Added to card</dt>
                   <dd>KGHS {creditedGhs ?? ghs}</dd>
                   <dt>Method</dt>
-                  <dd>KwanPass anchor (SEP-24)</dd>
+                  <dd>Mobile money or card</dd>
                   <dt>Card</dt>
                   <dd>{card?.toString()}</dd>
                 </dl>
