@@ -37,7 +37,9 @@ const submitter = channelsSubmitter(required(env, "CHANNELS_BASE_URL"), required
 const simSource = required(env, "SIM_SOURCE");
 const kghs = { code: env.KGHS_CODE ?? "KGHS", issuer: required(env, "KGHS_ISSUER") };
 
+let watcher: PoolWatcher | null = null;
 const gateway = createGateway({
+  creditReceipt: (hash) => watcher?.receiptForPayment(hash) ?? null,
   rpcUrl,
   networkPassphrase,
   simSource,
@@ -115,7 +117,7 @@ gateway.listen(port, env.HOST ?? "127.0.0.1", () => log("gateway_listening", { p
 
 if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
   const pool = Keypair.fromSecret(env.POOL_SECRET);
-  const watcher = new PoolWatcher({
+  watcher = new PoolWatcher({
     horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
     pool: pool.publicKey(),
     assetCode: kghs.code,

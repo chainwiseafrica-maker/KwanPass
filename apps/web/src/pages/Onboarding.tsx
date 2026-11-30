@@ -3,9 +3,10 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Bus, Car, Check, Fingerprint } from "lucide-react";
 import { ECONOMICS, decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
 import { classifyError } from "../human";
-import { bindCard, gatewayEnabled, issueCard, startTopUp, topUpStatus } from "../gateway";
+import { GatewayError, bindCard, gatewayEnabled, issueCard } from "../gateway";
 import { writeDemoCard } from "../demo-card";
-import { formatMoney } from "../display";
+import { formatHero, formatMoney } from "../display";
+import { useTopUp } from "../useTopUp";
 import { nfcSupported, watchCards } from "../nfc";
 import { requireKyc } from "../kyc";
 import {
@@ -43,7 +44,6 @@ import { PendingTx, StatePanel } from "./StatePanel";
 import { MeterSetup } from "./MeterSetup";
 
 const AMOUNTS = ["20", "50", "100"];
-type TopUpPhase = "idle" | "paying" | "sending" | "crediting";
 
 function roleFromQuery(value: string | null): AccountRole | undefined {
   return value === "rider" || value === "driver" ? value : undefined;
@@ -80,9 +80,17 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   const [cardText, setCardText] = useState("");
   const [proof, setProof] = useState("");
   const [ghs, setGhs] = useState("20");
-  const [phase, setPhase] = useState<TopUpPhase>("idle");
-  const [checkout, setCheckout] = useState<string | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
+  const topup = useTopUp(clients, state.card ?? null);
+  const phase = topup.credit
+    ? "idle"
+    : !topup.pending
+      ? "idle"
+      : topup.stage === "crediting"
+        ? "crediting"
+        : topup.stage === "anchor"
+          ? "sending"
+          : "paying";
   const [driverForm, setDriverForm] = useState<DriverProfile>({
     fullName: state.driver?.fullName ?? state.holder ?? "",
     phone: state.driver?.phone ?? "",
@@ -240,46 +248,38 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
     }
   }
 
+  useEffect(() => {
+    if (!topup.credit || !state.card || state.topupTx) return;
+    const card = BigInt(state.card);
+    signal("ok");
+    update({ topupTx: topup.credit.paymentHash, topupGhs: formatHero(BigInt(topup.credit.amount)) });
+    if (!clients) return;
+    void readBalance(clients, card)
+      .then(setBalance)
+      .catch(() => undefined);
+  }, [topup.credit, state.card, state.topupTx, clients]);
+
+  useEffect(() => {
+    if (topup.error) setBad(topup.error);
+  }, [topup.error]);
+
   async function topUp() {
     if (!clients || !state.card) return;
-    const decision = requireKyc("rider-first-topup", { card: state.card, amountGhs: Number(ghs).toFixed(2) });
+    const amount = Number(ghs).toFixed(2);
+    const decision = requireKyc("rider-first-topup", { card: state.card, amountGhs: amount });
     if (decision.status !== "verified") {
       navigate(`${decision.to}?next=/start&card=${state.card}&amount=${ghs}`);
       return;
     }
-    const card = BigInt(state.card);
     setBad(null);
-    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
     try {
-      setPhase("paying");
-      const before = await readBalance(clients, card);
-      const start = await startTopUp(clients, card, Number(ghs).toFixed(2));
-      if (popup) popup.location.href = start.url;
-      setCheckout(start.url);
-      for (let i = 0; i < 150; i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        const tx = await topUpStatus(clients, start.id).catch(() => null);
-        if (!tx) continue;
-        if (tx.status === "error" || tx.status === "expired") throw new Error(`The payment ended with status “${tx.status}”. Nothing was charged to the card.`);
-        if (tx.status === "pending_stellar" || tx.status === "pending_anchor") setPhase("sending");
-        if (tx.status !== "completed") continue;
-        setPhase("crediting");
-        for (let j = 0; j < 40; j += 1) {
-          const now = await readBalance(clients, card).catch(() => before);
-          if (now > before) {
-            setBalance(now);
-            signal("ok");
-            update({ topupTx: tx.stellar_transaction_id ?? "", topupGhs: ghs });
-            setPhase("idle");
-            return;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-        }
-        throw new Error("The payment was confirmed, but the card isn't credited yet. It usually lands within a minute. Check your card.");
-      }
-      throw new Error("The payment is still open. Finish it in the payment window, then try again.");
+      await topup.start(amount);
     } catch (error) {
-      setPhase("idle");
+      if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
+        const again = requireKyc("rider-first-topup", { card: state.card, amountGhs: amount });
+        navigate(`${again.to || "/verify/rider"}?next=/start&card=${state.card}&amount=${ghs}`);
+        return;
+      }
       setBad(error instanceof Error ? error.message : "The top-up did not finish.");
     }
   }
@@ -505,18 +505,18 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                   </button>
                 ))}
               </div>
-              <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || !ready} onClick={() => void topUp()}>
+              <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || topup.busy || !ready} onClick={() => void topUp()}>
                 {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
               </button>
               <TestPaymentNote />
               {phase !== "idle" ? (
                 <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
                   <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the payment window</li>
-                  <li className={phase === "sending" ? "is-current" : phase === "crediting" ? "is-done" : ""}>Sending the balance</li>
-                  <li className={phase === "crediting" ? "is-current" : ""}>Card balance updated</li>
+                  <li className={phase === "sending" ? "is-current" : phase === "crediting" ? "is-done" : ""}>Sending KGHS to the pool</li>
+                  <li className={phase === "crediting" ? "is-current" : ""}>Card credit confirmed</li>
                 </ol>
               ) : null}
-              {phase !== "idle" && checkout ? <a href={checkout} target="kwanpass-topup" rel="noreferrer">Reopen the payment window</a> : null}
+              {phase !== "idle" && topup.pending ? <a href={topup.pending.url} target="kwanpass-topup" rel="noreferrer">Reopen the payment window</a> : null}
             <button className="link-button" type="button" disabled={phase !== "idle"} onClick={() => update({ skippedTopUp: true })} data-testid="onboard-skip">
               Skip for now
             </button>
@@ -603,7 +603,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
           </section>
         ) : null}
 
-        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the card balance changes." /> : null}
+        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the watcher confirms the card credit." /> : null}
         {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
