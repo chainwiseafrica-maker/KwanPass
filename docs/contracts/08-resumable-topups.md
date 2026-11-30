@@ -12,7 +12,11 @@ Reloading either top-up screen resumes the pending payment; only the watcher-con
 
 ## never
 
-No secrets, production deployment, contract changes, or success inferred solely from a balance change. Old gateways without credit evidence must leave the payment pending.
+No secrets, contract changes, or success inferred solely from a balance change. Old gateways without credit evidence must leave the payment pending.
+
+## lead_gate
+
+2026-11-30 — Stella Hack (via owner instruction on chat) gates merging this branch into `feat/render-deploy` and redeploying qns7 web + gateway so resumable top-ups go live. No contract-id change. No mainnet.
 
 ## done_when
 
