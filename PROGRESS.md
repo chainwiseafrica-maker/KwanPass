@@ -10,6 +10,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Done
 
+- Playwright smoke in CI (30 Nov 2026), unit 04. `apps/web/e2e/smoke.spec.ts` visits `/` and `/start` at 390×844 and 1280×800 against `vite preview` with Soroban/Horizon/gateway mocked. Fails on `console.error` or a `Hydration` console warning. Red before removing the temporary line: `console.error: harness-red` (`/tmp/kwanpass-e2e-red.log`). Green after: 2 passed (`/tmp/kwanpass-e2e-green.log`). CI job `e2e`; `pnpm check:e2e` runs the same suite. Manual `apps/web/scripts/e2e-*.mjs` stay out of CI. Verify with: `pnpm check:e2e`.
 - Demo and pitch kit (30 Nov 2026), unit 05. Idempotent `scripts/seed-demo.mjs` (`creditDemoCard` / `top_up_ref`), rewritten `docs/DEMO_SCRIPT.md` for the live PWA clicks, README mermaid pays KGHS to FareEngine with the gateway as watcher, plus `docs/PITCH.md` and `docs/SUBMISSION.md`. Codex drafted on `kp-pitch-05` then hit the Plus usage limit; Cursor finished on this branch. Red before the files: five failures in `src/pitch-kit.test.ts` (missing seed, stale demo wording, wrong payment arrow, missing pitch/submission). Verify with: `pnpm --filter @kwanpass/clients exec vitest run src/pitch-kit.test.ts`.
 - Docs match the code (30 Nov 2026), unit 03. Rewrote acceptance, demo script, security, decisions, hosting, and related pages for passkey + gateway + SEP-24 / Paystack test mode. Archived the 28 Nov PLAN dump and the pre-03 decisions dump. `scripts/check-docs.mjs` fails on `services/api`, bare `top_up(`, and bare `tap(` outside archive/contracts/harness-log, and requires `upgrade is admin-only` in `docs/SECURITY.md`. Red before the rewrite: 13 stale hits plus missing security phrase (`Docs check failed: 14 …`). Wired as the last step of `pnpm check`. Verify with: `node scripts/check-docs.mjs` and `pnpm check`.
 - Wallet vs card clarity (30 Nov 2026), unit 09. `/wallet` lede: signs in and owns the card, not for tapping or top-up; empty card points to Get your card. `/card` lede: balance, top-up, and tap, owned by passkey once linked; a card without a passkey points to Wallet to freeze or recover. Routes stay separate. Red before the edit: `explains the three words and drops relay jargon` (`expected … toContain 'Signs you in and owns the card'`), `with a card but no passkey, points to Wallet to link ownership`. Verify with: `pnpm --filter @kwanpass/web exec vitest run src/polish-copy.test.tsx src/pages/card-empty.test.tsx`.
@@ -54,7 +55,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Working on `codex/platform-readiness` rebased onto `origin/main`. Units 03 and 05 are done on this branch after both Codex workers hit the Plus usage limit (~retry after 11:57 PM). Unit 06 and unit 07 await independent sign-off. Unit 09 is implemented. Unit 08 is lead-gated onto `feat/render-deploy`. No live seed or contract `01` drive was run for unit 05.
+Working on `codex/platform-readiness` rebased onto `origin/main`. Units 03, 04, and 05 are done on this branch. No further Codex workers: Cursor only after the Plus usage burn. Unit 06 and unit 07 await independent sign-off. Unit 09 is implemented. Unit 08 is lead-gated onto `feat/render-deploy`. No live seed or contract `01` drive was run for unit 05.
 
 The live anchor-biz process still runs the code from before this commit until `feat/render-deploy` contains it. The distribution float is 180 KGHS, so a top-up of that size or less can complete. A `tx_failed` result, including `op_underfunded`, is now a failed deposit with one `notify_transaction_error`, not another envelope.
 
@@ -62,9 +63,9 @@ H1 is on the live FareEngine. The installed wasm matches this tree. A blocked ca
 
 Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`) because the Testnet top-up, tap, taxi, and withdraw hashes are not recorded. The lead does that drive. Agents do not. Skip `docs/contracts/_TEMPLATE.md` (`status: template`).
 
-Contract `02` is `status: done` and its commits are on `main` via `#51`. The taxi ceiling and the six-day `TapSeen` window are in the wasm now installed on the README ids. `01`'s Testnet drive was not done here. Contracts `03` and `05` are `status: done` on this branch.
+Contract `02` is `status: done` and its commits are on `main` via `#51`. The taxi ceiling and the six-day `TapSeen` window are in the wasm now installed on the README ids. `01`'s Testnet drive was not done here. Contracts `03`, `04`, and `05` are `status: done` on this branch.
 
-`pnpm check` is the offline local sensor. `pnpm check:live` is the qns7 id comparison and is not part of it. `pnpm check:e2e` exits 1 and does not run Playwright. See `tests/README.md`.
+`pnpm check` is the offline local sensor. `pnpm check:live` is the qns7 id comparison and is not part of it. `pnpm check:e2e` runs the mocked Playwright smoke. See `tests/README.md`.
 
 `cargo test` rewrites files under `contracts/fare_engine/test_snapshots/` and now also touches taxi and settlement snapshots. The suite still passes. That diff was reverted and is not part of this branch. Do not commit it unless a contract change is the point of the unit. The replay-key change is the point of `d3f8028`, and the snapshot rewrite was still left out because it mixes the new TTL with nondeterministic `next_seq` values.
 

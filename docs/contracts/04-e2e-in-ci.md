@@ -1,4 +1,4 @@
-status: todo
+status: done
 
 # 04 — Playwright in CI, able to go red
 

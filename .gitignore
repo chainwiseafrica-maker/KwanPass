@@ -22,6 +22,11 @@ Cargo.lock.bak
 # os
 .DS_Store
 
+# playwright
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+
 # local editor and task files
 opencode.json
 

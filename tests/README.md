@@ -23,18 +23,9 @@ Run from the repo root after `pnpm install --frozen-lockfile`.
 
 ## `pnpm check:e2e`
 
-The command exits 1 and prints a pointer at this file. It does not launch a browser. That is deliberate.
+`pnpm check:e2e` builds the PWA and runs `pnpm --dir apps/web exec playwright test` (same suite as the CI `e2e` job). It uses Playwright's Chromium (`playwright install chromium`), `vite preview` on `127.0.0.1:4173`, and mocked Soroban/Horizon/gateway routes — no secrets and no live Testnet. Viewports are 390×844 and 1280×800. A `console.error` or a console warning containing `Hydration` fails the run; failures keep a screenshot under `apps/web/test-results/`.
 
-The existing scripts cannot run as a headless check from a clean clone:
-
-- `apps/web/scripts/e2e-onboarding.mjs`, `e2e-commuter-topup.mjs`, `e2e-driver-passkey.mjs`, `e2e-ops-passkey.mjs`, `e2e-sep24-page.mjs`, `e2e-validator.mjs`, `e2e-validator-main.mjs`, `e2e-wallet.mjs`, `e2e-recovery-refund.mjs`, `capture.mjs`, `capture-wave3.mjs`, `capture-wave4.mjs`, and `rehearse-wave5.mjs` import Playwright and call `chromium.launch` with `executablePath` set to `CHROME`, `CHROME_PATH`, or `/usr/bin/google-chrome`. They do not use Playwright's downloaded browser. `pnpm install` does not install Chrome. `e2e-recovery-refund.mjs` opens `/wallet?preview=recovery` and `/ops?preview=refund` on the Vite server, screenshots desktop and mobile widths, and exits 1 on a page error or a console error. The `preview` query exists only in `import.meta.env.DEV`. The on-chain refund proof is `scripts/recovery-refund-e2e.sh`, which signs with the stellar identity `admin` and stops if that identity is missing.
-- They open `BASE` (default `http://localhost:5180` or `http://127.0.0.1:5173`). Nothing in `pnpm check:e2e` starts Vite.
-- The flows sign a passkey, deploy a smart account through the relay, and complete a Paystack test-mode top-up on Stellar Testnet. That needs the public qns7 gateway or a local gateway with `CHANNELS_API_KEY` and the role secrets. Those secrets are not in the repo.
-- `services/gateway/scripts/e2e-tap.ts` reads `VALIDATOR_SECRET`. `services/gateway/scripts/e2e-testanchor.ts` reads `WALLET_SECRET`. `apps/web/scripts/e2e-ops-passkey.mjs` reads `OPS_INVITE_CODE`. `apps/web/scripts/measure-batch.ts` reads `VALIDATOR_SECRET`.
-- `e2e-onboarding.mjs` logs `pageerror` and still exits 0 if the steps pass. A console error or a hydration warning does not fail the script.
-- `.github/workflows/ci.yml` does not invoke any of them.
-
-Do not point `pnpm check:e2e` at a no-op that exits 0. A deterministic Playwright job, with mobile and desktop viewports, screenshots, and a hard fail on console or hydration errors, is `docs/contracts/04-e2e-in-ci.md`.
+The older scripts under `apps/web/scripts/e2e-*.mjs` (and capture/rehearse helpers) stay manual Testnet drives. They still need Google Chrome at `CHROME` / `/usr/bin/google-chrome`, a Vite server, and often secrets (`VALIDATOR_SECRET`, `WALLET_SECRET`, `OPS_INVITE_CODE`, `CHANNELS_API_KEY`). CI does not invoke them.
 
 ## Contract 05 pitch kit
 

@@ -58,3 +58,25 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: pnpm check
         run: pnpm check
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - name: Build web
+        run: pnpm --dir apps/web build
+      - name: Playwright smoke (mocked RPC)
+        run: pnpm --dir apps/web exec playwright test
+        env:
+          CI: "true"
