@@ -12,6 +12,7 @@ const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome"
 const context = await browser.newContext({ viewport: { width: 420, height: 900 }, storageState: existsSync(STATE) ? STATE : undefined });
 const page = await context.newPage();
 await page.goto(`${BASE}/validator`);
+await page.getByTestId("present-tap").click();
 const panel = page.getByTestId("nfc-panel");
 await panel.waitFor({ timeout: 30000 });
 await page.waitForTimeout(3000);
@@ -25,9 +26,9 @@ if (phase === "register") {
   console.log("device:", m ? m[1] : "(already registered)", addr ? "" : "no key");
   await context.storageState({ path: STATE });
 } else {
-  await page.locator("input").filter({ hasText: "" });
-  const cardInput = page.getByTestId("card-manual");
-  if (await cardInput.count()) await cardInput.fill(card);
+  await page.getByTestId("present-type").click();
+  await page.getByTestId("card-manual").fill(card);
+  await page.getByTestId("present-tap").click();
   await panel.getByTestId("sponsored-tap").click();
   await panel.locator(".banner").first().waitFor({ timeout: 90000 });
   console.log("tap:", (await panel.locator(".banner").first().innerText()).replace(/\s+/g, " "));

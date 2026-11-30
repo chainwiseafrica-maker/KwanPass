@@ -46,4 +46,11 @@ describe("role chrome", () => {
     expect(home).not.toContain('href="/validator"');
     expect(home).not.toContain("Choose a role");
   });
+
+  it("keeps a staff control in the validator header", () => {
+    const page = html("/validator");
+    expect(page).toContain('class="staff-back"');
+    expect(page).toContain('href="/staff"');
+    expect(page).not.toContain('class="text-link"');
+  });
 });
