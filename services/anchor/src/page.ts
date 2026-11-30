@@ -16,6 +16,8 @@ export interface DepositPageInput {
   network?: string;
   /** True on /sep24/resume (returning from Paystack's hosted card checkout). */
   resume?: boolean;
+  /** Set when the rider reopens a top-up that has already left the payment form. */
+  watch?: { reference: string; state: string; detail: string; stellar_tx: string; support: string } | null;
 }
 
 /** The KwanPass mark: used inline in the header and as the tab icon (/sep24/assets/icon.svg). */
@@ -50,6 +52,7 @@ export function depositPage(input: DepositPageInput): string {
     amount: input.amount || "",
     explorer: input.explorer ?? "https://stellar.expert/explorer/testnet",
     resume: Boolean(input.resume),
+    watch: input.watch ?? null,
   };
   const badge = [input.network ? `${input.network}` : "", input.testMode ? "Paystack test mode" : ""].filter(Boolean);
   const title = input.card ? `Top up card ${esc(input.card)}` : "Top up your card";
