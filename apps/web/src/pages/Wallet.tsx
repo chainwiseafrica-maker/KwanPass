@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { writeDemoCard } from "../demo-card";
 import { bindCard, gatewayEnabled } from "../gateway";
@@ -9,6 +9,9 @@ import { explainRecoveryError, explainWithdrawError, parseRecoveryAddress } from
 import { RecoveryAddressField } from "../recovery-field";
 import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
+import { riderRecord } from "../kyc-client";
+import { riderCashOutHook } from "../kyc-flow";
+import { KycStatus } from "../kyc-ui";
 import { Scanner } from "./Scanner";
 
 const CARD_KEY = "kwanpass.wallet.card";
@@ -27,6 +30,7 @@ interface CardState {
  */
 export function WalletPage() {
   const { clients, error: configError } = useClients();
+  const navigate = useNavigate();
   const [wallet, setWallet] = useState<string | null>(null);
   const [cardText, setCardText] = useState(() => localStorage.getItem(CARD_KEY) ?? "");
   const [proof, setProof] = useState("");
@@ -166,6 +170,7 @@ export function WalletPage() {
           ) : null}
           <Scanner onResult={applyTag} />
         </div>
+        {card !== null ? <KycStatus customer={riderRecord(card.toString())} /> : null}
         {state && card !== null ? (
           <dl className="stack">
             <div><dt>Balance</dt><dd data-testid="wallet-balance">KGHS {formatGhs(state.balance)}</dd></div>
@@ -222,6 +227,11 @@ export function WalletPage() {
                   <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
                 </label>
                 <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("withdraw", async () => {
+                  const gate = riderCashOutHook(riderRecord(card!.toString()), refund);
+                  if (!gate.allow) {
+                    navigate(`${gate.to}?next=/wallet&card=${card!.toString()}`);
+                    return;
+                  }
                   try {
                     const hash = await withdrawFromCard(clients, wallet!, card!, parseGhs(refund));
                     return { text: `Moved KGHS ${refund} from the card to your wallet.`, hash };

@@ -1,4 +1,6 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { KycDirectory, type Customer, type KycPersist } from "@kwanpass/clients";
 import { Asset, Networks } from "@stellar/stellar-sdk";
 import { cashOutReady, horizonTreasury } from "./cash.js";
 import { horizonIncomingPayments, pollWithdrawals } from "./withdraw.js";
@@ -15,6 +17,23 @@ const issuer = required(env, "KGHS_ISSUER");
 const paystackSecret = required(env, "PAYSTACK_SECRET_KEY");
 const asset = new Asset("KGHS", issuer);
 const withdrawEnabled = cashOutReady({ PAYSTACK_SECRET_KEY: paystackSecret, ISSUER_SECRET: env.ISSUER_SECRET });
+function fileKyc(file: string): KycDirectory {
+  const persist: KycPersist = {
+    load() {
+      try {
+        return JSON.parse(readFileSync(file, "utf8")) as Customer[];
+      } catch {
+        return [];
+      }
+    },
+    save(rows) {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(rows));
+    },
+  };
+  return new KycDirectory(persist);
+}
+
 const port = Number(env.ANCHOR_PORT ?? 8092);
 const store = new DepositStore(env.ANCHOR_DB ?? path.resolve("data/anchor.sqlite"));
 const platform = new PlatformClient(env.PLATFORM_API_URL ?? "http://127.0.0.1:8085", required(env, "PLATFORM_API_SECRET"));
@@ -57,6 +76,7 @@ const server = createAnchorServer({
   explorerBase: "https://stellar.expert/explorer/testnet",
   networkLabel: "Testnet",
   distributionAccount: env.DISTRIBUTION_ACCOUNT,
+  kyc: fileKyc(env.KYC_STORE ?? path.resolve("data/kyc.json")),
 });
 const distributionAccount = env.DISTRIBUTION_ACCOUNT;
 const issuerAccount = asset.getIssuer();

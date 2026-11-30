@@ -23,6 +23,8 @@ import {
   type MeterSample,
 } from "@kwanpass/clients";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { driverRecord } from "../kyc-client";
+import { driverOnlineHook } from "../kyc-flow";
 import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
@@ -50,6 +52,7 @@ export function DriverPage() {
   const auth = useSignIn(clients, "driver");
   const address = auth.signer?.address ?? null;
   const viaPasskey = auth.signer?.kind === "passkey";
+  const driverOk = address ? driverOnlineHook(driverRecord(address)).allow : false;
   const [running, setRunning] = useState(false);
   const [metres, setMetres] = useState(0);
   const [waitSecs, setWaitSecs] = useState(0);
@@ -179,6 +182,7 @@ export function DriverPage() {
     setMessage(null);
     setPayNote(null);
     try {
+      if (!driverOk) throw new Error("Check your Ghana Card and driver's licence before you take a fare.");
       if (!presented) throw new Error("Present the rider's card before charging. A typed number is not a trip.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
@@ -213,6 +217,7 @@ export function DriverPage() {
   /** Real on-chain withdraw to the connected wallet. "all" calls withdraw; an amount calls withdraw_amount. */
   async function withdrawTo(amount: bigint | "all"): Promise<WithdrawDone> {
     if (!clients || !address) throw new Error("Sign in first: use your passkey or a Stellar wallet.");
+    if (!driverOnlineHook(driverRecord(address)).allow) throw new Error("Check your Ghana Card and driver's licence before you withdraw.");
     try {
       const sent = viaPasskey
         ? await import("../passkey").then(({ withdrawWithPasskey }) => withdrawWithPasskey(clients, address, amount)).then((r) => ({ hash: r.hash, result: r.amount }))
@@ -276,12 +281,12 @@ export function DriverPage() {
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
           <div className="action-bar">
-            {address ? (
+            {!driverOk ? (
+              <Link className="button xl wide" to={`/verify/driver?next=/driver&account=${encodeURIComponent(address ?? "")}`} data-testid="verify-to-drive">Verify to go online</Link>
+            ) : (
               <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter || !presented} onClick={pay}>
                 {busy ? (chargingSlow ? "Sending the charge…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
               </button>
-            ) : (
-              <a className="button xl wide" href="#signin-driver" data-testid="pay-signin">Sign in to charge {formatMoney(quoted)}</a>
             )}
           </div>
           <button className="link-button" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
@@ -322,7 +327,7 @@ export function DriverPage() {
           <details className="fold">
             <summary>Meter controls</summary>
             <div className="row">
-              <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
+              <button className="button secondary grow" type="button" onClick={() => { if (driverOk) setRunning(true); }} disabled={running || !driverOk}>Start</button>
               <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
             </div>
             <div className="meter">
@@ -359,9 +364,13 @@ export function DriverPage() {
                 <strong data-testid="withdrawn">{!address ? "—" : withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
               </div>
             </div>
-            <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null} onClick={() => setWithdrawOpen(true)}>
-              Withdraw
-            </button>
+            {address && !driverOk ? (
+              <Link className="button wide" to={`/verify/driver?next=/driver/payout&account=${encodeURIComponent(address)}`} data-testid="verify-to-withdraw">Verify to withdraw</Link>
+            ) : (
+              <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null} onClick={() => setWithdrawOpen(true)}>
+                Withdraw
+              </button>
+            )}
             {withdrawOpen && pending !== null ? (
               <WithdrawSheet
                 pending={pending}

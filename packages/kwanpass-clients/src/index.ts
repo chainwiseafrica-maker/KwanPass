@@ -104,3 +104,25 @@ export {
   submitToRelay,
 } from "./sponsored.js";
 export type { AuthSigner, ConfirmOptions, RelayResult, SponsoredCall, TxLookup } from "./sponsored.js";
+export {
+  GHANA_CARD_OK,
+  GHANA_CARD_REJECT,
+  KYC_DEMO_LIMITS,
+  KycDirectory,
+  badgeLabel,
+  decidePut,
+  driverSubmitFields,
+  formatDemoGhs,
+  limitSentence,
+  noteCashOut,
+  noteTopUp,
+  parseCustomerBody,
+  reviewCashOut,
+  reviewDriverOnline,
+  reviewDriverPayout,
+  reviewTopUp,
+  roleOf,
+  sanitizeCustomerInput,
+  sep12Get,
+} from "./kyc.js";
+export type { Customer, CustomerInput, KycPersist, KycRole, KycStatus, KycTier, Review, Sep12Body, Sep12Field } from "./kyc.js";

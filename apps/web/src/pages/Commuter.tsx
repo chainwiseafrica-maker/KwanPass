@@ -12,7 +12,7 @@ import {
   readSpentToday,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
+import { GatewayError, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
 import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen } from "../display";
@@ -26,7 +26,10 @@ import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { riderRecord } from "../kyc-client";
+import { riderTopUpHook } from "../kyc-flow";
+import { KycStatus } from "../kyc-ui";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 
@@ -34,6 +37,7 @@ const amounts = ["20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
+  const navigate = useNavigate();
   const [card, setCard] = useState<bigint | null>(() => {
     try {
       const text = readDemoCard();
@@ -206,6 +210,11 @@ export function CommuterPage() {
 
   async function topUp() {
     if (!clients || card === null) return;
+    const gate = riderTopUpHook(riderRecord(card.toString()), Number(ghs).toFixed(2));
+    if (!gate.allow) {
+      navigate(`${gate.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
+      return;
+    }
     setBusy(true);
     setBad(null);
     setMessage(null);
@@ -222,6 +231,11 @@ export function CommuterPage() {
       setMessage("Finish the payment in the KwanPass anchor window. The balance updates when it clears.");
     } catch (error) {
       popup?.close();
+      if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
+        const again = riderTopUpHook(riderRecord(card.toString()), Number(ghs).toFixed(2));
+        navigate(`${again.allow ? "/verify/rider" : again.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
+        return;
+      }
       setBad(error instanceof Error ? error.message : "Top up failed.");
     } finally {
       setBusy(false);
@@ -303,6 +317,7 @@ export function CommuterPage() {
             </p>
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
+          <KycStatus customer={riderRecord(card.toString())} />
           <a className="button xl wide jump-topup" href="#top-up">Top up</a>
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}

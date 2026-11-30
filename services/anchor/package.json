@@ -12,6 +12,7 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "@kwanpass/clients": "workspace:*",
     "@stellar/stellar-sdk": "17.4.0",
     "tsx": "^4.23.15",
     "zod": "^3.25.76"

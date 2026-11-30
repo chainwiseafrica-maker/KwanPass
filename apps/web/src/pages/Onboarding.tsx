@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Check, CreditCard, Fingerprint, KeyRound, Nfc, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
 import { classifyError } from "../human";
@@ -8,6 +8,8 @@ import { writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
 import { KghsNote } from "../ui";
 import { nfcSupported, watchCards } from "../nfc";
+import { riderRecord } from "../kyc-client";
+import { riderTopUpHook } from "../kyc-flow";
 import { loadOnboarding, saveOnboarding, shortAddress, stepFor, STEPS, type Onboarding, type Step } from "../onboarding";
 import { passkeySupported } from "../passkey-support";
 import { signal } from "../signal";
@@ -28,6 +30,7 @@ type TopUpPhase = "idle" | "paying" | "anchor" | "crediting";
  */
 export function OnboardingPage() {
   const { clients, error: configError } = useClients();
+  const navigate = useNavigate();
   const [state, setState] = useState<Onboarding>(loadOnboarding);
   const [busy, setBusy] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
@@ -145,6 +148,11 @@ export function OnboardingPage() {
 
   async function topUp() {
     if (!clients || !state.card) return;
+    const gate = riderTopUpHook(riderRecord(state.card), Number(ghs).toFixed(2));
+    if (!gate.allow) {
+      navigate(`${gate.to}?next=/start&card=${state.card}&amount=${ghs}`);
+      return;
+    }
     const card = BigInt(state.card);
     setBad(null);
     // Open the window inside the click so the browser allows it, then point it at the anchor.
