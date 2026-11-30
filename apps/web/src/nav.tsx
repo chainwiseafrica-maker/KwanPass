@@ -1,6 +1,7 @@
 import { CreditCard, List, Wallet, type LucideIcon } from "lucide-react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import type { ChromeKind } from "./chrome";
+import { loadOnboarding } from "./onboarding";
 
 const riderTabs: ReadonlyArray<readonly [string, string, LucideIcon, boolean]> = [
   ["/card", "Card", CreditCard, true],
@@ -33,12 +34,14 @@ export function Brand() {
 }
 
 export function PublicHeader() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const asked = new URLSearchParams(search).get("role");
+  const driving = pathname === "/start" && (asked === "driver" || (asked !== "rider" && loadOnboarding().role === "driver"));
   const home = pathname === "/";
   return (
     <header className="site-header">
       <Brand />
-      {home ? null : (
+      {home || driving ? null : (
         <nav className="site-nav" aria-label="Public">
           <Link className="button" to="/start?role=rider">Get your card</Link>
         </nav>

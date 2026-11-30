@@ -29,6 +29,8 @@ describe("KYC screens", () => {
   it("keeps the higher limit optional", () => {
     const markup = html(<VerifyLimitPage />, "/verify/rider/limit");
     expect(markup).toContain("Raise your limit");
+    expect(markup).toContain('href="/verify/rider?');
+    expect(markup).toContain("Check now");
     expect(markup).toContain("You can skip this");
     expect(markup).toContain("Keep the normal limit");
     expect(primaryCount(markup)).toBe(1);

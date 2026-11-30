@@ -97,6 +97,13 @@ export function loadOnboarding(): Onboarding {
   }
 }
 
+/** The driver check page records that this phone finished the identity step. */
+export function markIdentitySubmitted(): Onboarding {
+  const next = { ...loadOnboarding(), identitySubmitted: true };
+  saveOnboarding(next);
+  return next;
+}
+
 export function saveOnboarding(state: Onboarding): void {
   try {
     localStorage.setItem(ONBOARDING_KEY, JSON.stringify(state));
