@@ -12,7 +12,7 @@ Validator taps use the per-phone device key (`apps/web/src/device-key.ts`) and `
 
 ## Routes
 
-`/`, `/start`, `/commuter`, `/validator`, `/driver`, `/wallet`, `/ops`. The Network sheet is `DemoControl`. Its button label is Network. It does not top up.
+`/`, `/fares`, `/start`, `/card`, `/card/trips`, `/wallet`, `/staff`, `/validator`, `/driver`, `/ops`, `/ops/settlement`, `/ops/cards`, `/ops/system`. `/commuter` redirects to `/card`. The public header is Fares and Get your card. The rider bar is Card, Trips, and Wallet. Staff jobs start at `/staff`. Contract links live on `/ops/system`. Receipts keep a short hash and a Stellar Expert link.
 
 Balances, history, taps, top-ups, taxi charges, and withdraws read or submit Stellar Testnet. The landing hero balance `42.50 GHS` is a static example. `localStorage` key `kwanpass-demo-card` only remembers which card id the open tabs share. It is not a mock balance.
 

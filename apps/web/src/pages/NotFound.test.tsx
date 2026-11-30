@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { TransferCallout } from "./Commuter";
 import { NotFoundPage } from "./NotFound";
 
 describe("unknown routes", () => {
@@ -16,10 +15,3 @@ describe("unknown routes", () => {
   });
 });
 
-describe("transfer callout", () => {
-  it("names the contract discount and the taxi exemption", () => {
-    const html = renderToStaticMarkup(<TransferCallout saved={null} />);
-    expect(html).toContain("Transfer discount applied by the contract");
-    expect(html).toContain("taxi is charged in full");
-  });
-});

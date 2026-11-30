@@ -1,6 +1,6 @@
 # KwanPass UI revamp plan
 
-For approval before any build. The audit is `docs/UI-AUDIT.md`. The target map is `docs/UI-STRUCTURE.md`. This file is the order of work.
+The owner approved every slice. The build is on `feat/ui-revamp`. Shots and the crawl are in `docs/ui-revamp/`. The audit is `docs/UI-AUDIT.md`. The target map is `docs/UI-STRUCTURE.md`. This file is the order of work.
 
 No product code in this change. When a slice is approved, it is one branch, one vertical slice, and `pnpm check` plus the checks named on that slice.
 

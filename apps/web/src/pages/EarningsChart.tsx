@@ -28,9 +28,17 @@ const driverCopy: ChartCopy = {
 export function EarningsChart({ rows, nowMs = Date.now(), copy = driverCopy }: { rows: DayEarnings[] | null; nowMs?: number; copy?: ChartCopy }) {
   if (rows === null) {
     return (
-      <div aria-busy="true" aria-label="Loading earnings">
-        <div className="skeleton-line" />
-      </div>
+      <figure className="earnings" aria-busy="true" aria-label="Loading earnings">
+        <figcaption>
+          <strong className="skeleton"> </strong>
+          <span className="hint">Reading the last 7 days.</span>
+        </figcaption>
+        <ol className="bars" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, index) => (
+            <li key={index} className="bar"><span className="bar-track" /></li>
+          ))}
+        </ol>
+      </figure>
     );
   }
   const total = rows.reduce((sum, row) => sum + row.earned, 0n);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { KwanpassClients } from "@kwanpass/clients";
+import { classifyError, type NoticeKind } from "./human";
 import { connectWallet, disconnectWallet } from "./wallet";
 
 /** Who signs on a Driver or Ops page: a passkey smart account, or an external Stellar wallet. */
@@ -36,6 +37,7 @@ export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops
   const [signer, setSigner] = useState<Signer | null>(null);
   const [busy, setBusy] = useState<"passkey" | "create" | "wallet" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<NoticeKind | null>(null);
   const [noPasskey, setNoPasskey] = useState(false);
   const passkeyReady = Boolean(clients?.config.gateway && clients.config.smartAccount);
 
@@ -56,6 +58,7 @@ export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops
   const run = useCallback(async (what: "passkey" | "create" | "wallet", action: () => Promise<Signer | null>) => {
     setBusy(what);
     setError(null);
+    setFailure(null);
     try {
       const next = await action();
       if (next) {
@@ -65,7 +68,9 @@ export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops
       }
       return next;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in did not finish.");
+      const notice = classifyError(err);
+      setFailure(notice.kind);
+      setError(notice.text);
       return null;
     } finally {
       setBusy(null);
@@ -104,7 +109,7 @@ export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops
     }
   }, [clients, role, signer]);
 
-  return { signer, busy, error, noPasskey, passkeyReady, signInPasskey, createPasskey, connectExternal, signOut };
+  return { signer, busy, error, failure, noPasskey, passkeyReady, signInPasskey, createPasskey, connectExternal, signOut };
 }
 
 export type SignIn = ReturnType<typeof useSignIn>;

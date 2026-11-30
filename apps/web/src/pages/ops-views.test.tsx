@@ -1,0 +1,48 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { OpsPage } from "./Ops";
+import { SettlementBoard } from "./SettlementSplit";
+
+function page(path: string) {
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={[path]}>
+      <OpsPage />
+    </MemoryRouter>,
+  );
+}
+
+describe("operator pages", () => {
+  it("keeps admin edits off Today", () => {
+    const html = page("/ops");
+    expect(html).toContain("Revenue today");
+    expect(html).toContain("Last 7 days");
+    expect(html).not.toContain("Admin settings");
+    expect(html).not.toContain("FARE_ENGINE=");
+    expect(html).not.toContain("worked example");
+    expect(html).not.toContain("<details");
+  });
+
+  it("puts the split and the pending table on Settlement, once", () => {
+    const html = page("/ops/settlement");
+    expect(html).toContain("Pending settlement");
+    expect(html.match(/<h2>Pending settlement<\/h2>/g)?.length).toBe(1);
+    expect(html).not.toContain("worked example");
+    expect(html).not.toContain("Revenue today");
+  });
+
+  it("says there are no fares instead of a canned hash", () => {
+    const html = renderToStaticMarkup(<SettlementBoard feed={[]} />);
+    expect(html).toContain("No fares yet today.");
+    expect(html).not.toContain("worked example");
+    expect(html).not.toContain("96dcc874");
+  });
+
+  it("keeps contract links on System", () => {
+    const html = page("/ops/system");
+    expect(html).toContain("Admin only.");
+    expect(html).toContain(">Testnet<");
+    expect(html).not.toContain("Revenue today");
+    expect(html).not.toContain("FARE_ENGINE=");
+  });
+});

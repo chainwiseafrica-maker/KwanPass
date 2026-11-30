@@ -1,0 +1,453 @@
+{
+  "failures": [],
+  "report": [
+    {
+      "route": "home",
+      "path": "/",
+      "width": "390",
+      "cls": 0.0202,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "fares",
+      "path": "/fares",
+      "width": "390",
+      "cls": 0.0008,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "start",
+      "path": "/start",
+      "width": "390",
+      "cls": 0.0004,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "card",
+      "path": "/card",
+      "width": "390",
+      "cls": 0.0001,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "trips",
+      "path": "/card/trips",
+      "width": "390",
+      "cls": 0.0002,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "wallet",
+      "path": "/wallet",
+      "width": "390",
+      "cls": 0.0052,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "staff",
+      "path": "/staff",
+      "width": "390",
+      "cls": 0.0062,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "validator",
+      "path": "/validator",
+      "width": "390",
+      "cls": 0.0272,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": true,
+      "intersects": false
+    },
+    {
+      "route": "validator-setup",
+      "path": "/validator/setup",
+      "width": "390",
+      "cls": 0.0002,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "driver",
+      "path": "/driver",
+      "width": "390",
+      "cls": 0.0002,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "payout",
+      "path": "/driver/payout",
+      "width": "390",
+      "cls": 0.0122,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "ops",
+      "path": "/ops",
+      "width": "390",
+      "cls": 0.0946,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "settlement",
+      "path": "/ops/settlement",
+      "width": "390",
+      "cls": 0.0204,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "cards",
+      "path": "/ops/cards",
+      "width": "390",
+      "cls": 0.0039,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "system",
+      "path": "/ops/system",
+      "width": "390",
+      "cls": 0.0032,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "not-found",
+      "path": "/no-such-page",
+      "width": "390",
+      "cls": 0.0003,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "home",
+      "path": "/",
+      "width": "1440",
+      "cls": 0.0037,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "fares",
+      "path": "/fares",
+      "width": "1440",
+      "cls": 0.0023,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "start",
+      "path": "/start",
+      "width": "1440",
+      "cls": 0.0018,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "card",
+      "path": "/card",
+      "width": "1440",
+      "cls": 0,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "trips",
+      "path": "/card/trips",
+      "width": "1440",
+      "cls": 0.0001,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "wallet",
+      "path": "/wallet",
+      "width": "1440",
+      "cls": 0.0003,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "staff",
+      "path": "/staff",
+      "width": "1440",
+      "cls": 0.0018,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "validator",
+      "path": "/validator",
+      "width": "1440",
+      "cls": 0.0007,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": true,
+      "intersects": false
+    },
+    {
+      "route": "validator-setup",
+      "path": "/validator/setup",
+      "width": "1440",
+      "cls": 0.0002,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "driver",
+      "path": "/driver",
+      "width": "1440",
+      "cls": 0.0017,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "payout",
+      "path": "/driver/payout",
+      "width": "1440",
+      "cls": 0.0327,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "ops",
+      "path": "/ops",
+      "width": "1440",
+      "cls": 0.0415,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "settlement",
+      "path": "/ops/settlement",
+      "width": "1440",
+      "cls": 0.0738,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "cards",
+      "path": "/ops/cards",
+      "width": "1440",
+      "cls": 0.0064,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "system",
+      "path": "/ops/system",
+      "width": "1440",
+      "cls": 0.0072,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    },
+    {
+      "route": "not-found",
+      "path": "/no-such-page",
+      "width": "1440",
+      "cls": 0.0019,
+      "console": [],
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "chargeVisible": null,
+      "intersects": false
+    }
+  ]
+}

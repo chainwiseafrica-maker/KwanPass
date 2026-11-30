@@ -1,82 +1,73 @@
-import { lazy, Suspense } from "react";
-import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { TabBar } from "./nav";
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { chromeFor } from "./chrome";
+import { ProductChrome, PublicFooter, PublicHeader } from "./nav";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { CommuterPage } from "./pages/Commuter";
+import { DriverPage } from "./pages/Driver";
+import { FaresPage } from "./pages/Fares";
 import { LandingPage } from "./pages/Landing";
 import { NotFoundPage } from "./pages/NotFound";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { OnboardingPage } from "./pages/Onboarding";
+import { OpsPage } from "./pages/Ops";
+import { StaffPage } from "./pages/Staff";
+import { ValidatorPage } from "./pages/Validator";
+import { WalletPage } from "./pages/Wallet";
 
-const DemoControl = lazy(() => import("./pages/DemoControl").then((mod) => ({ default: mod.DemoControl })));
-
-const CommuterPage = lazy(() => import("./pages/Commuter").then((mod) => ({ default: mod.CommuterPage })));
-const DriverPage = lazy(() => import("./pages/Driver").then((mod) => ({ default: mod.DriverPage })));
-const OpsPage = lazy(() => import("./pages/Ops").then((mod) => ({ default: mod.OpsPage })));
-const WalletPage = lazy(() => import("./pages/Wallet").then((mod) => ({ default: mod.WalletPage })));
-const OnboardingPage = lazy(() => import("./pages/Onboarding").then((mod) => ({ default: mod.OnboardingPage })));
-const ValidatorPage = lazy(() => import("./pages/Validator").then((mod) => ({ default: mod.ValidatorPage })));
-
-function Mark() {
+function Frame({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const kind = chromeFor(pathname);
+  const marketing = kind === "public";
   return (
-    <Link className="brand" to="/">
-      <span className="mark" aria-hidden="true">K</span>
-      <span className="brand-name">
-        <strong>KwanPass</strong>
-        <span>Accra</span>
-      </span>
-    </Link>
+    <div className={["app", marketing ? "marketing" : "product", `chrome-${kind}`].join(" ")}>
+      <a className="skip" href="#content">Skip to content</a>
+      <div className="kente" aria-hidden="true" />
+      <div className="shell">
+        {marketing ? (
+          <div className="shell-body">
+            <div className="site">
+              <PublicHeader />
+              <div key={pathname} className="page">{children}</div>
+              <PublicFooter />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="shell-body">
+              <div key={pathname} className="page">{children}</div>
+            </div>
+            <ProductChrome kind={kind} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
 export function App() {
-  const { pathname } = useLocation();
-  const marketing = pathname === "/";
-  const frame = ["app", marketing ? "marketing" : "product"].join(" ");
   return (
-    <div className={frame}>
-      <a className="skip" href="#content">Skip to content</a>
-      <div className="kente" aria-hidden="true" />
-      <div className="shell">
-        {marketing ? null : (
-          <aside className="sidenav">
-            <div className="sidenav-stick">
-              <Mark />
-              <p className="sidenav-label">Menu</p>
-              <TabBar />
-              <p className="testnet-flag">Running on Stellar Testnet</p>
-            </div>
-          </aside>
-        )}
-        <div className="shell-body">
-          {marketing ? null : (
-            <header className="mobile-bar">
-              <Mark />
-              <p className="testnet-flag">Running on Stellar Testnet</p>
-            </header>
-          )}
-          <div className="mast">
-            {marketing ? null : (
-              <Suspense fallback={null}>
-                <DemoControl />
-              </Suspense>
-            )}
-          </div>
-          <div key={pathname} className="page">
-            <ErrorBoundary>
-            <Suspense fallback={<div className="panel skeleton-block" aria-busy="true" aria-label="Loading" />}>
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/commuter" element={<CommuterPage />} />
-                <Route path="/validator" element={<ValidatorPage />} />
-                <Route path="/driver" element={<DriverPage />} />
-                <Route path="/ops" element={<OpsPage />} />
-                <Route path="/wallet" element={<WalletPage />} />
-                <Route path="/start" element={<OnboardingPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </Suspense>
-            </ErrorBoundary>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Frame>
+      <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/fares" element={<FaresPage />} />
+            <Route path="/start" element={<OnboardingPage />} />
+            <Route path="/staff" element={<StaffPage />} />
+            <Route path="/card" element={<CommuterPage />} />
+            <Route path="/card/trips" element={<CommuterPage />} />
+            <Route path="/commuter" element={<Navigate to="/card" replace />} />
+            <Route path="/wallet" element={<WalletPage />} />
+            <Route path="/validator" element={<ValidatorPage />} />
+            <Route path="/validator/setup" element={<ValidatorPage />} />
+            <Route path="/driver" element={<DriverPage />} />
+            <Route path="/driver/payout" element={<DriverPage />} />
+            <Route path="/ops" element={<OpsPage />} />
+            <Route path="/ops/settlement" element={<OpsPage />} />
+            <Route path="/ops/cards" element={<OpsPage />} />
+            <Route path="/ops/system" element={<OpsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+      </ErrorBoundary>
+    </Frame>
   );
 }
