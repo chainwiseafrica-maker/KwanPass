@@ -36,10 +36,13 @@ flowchart LR
   settle[Settlement]
   kghs[KGHS SAC]
 
-  rider -->|MoMo or card| anchor -->|KGHS to pool| gw
+  rider -->|MoMo or card in test mode| anchor
+  anchor -->|KGHS payment to pool| fare
+  anchor -.->|Horizon payment observed| gw
   gw -->|top_up_ref| fare
   val -->|tap_seq or tap_batch| fare
   drv -->|pay_trip| taxi
+  rider -->|authorize_tap grant| taxi
   taxi -->|debit_for_taxi| fare
   taxi -->|settle_instant| settle
   fare -->|record_operator_accrual| settle

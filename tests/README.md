@@ -36,6 +36,12 @@ The existing scripts cannot run as a headless check from a clean clone:
 
 Do not point `pnpm check:e2e` at a no-op that exits 0. A deterministic Playwright job, with mobile and desktop viewports, screenshots, and a hard fail on console or hydration errors, is `docs/contracts/04-e2e-in-ci.md`.
 
+## Contract 05 pitch kit
+
+`pnpm --filter @kwanpass/clients exec vitest run src/pitch-kit.test.ts` runs the five named contract sensors and seed adapter checks offline; these are also included in `pnpm check` through the clients package. `seed_is_idempotent` uses a fake chain client and proves two calls with the same payment ref submit only once, including with a fresh client wrapper. `demo_script_matches_the_app`, `readme_diagram_matches_the_layout`, `pitch_names_only_the_lead_criteria`, and `submission_checklist_is_the_owners` check the presentation artifacts. The diagram test also rejects directing the anchor's KGHS payment into the gateway: funds go to the FareEngine pool and the gateway watches them.
+
+All five named tests failed before the contract 05 changes: missing seed module, stale demo wording, wrong payment arrow, and missing pitch/submission files. These tests do not exercise passkeys, a live payment, or a browser journey. `scripts/seed-demo.mjs` is optional Testnet preparation; usage and prerequisites are in `docs/DEMO_SCRIPT.md`. It simulates `top_up_ref` before submission and uses the persistent chain ref, not a local receipt cache. No live seed or contract `01` drive was performed for this unit.
+
 ## Testnet round trip
 
 `scripts/demo-onchain.sh` needs `.env.testnet` from `scripts/testnet-setup.sh` or `scripts/export-demo-env.sh`. It checks bus, discounted train, taxi, and withdraw amounts and exits non-zero on a mismatch. It prints transaction hashes. It is not part of `pnpm check`.
