@@ -1741,6 +1741,12 @@ details.fold[open] > summary::after { transform: rotate(-135deg) translate(-2px,
   padding: var(--space-6) 0 var(--space-4);
   border-top: 1px solid var(--line);
 }
+.site-footer-quiet {
+  justify-items: start;
+  margin-top: var(--space-8);
+  padding: var(--space-4) 0;
+  gap: 0;
+}
 .site-footer strong { font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: var(--text-xl); }
 .site-footer p { margin: 6px 0 0; color: var(--muted); }
 .site-footer nav { display: grid; gap: 2px; align-content: start; }

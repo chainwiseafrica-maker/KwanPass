@@ -38,25 +38,22 @@ export function PublicHeader() {
   const asked = new URLSearchParams(search).get("role");
   const driving = pathname === "/start" && (asked === "driver" || (asked !== "rider" && loadOnboarding().role === "driver"));
   const home = pathname === "/";
-  const menuOpen = new URLSearchParams(search).get("menu") === "1";
+  const starting = pathname === "/start";
+  const menuOpen = home && new URLSearchParams(search).get("menu") === "1";
   return (
     <header className="site-header">
       <Brand />
       <nav className="site-nav" aria-label="Public">
-        {home ? (
-          <Link
-            to={menuOpen ? "/" : "/?menu=1"}
-            replace
-            data-testid="cta-menu"
-            aria-expanded={menuOpen}
-            aria-haspopup="dialog"
-          >
-            Menu
-          </Link>
-        ) : (
-          <Link to="/?fares=1">Fares</Link>
-        )}
-        {home || driving ? null : (
+        <Link
+          to={menuOpen ? "/" : "/?menu=1"}
+          replace={home}
+          data-testid="cta-menu"
+          aria-expanded={home ? menuOpen : undefined}
+          aria-haspopup="dialog"
+        >
+          Menu
+        </Link>
+        {home || starting || driving ? null : (
           <Link to="/start?role=rider">Get your card</Link>
         )}
       </nav>
@@ -73,45 +70,11 @@ export function StaffHeader() {
   );
 }
 
-export function StaffFooter() {
+/** Quiet Testnet mark only — secondary paths live in Menu on `/`. */
+export function EnvFooter() {
   return (
-    <footer className="site-footer">
-      <div>
-        <strong>KwanPass</strong>
-        <p>Staff phones start here.</p>
-      </div>
-      <nav aria-label="Footer">
-        <Link to="/">Home</Link>
-      </nav>
-      <div className="footer-meta">
-        <p className="env-pill">Testnet</p>
-      </div>
-    </footer>
-  );
-}
-
-export function PublicFooter() {
-  return (
-    <footer className="site-footer">
-      <div>
-        <strong>KwanPass</strong>
-        <p>One card for buses, trains, and metered taxis in Accra.</p>
-      </div>
-      <div className="footer-groups">
-        <nav aria-label="Riders">
-          <h2>Riders</h2>
-          <Link to="/start?role=rider">I&apos;m a rider</Link>
-          <Link to="/card">Your card</Link>
-        </nav>
-        <nav aria-label="More">
-          <h2>More</h2>
-          <Link to="/?menu=1">Menu</Link>
-          <Link to="/">Home</Link>
-        </nav>
-      </div>
-      <div className="footer-meta">
-        <p className="env-pill">Testnet</p>
-      </div>
+    <footer className="site-footer site-footer-quiet">
+      <p className="env-pill">Testnet</p>
     </footer>
   );
 }
