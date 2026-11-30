@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, CreditCard, Fingerprint, KeyRound, Nfc, ShieldCheck, Smartphone, Wallet } from "lucide-react";
-import { decodeCardTag, explainError, parseCardId, readBalance } from "@kwanpass/clients";
+import { decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
+import { classifyError } from "../human";
 import { bindCard, gatewayEnabled, issueCard, startTopUp, topUpStatus } from "../gateway";
 import { writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
@@ -14,6 +15,7 @@ import { useClients } from "../useClients";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { TestPaymentNote } from "./TestPayment";
+import { PendingTx, StatePanel } from "./StatePanel";
 
 const AMOUNTS = ["20", "50", "100"];
 type TopUpPhase = "idle" | "paying" | "anchor" | "crediting";
@@ -73,7 +75,8 @@ export function OnboardingPage() {
     try {
       await action();
     } catch (error) {
-      setBad(error instanceof Error ? explainError(error) : String(error));
+      const notice = classifyError(error);
+      setBad(notice.text);
     } finally {
       setBusy(null);
     }
@@ -360,7 +363,8 @@ export function OnboardingPage() {
           </section>
         ) : null}
 
-        {bad ? <Banner kind="bad">{bad}</Banner> : null}
+        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the card is credited." /> : null}
+        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
   );

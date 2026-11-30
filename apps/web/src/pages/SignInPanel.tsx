@@ -1,12 +1,8 @@
 import { KeyRound, Wallet } from "lucide-react";
-import { explorerContract } from "@kwanpass/clients/network";
 import type { SignIn } from "../signin";
 import { passkeySupported } from "../passkey-support";
 import { Banner } from "./Shell";
-
-function short(address: string) {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
-}
+import { StatePanel } from "./StatePanel";
 
 /**
  * Sign-in for the Driver and Ops pages. A passkey wallet is the default: the relay pays the
@@ -40,10 +36,7 @@ export function SignInPanel({
             </span>
             <span className="identity-text">
               <strong>{signer.kind === "passkey" ? "Passkey wallet" : "Stellar wallet"}</strong>
-              <a href={explorerContract(signer.address)} target="_blank" rel="noreferrer" data-testid="signer-address" translate="no">
-                {short(signer.address)}
-                <span className="visually-hidden"> (opens Stellar Expert)</span>
-              </a>
+              <span data-testid="signer-address">Signed in</span>
             </span>
           </div>
           <p className="hint">
@@ -66,7 +59,7 @@ export function SignInPanel({
               <>
                 <p className="banner warn toast" role="status">
                   <span className="toast-mark" aria-hidden="true">i</span>
-                  <span>No KwanPass passkey on this device yet. Create one: it takes one confirmation.</span>
+                  <span>No passkey was confirmed. Create one, or try the prompt again. Nothing was charged.</span>
                 </p>
                 <button className="button xl wide" type="button" data-testid="create-passkey" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
                   {busy === "create" ? "Creating your wallet…" : "Create a passkey wallet"}
@@ -93,7 +86,7 @@ export function SignInPanel({
           ) : null}
         </>
       )}
-      {error ? <Banner kind="bad">{error}</Banner> : null}
+      {error ? <StatePanel kind={auth.failure ?? "other"} text={error} /> : null}
     </section>
   );
 }

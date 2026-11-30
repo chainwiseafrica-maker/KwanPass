@@ -37,9 +37,6 @@ export function WalletPage() {
   const [refund, setRefund] = useState("");
   const [recovery, setRecovery] = useState("");
   const nfcAbort = useRef<AbortController | null>(null);
-  const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("preview") : null;
-  const previewBlocked = preview === "recovery-blocked";
-  const previewOpen = preview === "recovery" || previewBlocked;
 
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
   let card: bigint | null = null;
@@ -50,21 +47,11 @@ export function WalletPage() {
   }
 
   useEffect(() => {
-    if (!clients || !ready || previewOpen) return;
+    if (!clients || !ready) return;
     void restorePasskeyWallet(clients).then(setWallet);
-  }, [clients, ready, previewOpen]);
-
-  useEffect(() => {
-    if (!previewOpen) return;
-    const owner = "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED";
-    setWallet(owner);
-    setCardText("9001");
-    setRecovery(previewBlocked ? "GD2NU6QJXVPPODWKZBEWLNM4AFAD7DDKSXEOUYWCJVXLZLY4FQBVYSAX" : "");
-    setState({ balance: 42_500_000n, owner, blocked: previewBlocked });
-  }, [previewOpen, previewBlocked]);
+  }, [clients, ready]);
 
   async function refresh() {
-    if (previewOpen) return;
     if (!clients || card === null) return;
     try {
       const [balance, owner, blocked] = await Promise.all([
@@ -80,11 +67,11 @@ export function WalletPage() {
 
   useEffect(() => {
     void refresh();
-    if (!previewOpen && card !== null) {
+    if (card !== null) {
       localStorage.setItem(CARD_KEY, card.toString());
       writeDemoCard(card.toString());
     }
-  }, [clients, cardText, previewOpen]);
+  }, [clients, cardText]);
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {
     setBusy(label);

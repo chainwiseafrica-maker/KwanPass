@@ -138,12 +138,11 @@ export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, re
     <section className="panel stack" aria-labelledby="nfc-title" data-testid="nfc-panel">
       <h2 id="nfc-title">Tap with this phone</h2>
       <p className="hint">
-        This phone signs taps with its own device key and pays no network fee: the KwanPass relay sponsors it.
-        {device ? <> Device <code>{device.address.slice(0, 6)}…{device.address.slice(-4)}</code>.</> : null}
+        This phone signs taps with its own device key. The device key is on the setup screen. The relay pays the fee.
       </p>
       {registered === "no" && device ? (
         <Banner kind="warn">
-          This phone isn&apos;t a registered validator yet. Use Register this phone at the top of this page, then NFC and taps switch on.
+          This phone isn&apos;t registered yet. Set it up once, then NFC and taps switch on.
         </Banner>
       ) : null}
       {nfcSupported() ? (

@@ -32,7 +32,8 @@ describe("SignInPanel", () => {
     const address = "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED";
     const passkey = renderToStaticMarkup(<SignInPanel auth={auth({ signer: { kind: "passkey", address } })} title="t" who="driver" passkeyName="d" />);
     expect(passkey).toContain("Passkey wallet");
-    expect(passkey).toContain("CCVR…TPED");
+    expect(passkey).toContain("Signed in");
+    expect(passkey).not.toContain(address);
     expect(passkey).toContain("KwanPass pays the network fee");
     const wallet = renderToStaticMarkup(<SignInPanel auth={auth({ signer: { kind: "wallet", address } })} title="t" who="operator" passkeyName="d" />);
     expect(wallet).toContain("pays the fee in XLM");

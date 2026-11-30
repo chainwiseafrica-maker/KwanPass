@@ -25,6 +25,7 @@ import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
 import { Link, useLocation } from "react-router-dom";
 import { TestPaymentNote } from "./TestPayment";
+import { PendingTx } from "./StatePanel";
 
 const amounts = ["20", "50", "100"];
 
@@ -344,6 +345,7 @@ export function CommuterPage() {
               {busy ? "Starting…" : phase === "pending" ? "Waiting for payment…" : `Add GHS ${ghs}`}
             </button>
             <TestPaymentNote />
+            {phase === "pending" ? <PendingTx text="The payment is open. The balance updates when it clears. Nothing is charged twice." /> : null}
             {phase === "pending" ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
             {phase === "pending" && checkout ? (
               <a href={checkout} target="_blank" rel="noreferrer">Reopen the payment window</a>
