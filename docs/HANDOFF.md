@@ -2,7 +2,7 @@
 
 You have this repo and nothing else. Do not ask the owner to resend a document. Testnet only. Never commit a secret, a secret key, or an `.env` file.
 
-`main` on 29 Nov 2026 was `0eda6ba`. The product behaviour lives in the code and `README.md`. `PLAN.md` is the 28 Nov schedule: use §5 for the cut-lines and §7 for the submission checklist. §6 still lists fare entry points that `3d9f8f1` removed. `docs/ACCEPTANCE.md`, `docs/DEMO_SCRIPT.md`, `docs/SECURITY.md`, `docs/DECISIONS.md`, `docs/TESTNET.md`, and `docs/HOSTING.md` carry a stale banner. Do not implement from them.
+`main` on 29 Nov 2026 was `0eda6ba`. The product behaviour lives in the code and `README.md`. `PLAN.md` is the 28 Nov schedule: use §5 for the cut-lines and §7 for the submission checklist. §6 matches the current entry points after unit 03. Prefer `docs/architecture.md` and the rewritten acceptance, demo, security, decisions, testnet, and hosting pages over anything under `docs/archive/`.
 
 ## First 10 minutes
 

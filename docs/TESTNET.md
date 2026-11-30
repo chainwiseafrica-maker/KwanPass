@@ -1,6 +1,6 @@
-> **Stale.** See docs/HANDOFF.md and README.md; rewrite tracked in docs/contracts/03-docs-truth.md.
-
 # Testnet record
+
+Historical wave notes below. Live contract ids and the current flow are in the README and `docs/architecture.md`. Top-up is SEP-24 + `top_up_ref` through the gateway watcher; taps use `tap_seq` / `tap_batch`.
 
 The app and `packages/kwanpass-clients` point at the 29 Nov 2026 deployment below. Earlier sections are previous runs. Their signing seeds were not kept, so they are not reused.
 
@@ -185,11 +185,11 @@ The canonical wasm is not source-verified on Stellar Expert (`validation.status`
 | 1009 | `6cfe4ea8645bc7573c95e3e3bd9188d08d5837b67c268cc35790d6e7538cc055` |
 | 1010 | `3bec17c6d12319dc21640b38b5ebebdf8fd56bf06a17056bf6e0a61720201187` |
 
-## Wave 4 — sandbox top-up and cash-out
+## Wave 4 — historical sandbox top-up and cash-out
 
-SEP-24 on `https://testanchor.stellar.org/sep24` enables SRT, USDC, and native XLM only. It does not custody KGHS, so the pitch path is the sandbox. `ANCHOR_SEP24_URL` stays empty. A licensed EMI would replace that page and call the same webhook. See `docs/DECISIONS.md`.
+SEP-24 on `https://testanchor.stellar.org/sep24` enables SRT, USDC, and native XLM only. It does not custody KGHS. The live pitch path is the KwanPass anchor with Paystack test mode and the gateway watcher calling `top_up_ref`. The hashes below are from the removed v1 payment API rehearsal and stay as history.
 
-Card 1004 through `services/api`. Sandbox MoMo approval signed the webhook, `FareEngine::top_up` added 20 KGHS (balance 200 to 220), and three replays of that `payment_ref` left the balance unchanged. A webhook with a bad signature returned 401. A 3.2 km / 4 min taxi then a driver cash-out withdrew 21.06 KGHS. A bus tap then an operator cash-out withdrew 4.875 KGHS.
+Card 1004 through the removed v1 payment API. A labelled sandbox MoMo approval signed a webhook, FareEngine credited 20 KGHS once for that payment ref (balance 200 to 220), and three replays left the balance unchanged. A webhook with a bad signature returned 401. A 3.2 km / 4 min taxi then a driver cash-out withdrew 21.06 KGHS. A bus tap then an operator cash-out withdrew 4.875 KGHS.
 
 | Step | Hash |
 |---|---|

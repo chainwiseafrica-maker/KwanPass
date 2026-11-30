@@ -13,8 +13,9 @@ Run from the repo root after `pnpm install --frozen-lockfile`.
 | Unit | `pnpm -r test` | Vitest in those four packages | A TypeScript test failed. |
 | Lint | `pnpm --dir apps/web exec eslint src` | `apps/web/src` | ESLint failed. Gateway, anchor, and clients have no eslint config, so they are not linted. |
 | Build | `pnpm -r build` | Vite production build of the PWA. The other three packages' `build` script is `tsc --noEmit` again. | The bundle did not build. |
+| Docs | `node scripts/check-docs.mjs` | `README.md`, `PLAN.md`, and `docs/**/*.md` outside archive/contracts/harness-log | A removed payment-service or entry-point string reappeared, or `docs/SECURITY.md` lost `upgrade is admin-only`. |
 
-`make check` runs `pnpm check`.
+`make check` runs `pnpm check`, which ends with the docs check.
 
 `cargo test` rewrites `contracts/fare_engine/test_snapshots/` when an `Env` drops. The Soroban SDK writes the file. The tests do not compare it. On 29 Nov 2026 a clean run changed sequence numbers in that JSON and still passed. Restore with `git checkout -- contracts`. Commit a snapshot only when the contract behaviour changed on purpose.
 

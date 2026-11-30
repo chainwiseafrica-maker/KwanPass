@@ -10,7 +10,7 @@ Read `PROGRESS.md` first. Update it last.
 
 ## Check
 
-`pnpm check` fails fast, in order: `cargo fmt --all --check`, `cargo test --workspace`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm --dir apps/web exec eslint src`, `pnpm -r build`. `make check` calls it. The contracts job in `.github/workflows/ci.yml` also runs `stellar contract build` and rejects a wasm over 128 KiB. `pnpm check:e2e` is separate and exits 1. See `tests/README.md`.
+`pnpm check` fails fast, in order: `cargo fmt --all --check`, `cargo test --workspace`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm --dir apps/web exec eslint src`, `pnpm -r build`, `node scripts/check-docs.mjs`. `make check` calls it. The contracts job in `.github/workflows/ci.yml` also runs `stellar contract build` and rejects a wasm over 128 KiB. `pnpm check:e2e` is separate and exits 1. See `tests/README.md`.
 
 ## Read next
 
