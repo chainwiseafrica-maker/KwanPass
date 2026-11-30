@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
+  ECONOMICS,
   MAX_BATCH,
   TAP_STATUS,
   applyBatchResults,
@@ -14,6 +16,7 @@ import {
   nextClientSeq,
   parseCardId,
   presentationOf,
+  quoteTrainFare,
   parseLedgerTime,
   readCardBlocked,
   readCfg,
@@ -73,6 +76,7 @@ interface Receipt {
 }
 
 export function ValidatorPage() {
+  const setup = useLocation().pathname.endsWith("/setup");
   const { clients, error: configError } = useClients();
   // Default: this phone signs with its own device key and the relay pays fees. Connecting a wallet switches to it.
   const [useDevice, setUseDevice] = useState(true);
@@ -82,7 +86,8 @@ export function ValidatorPage() {
   const [km, setKm] = useState("3");
   const [cardText, setCardText] = useState(readDemoCard);
   const [presented, setPresented] = useState(false);
-  const [demoMode, setDemoMode] = useState(false);
+  const [busFare, setBusFare] = useState<bigint>(ECONOMICS.busFare);
+  const [trainFare, setTrainFare] = useState<bigint>(ECONOMICS.trainFare);
   const [cacheText, setCacheText] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -134,6 +139,16 @@ export function ValidatorPage() {
   }
 
   const needsRegistration = useDevice && devStatus !== null && !devStatus.ready;
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    readCfg(clients).then((cfg) => {
+      if (stop) return;
+      setBusFare(cfg.bus_fare);
+      setTrainFare(cfg.train_fare);
+    }).catch(() => undefined);
+    return () => { stop = true; };
+  }, [clients]);
 
   const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
   const effectiveOffline = offlineToggle || !browserOnline;
@@ -238,7 +253,7 @@ export function ValidatorPage() {
       }
     })();
     if (!own || own === "1001") {
-      setReceipt({ ok: false, error: "Create a card on Get your card first. Demo mode does not charge the public card." });
+      setReceipt({ ok: false, error: "Create a card on Get your card first." });
       return;
     }
     setCardText(own);
@@ -342,7 +357,7 @@ export function ValidatorPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      if (!presented) throw new Error("Present the card with NFC, its QR, or Testnet demo mode. A typed number is not charged.");
+      if (!presented) throw new Error("Present the card with NFC or its QR. A typed number is not charged.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const kilometres = Number(km);
@@ -490,8 +505,9 @@ export function ValidatorPage() {
 
   return (
     <Shell
+      crumbs={false}
       role="Validator"
-      title={mode === 1 ? "Bus tap" : "Train tap"}
+      title={setup ? "Set up this phone" : mode === 1 ? "Bus tap" : "Train tap"}
       lede="Charge a bus or train fare. If the signal drops, this phone holds the tap and sends the batch when the network returns."
       actions={
         <button className="icon-button" type="button" aria-pressed={sound} aria-label={sound ? "Turn tap sound off" : "Turn tap sound on"} onClick={toggleSound}>
@@ -508,21 +524,23 @@ export function ValidatorPage() {
               {browserOnline ? "" : " · browser has no network"}
             </p>
           </div>
-          {needsRegistration && devStatus ? (
+          {setup ? (
             <section className="panel stack" aria-labelledby="reg-title" data-testid="register-panel">
-              <h2 id="reg-title">This phone isn&apos;t a registered validator yet</h2>
+              <h2 id="reg-title">Set up this phone</h2>
               <p>
-                {devStatus.registered && !devStatus.active
-                  ? "An operator switched this phone off. Ask them to turn it back on in the ops desk."
-                  : devStatus.registered
-                    ? "This phone is registered, but its device account isn't set up on Stellar yet, so it can't sign taps."
-                    : "A validator is a phone the operator trusts to charge fares. Register this phone once and it can start taking taps."}
+                {!devStatus
+                  ? "Checking whether this phone can charge taps."
+                  : devStatus.registered && !devStatus.active
+                    ? "An operator switched this phone off. Ask them to turn it back on from Cards."
+                    : devStatus.registered
+                      ? "This phone is registered, but its device account is not ready to sign taps yet."
+                      : "Register this phone once. After that it can charge taps."}
               </p>
               <p className="hint">
                 Device key{" "}
                 <code translate="no" data-testid="device-address">{device ? `${device.address.slice(0, 6)}…${device.address.slice(-6)}` : "…"}</code>
               </p>
-              {devStatus.enrolmentOpen && !(devStatus.registered && !devStatus.active) ? (
+              {devStatus?.enrolmentOpen && !(devStatus.registered && !devStatus.active) ? (
                 <button className="button xl wide" type="button" data-testid="register-phone" disabled={enrolBusy} onClick={() => void registerPhone()}>
                   {enrolBusy ? "Registering this phone…" : "Register this phone"}
                 </button>
@@ -540,19 +558,30 @@ export function ValidatorPage() {
               )}
               {enrolBusy ? <p className="banner ok" role="status">Registering on Stellar Testnet. This takes about 10 seconds.</p> : null}
               {enrolError ? <p className="banner bad" role="alert">{enrolError}</p> : null}
+              <Link to="/validator">Back to Charge</Link>
             </section>
-          ) : null}
+          ) : (
+            <>
+          <div className="enrol-slot" data-testid="enrol-slot">
+            {devStatus === null ? (
+              <span className="skeleton-line" />
+            ) : needsRegistration ? (
+              <Link to="/validator/setup">Set up this phone</Link>
+            ) : (
+              <span className="hint">Ready to charge.</span>
+            )}
+          </div>
           <div className="segment big" role="group" aria-label="Mode">
             <button type="button" data-testid="mode-bus" aria-pressed={mode === 1} onClick={() => setMode(1)}>
               <Glyph kind="bus" />
-              <span>Bus<small>GHS 5.00</small></span>
+              <span>Bus<small>{formatMoney(busFare)}</small></span>
             </button>
             <button type="button" data-testid="mode-train" aria-pressed={mode === 2} onClick={() => setMode(2)}>
               <Glyph kind="train" />
-              <span>Train<small>GHS 8.00</small></span>
+              <span>Train<small>{formatMoney(trainFare)}</small></span>
             </button>
           </div>
-          <p className="hint">A train within an hour of a bus on this card is GHS 4.00.</p>
+          <p className="hint fare-hint">A train within an hour of a bus on this card is {formatMoney(quoteTrainFare(trainFare, ECONOMICS.discountBps, true))}.</p>
           <label>
             Card number
             <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
@@ -560,25 +589,20 @@ export function ValidatorPage() {
           <div className="action-bar">
             <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="tap-submit" disabled={busy || !presented || (needsRegistration && !effectiveOffline)} onClick={() => { primeAudio(); void tap(); }}>
               {busy
-                    ? (chargingSlow ? "Waking the network…" : "Tap sent…")
+                    ? (chargingSlow ? "Sending the tap…" : "Tap sent…")
                     : effectiveOffline
                       ? "Queue tap"
                       : "Charge tap"}
             </button>
           </div>
           {busy && !receipt ? <p className="banner ok" role="status">Tap sent. Waiting for confirmation.</p> : null}
-          <label className="check">
-            <input data-testid="testnet-demo" type="checkbox" checked={demoMode} onChange={(event) => setDemoMode(event.target.checked)} />
-            Testnet demo mode
-          </label>
-          {demoMode ? (
-            <div className="panel stack">
-              <p className="hint">Presents the card this browser already created. It does not open on the public card and it does not charge a number you type.</p>
-              <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
-                Present the card on this browser
-              </button>
-            </div>
-          ) : null}
+          <button className="link-button" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
+            Use the card on this phone
+          </button>
+            </>
+          )}
+          {!setup ? (
+            <>
           <label className="check">
             <input
               data-testid="offline-toggle"
@@ -596,6 +620,8 @@ export function ValidatorPage() {
             </label>
             <p className="hint">Kilometres are stored on the tap. Bus and train fares stay flat.</p>
           </details>
+            </>
+          ) : null}
           {receipt ? (
             <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
               <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">

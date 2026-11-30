@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   ECONOMICS,
   MAX_HISTORY_DAYS,
@@ -44,6 +45,7 @@ export function wholeInput(raw: string, max: number): number {
 }
 
 export function DriverPage() {
+  const payout = useLocation().pathname.endsWith("/payout");
   const { clients, error: configError } = useClients();
   const auth = useSignIn(clients, "driver");
   const address = auth.signer?.address ?? null;
@@ -54,7 +56,6 @@ export function DriverPage() {
   const [quote, setQuote] = useState<bigint | null>(null);
   const [cardText, setCardText] = useState(readDemoCard);
   const [presented, setPresented] = useState(false);
-  const [demoMode, setDemoMode] = useState(false);
   const [pending, setPending] = useState<bigint | null>(null);
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +102,7 @@ export function DriverPage() {
         }
         last = sample;
       },
-      () => setBad("Location is off, so waiting time stays at zero. Set the distance below, or use a 3.2 km trip."),
+      () => setBad("Location is off, so waiting time stays at zero. Set the distance under Meter controls."),
       { enableHighAccuracy: true, maximumAge: 1000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
@@ -143,13 +144,6 @@ export function DriverPage() {
     return () => window.removeEventListener(DEMO_CARD_EVENT, onCard);
   }, []);
 
-  function simulate() {
-    setRunning(false);
-    totals.current = { distanceMetres: 3200, waitSeconds: 240 };
-    setMetres(3200);
-    setWaitSecs(240);
-  }
-
   function applyScan(value: string) {
     const found = presentationOf(value);
     if (!found) {
@@ -171,7 +165,7 @@ export function DriverPage() {
       }
     })();
     if (!own || own === "1001") {
-      setBad("Create a card on Get your card first. Demo mode does not charge the public card.");
+      setBad("Create a card on Get your card first.");
       return;
     }
     setCardText(own);
@@ -242,11 +236,16 @@ export function DriverPage() {
 
   return (
     <Shell
+      crumbs={false}
       role="Driver"
-      title="Taxi meter"
-      lede="The meter prices the trip. Ending it charges the card and pays the driver in the same transaction."
+      title={payout ? "Payout" : "Taxi meter"}
+      lede={payout ? "What this driver is owed, and a way to withdraw it." : "The meter prices the trip. Ending it charges the card and pays the driver in the same transaction."}
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      {!payout && !address ? (
+        <SignInPanel auth={auth} title="Driver sign-in" who="driver" passkeyName="KwanPass driver" />
+      ) : null}
+      {!payout && address ? (
       <div className="split-2 mode-taxi">
         <div className="stack">
           <section className={`lcd${running ? " is-running" : ""}`} aria-label="Taxi meter">
@@ -270,17 +269,8 @@ export function DriverPage() {
               <p className="hint">{quote === null ? "Showing the on-device fare while the network answers." : "Live fare from the network."}</p>
             </div>
           </section>
-          {idleMeter ? <p className="hint">The meter is idle, so Charge is off. Start a trip, or set a 3.2 km ride.</p> : null}
-          <p className="hint">The fare comes off the card in full. The GHS 20 cap is for bus and train only.</p>
-          <label className="check">
-            <input data-testid="testnet-demo" type="checkbox" checked={demoMode} onChange={(event) => setDemoMode(event.target.checked)} />
-            Testnet demo mode
-          </label>
-          {demoMode ? (
-            <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
-              Present the card on this browser
-            </button>
-          ) : null}
+          {idleMeter ? <p className="hint">The meter is idle, so Charge is off. Start a trip, or type the metres under Meter controls.</p> : null}
+          <p className="hint">The fare comes off the card in full. The daily cap is for bus and train only.</p>
           <label>
             Card number
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
@@ -288,15 +278,14 @@ export function DriverPage() {
           <div className="action-bar">
             {address ? (
               <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter || !presented} onClick={pay}>
-                {busy ? (chargingSlow ? "Waking the network…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
+                {busy ? (chargingSlow ? "Sending the charge…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
               </button>
             ) : (
               <a className="button xl wide" href="#signin-driver" data-testid="pay-signin">Sign in to charge {formatMoney(quoted)}</a>
             )}
-            <button className="button secondary wide" type="button" data-testid="simulate" onClick={simulate}>
-              3.2 km · 4 min wait
-            </button>
           </div>
+          <button className="link-button" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
+          <p><Link to="/driver/payout">Payout</Link></p>
           {busy && !payNote ? <p className="banner ok" role="status">Charge sent. Waiting for confirmation.</p> : null}
           {payNote ? (
             <SheetFrame open={paySheet} onClose={() => setPaySheet(false)} labelledBy="pay-result-title">
@@ -349,8 +338,11 @@ export function DriverPage() {
             <Scanner onResult={applyScan} />
           </details>
         </div>
+      </div>
+      ) : null}
+      {payout ? (
         <div className="stack">
-          <SignInPanel auth={auth} title={address ? "Driver" : "Driver sign-in"} who="driver" passkeyName="KwanPass driver" />
+          <SignInPanel auth={auth} title={address ? "Driver" : "Driver sign-in"} who="driver" passkeyName="KwanPass driver" allowWallet />
           <section className="panel stack">
             <h2>Earnings</h2>
             {address ? <EarningsChart rows={earnings} /> : <p className="hint" data-testid="earnings-signed-out">Sign in to see what you earned in the last 7 days. Earnings are read from the settlement contract for your wallet.</p>}
@@ -387,7 +379,7 @@ export function DriverPage() {
             </p>
           </section>
         </div>
-      </div>
+      ) : null}
     </Shell>
   );
 }

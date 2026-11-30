@@ -9,7 +9,6 @@ import {
   readSplit,
   readTariff,
   readValidator,
-  submitBlock,
   submitRegisterValidator,
   submitSetCfg,
   submitSetSplit,
@@ -26,6 +25,8 @@ interface Props {
   demo: boolean;
   address: string | null;
   onDone: () => void;
+  /** Settings live on System. Withdraw lives on Settlement. Card block does not. */
+  focus?: "settings" | "withdraw";
 }
 
 type Notice = { ok: boolean; text: string; hash?: string } | null;
@@ -40,7 +41,7 @@ function whole(value: string, label: string): number {
   return parsed;
 }
 
-export function OpsAdmin({ clients, demo, address, onDone }: Props) {
+export function OpsAdmin({ clients, demo, address, onDone, focus = "settings" }: Props) {
   const accounts = clients.config.accounts;
   const [bus, setBus] = useState("5.00");
   const [train, setTrain] = useState("8.00");
@@ -58,7 +59,6 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
   const [driverBps, setDriverBps] = useState(String(BUS_SPLIT.driverBps));
   const [unionBps, setUnionBps] = useState(String(BUS_SPLIT.unionBps));
   const [platformBps, setPlatformBps] = useState(String(BUS_SPLIT.platformBps));
-  const [card, setCard] = useState("1001");
   const [operatorPending, setOperatorPending] = useState(0n);
   const [review, setReview] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -171,15 +171,6 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
       }, "settlement");
       return;
     }
-    if (review === "block" || review === "unblock") {
-      const blocked = review === "block";
-      await run(async () => {
-        if (demo) publicDemoBlocked();
-        const sent = await submitBlock(clients, adminSigner(), BigInt(card), blocked);
-        return sent.hash;
-      });
-      return;
-    }
     if (review === "withdraw") {
       await run(async () => {
         if (demo) {
@@ -214,6 +205,7 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
       <p className="lock-note">Each change is signed by the operator wallet.</p>
       <div className="ops-admin-grid">
 
+      {focus === "settings" ? <>
       <details className="fold">
         <summary>Fares and cap</summary>
         <p className="hint" data-testid="cfg-now">On chain: bus {bus} · train {train} · cap {cap} · discount {discount}% · window {windowMin} min</p>
@@ -258,21 +250,13 @@ export function OpsAdmin({ clients, demo, address, onDone }: Props) {
         </div>
         <button className="button secondary" type="button" disabled={busy} onClick={() => setReview("split")}>Review split</button>
       </details>
+      </> : null}
 
-      <details className="fold">
-        <summary>Card block</summary>
-        <label>Card number<input value={card} onChange={(event) => setCard(event.target.value)} /></label>
-        <div className="row">
-          <button className="button danger grow" type="button" disabled={busy} onClick={() => setReview("block")}>Review block</button>
-          <button className="button secondary grow" type="button" disabled={busy} onClick={() => setReview("unblock")}>Review unblock</button>
-        </div>
-      </details>
-
-      <details className="fold">
+      {focus === "withdraw" ? <details className="fold">
         <summary>Operator withdraw</summary>
         <p className="hint" data-testid="ops-withdraw-pending">Pending {formatGhs(operatorPending)} GHS. On-chain withdraw needs the operator wallet.</p>
         <button className="button" type="button" data-testid="ops-withdraw" disabled={busy} onClick={() => setReview("withdraw")}>Review withdraw</button>
-      </details>
+      </details> : null}
       </div>
     </div>
   );

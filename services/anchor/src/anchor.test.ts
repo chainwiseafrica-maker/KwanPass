@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { WITHDRAW_OFF, type Treasury } from "./cash.js";
 import { settle, toPesewas, EXPIRY_GRACE_SECONDS, type DepositDeps } from "./deposits.js";
-import { SubmitRejected, horizonPayer, raiseTerminalSubmit, type Lookup, type Payer, type PreparedPayment } from "./stellar.js";
+import { SubmitRejected, codesFromResultXdr, horizonPayer, paymentFailureMessage, raiseTerminalSubmit, type Lookup, type Payer, type PreparedPayment } from "./stellar.js";
 import { Account, Asset, Keypair, Networks } from "@stellar/stellar-sdk";
 import { hasAudience, signJwt, verifyJwt } from "./jwt.js";
 import { Paystack, verifyPaystackSignature } from "./paystack.js";
@@ -148,6 +148,79 @@ describe("exactly-once KGHS payment when Horizon gives no reply", () => {
     expect(net.envelopes()).toBe(2);
     expect(paid()).toBe(1);
   });
+  it("an underfunded submit is permanent: the result codes are logged and a second poll does not pay again", async () => {
+    const net = fakeNetwork();
+    const { d, calls } = deps({ status: "success", amount: 1000 }, net);
+    const logs: { event: string; data: Record<string, unknown> }[] = [];
+    d.log = (event, data) => logs.push({ event, data });
+    let submits = 0;
+    net.payer.submit = async () => {
+      submits += 1;
+      const err = new Error("Transaction submission failed. Server responded: 400 Bad Request");
+      Object.assign(err, { response: { data: { extras: { result_codes: { transaction: "tx_failed", operations: ["op_underfunded"] } } } } });
+      throw err;
+    };
+    d.store.insert({ reference: "kpa_a3f854c77d47_0a4316804f4f", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const first = await settle(d, "kpa_a3f854c77d47_0a4316804f4f");
+    expect(first?.state).toBe("failed");
+    expect(first?.detail).toMatch(/op_underfunded/);
+    expect(first?.detail).toMatch(/float is empty/);
+    expect(first?.detail).toMatch(/kpa_a3f854c77d47_0a4316804f4f/);
+    expect(logs.some((row) => row.event === "payment_submit_unknown" && JSON.stringify(row.data).includes("op_underfunded"))).toBe(true);
+    expect(calls.filter((c) => c === "notify_transaction_error")).toHaveLength(1);
+    const second = await settle(d, "kpa_a3f854c77d47_0a4316804f4f");
+    expect(second?.state).toBe("failed");
+    expect(submits).toBe(1);
+    expect(net.paidOut()).toBe(0);
+  });
+
+  it("a recorded underfunded result does not build another envelope", async () => {
+    const net = fakeNetwork();
+    const { d, calls } = deps({ status: "success", amount: 2000 }, net);
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "20.00", method: "card" });
+    d.store.transition("r", ["awaiting_payment"], "paid");
+    const env = await net.payer.prepare({ destination: "GPOOL", amount: "20.00" });
+    d.store.savePayment("r", env);
+    let prepares = 0;
+    const orig = net.payer.prepare.bind(net.payer);
+    net.payer.prepare = async (input) => {
+      prepares += 1;
+      return orig(input);
+    };
+    net.payer.lookup = async () => "failed";
+    net.payer.failureCodes = async () => ({ transaction: "tx_failed", operations: ["op_underfunded"] });
+    const row = await settle(d, "r");
+    expect(row?.state).toBe("failed");
+    expect(row?.detail).toMatch(/tx_failed\/op_underfunded/);
+    expect(prepares).toBe(0);
+    expect(calls.filter((c) => c === "notify_transaction_error")).toHaveLength(1);
+  });
+
+  it("pays the Paystack-verified amount when the platform amount_out has changed", async () => {
+    const net = fakeNetwork();
+    const { d } = deps({ status: "success", amount: 1000 }, net);
+    const amounts: string[] = [];
+    const orig = net.payer.prepare.bind(net.payer);
+    net.payer.prepare = async (input) => {
+      amounts.push(input.amount);
+      return orig(input);
+    };
+    (d.platform as { getTransaction: DepositDeps["platform"]["getTransaction"] }).getTransaction = async () => ({
+      id: "t1",
+      sep: "24",
+      kind: "deposit",
+      status: "pending_anchor",
+      destination_account: "GPOOL",
+      memo: "7092083",
+      memo_type: "id",
+      amount_out: { amount: "20.00", asset: "x" },
+    });
+    d.store.insert({ reference: "r", transaction_id: "t1", amount: "10.00", method: "momo" });
+    const row = await settle(d, "r");
+    expect(row?.state).toBe("completed");
+    expect(amounts).toEqual(["10.00"]);
+  });
+
   it("a crashed worker's stale 'sending' row resumes from its saved envelope", async () => {
     const net = fakeNetwork();
     const { d, paid } = deps({ status: "success", amount: 1000 }, net);
@@ -163,6 +236,19 @@ describe("exactly-once KGHS payment when Horizon gives no reply", () => {
     expect(after?.state).toBe("completed");
     expect(after?.stellar_tx).toBe(env.hash);
     expect(paid()).toBe(1);
+  });
+});
+
+describe("Horizon result codes", () => {
+  it("decodes the live underfunded result and writes a human message", () => {
+    // Result XDR of 32b36837f0c13b26… (ledger 5995210): tx_failed / payment underfunded.
+    const codes = codesFromResultXdr("AAAAAAAAAGT/////AAAAAQAAAAAAAAAB/////gAAAAA=");
+    expect(codes).toEqual({ transaction: "tx_failed", operations: ["op_underfunded"] });
+    const message = paymentFailureMessage(codes, "kpa_a3f854c77d47_0a4316804f4f");
+    expect(message).toMatch(/float is empty/);
+    expect(message).toMatch(/tx_failed\/op_underfunded/);
+    expect(paymentFailureMessage({ transaction: "tx_bad_seq", operations: [] }, "r")).toBeNull();
+    expect(paymentFailureMessage({ transaction: "tx_too_late", operations: [] }, "r")).toBeNull();
   });
 });
 
@@ -266,6 +352,45 @@ describe("SEP-24 interactive page", () => {
     const { PAGE_JS } = await import("./page-script.js");
     expect(() => new Function(PAGE_JS)).not.toThrow();
     expect(PAGE_JS).not.toContain("`");
+  });
+
+  it("a refresh during pending_anchor shows the timeline and the support reference", async () => {
+    const { createAnchorServer } = await import("./server.js");
+    const { signJwt } = await import("./jwt.js");
+    const baseDeps = deps({ status: "ongoing", amount: 0 }).d;
+    baseDeps.store.insert({ reference: "kpa_a3f854c77d47_0a4316804f4f", transaction_id: "t1", amount: "10.00", method: "momo" });
+    baseDeps.store.transition("kpa_a3f854c77d47_0a4316804f4f", ["awaiting_payment"], "paid");
+    const server = createAnchorServer({
+      ...baseDeps,
+      platform: {
+        getTransaction: async () => ({ id: "t1", sep: "24", kind: "deposit", status: "pending_anchor", memo: "7092083", memo_type: "id", amount_in: { amount: "10.00", asset: "x" } }),
+        rpc: async () => ({}),
+      } as never,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+      explorerBase: "https://stellar.expert/explorer/testnet",
+      networkLabel: "Testnet",
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const token = signJwt(SECRET, { aud: "sep24_interactive", jti: "t1" }, 60);
+    try {
+      const res = await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`);
+      const html = await res.text();
+      expect(res.status).toBe(200);
+      expect(html).not.toContain("This top-up is pending_anchor");
+      expect(html).not.toContain("Already started");
+      expect(html).toContain("KGHS sent on Stellar");
+      expect(html).toContain("taking longer than usual");
+      expect(html).toContain("kpa_a3f854c77d47_0a4316804f4f");
+      expect(html).toContain("7092083");
+    } finally {
+      server.close();
+    }
   });
 
   it("the return page from Paystack's card checkout shows the card and amount again", async () => {

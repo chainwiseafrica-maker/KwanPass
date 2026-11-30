@@ -95,8 +95,17 @@ function stage(state,extra){
     setStep("approve","active",base+(extra?" "+extra:""));
     setStep("paid","todo");setStep("sent","todo");setStep("credited","todo");live("Waiting for you to approve the payment.");
   }else if(state==="paid"||state==="sending"){
-    setStep("approve","done");setStep("paid","done");setStep("sent","active","Sending KGHS to your card on Stellar…");setStep("credited","todo");live("Payment received. Sending KGHS on Stellar.");
+    setStep("approve","done");setStep("paid","done");
+    if(!document.querySelector('[data-step="sent"][data-s="slow"]')) setStep("sent","active","Sending KGHS to your card on Stellar…");
+    setStep("credited","todo");
+    if(document.querySelector('[data-step="sent"][data-s="slow"]')) live("This is taking longer than usual.");
+    else live("Payment received. Sending KGHS on Stellar.");
   }
+}
+function markSlow(ref){
+  var who=ref||"this top-up";
+  setStep("sent","slow","This is taking longer than usual. You can leave this window open, or reopen it from KwanPass. Support reference "+who+".");
+  live("This is taking longer than usual. Support reference "+who+".");
 }
 function copy(text){
   if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text);
@@ -141,10 +150,11 @@ async function poll(){
       if(j.state==="completed"&&j.stellar_tx){complete(j.stellar_tx);return}
       if(j.state==="failed"){fail(friendly(j.detail));return}
       stage(j.state,j.hint||"");
-    }catch(e){if(++misses>5){fail("We lost the connection. Your payment, if made, is safe: reopen the top-up from KwanPass to see it.");return}}
+      if(i>=24 && (j.state==="paid"||j.state==="sending")) markSlow(reference||"");
+    }catch(e){if(++misses>5){fail("We lost the connection. Your payment, if made, is safe: reopen the top-up from KwanPass to see it. Support reference "+(reference||"")+".");return}}
     await new Promise(function(r){setTimeout(r,2500)});
   }
-  if(!finished){live("Still waiting.");setStep("approve","active","Still waiting. You can keep this window open, or return to KwanPass: your card is credited automatically once the payment lands.")}
+  if(!finished) markSlow(reference||"");
 }
 
 $("form").addEventListener("submit",async function(e){
@@ -192,6 +202,16 @@ $("close").addEventListener("click",function(){window.close();setTimeout(functio
 
 refreshSummary();selectMethod("momo");
 if($("phone").value)$("phone").dispatchEvent(new Event("input"));
-if(reference){method="card";setStep("approve","active",null,"Pay on Paystack checkout");progressUI(true);$("recap-amt").textContent=cfg.amount?"GHS "+money(cfg.amount):"";$("recap-how").textContent="Card via Paystack";stage("awaiting_payment");poll()}
+if(cfg.watch){
+  reference=cfg.watch.reference||reference;
+  progressUI(true);
+  if(!isNaN(amt())) $("recap-amt").textContent="GHS "+money(amt());
+  $("recap-how").textContent="Paystack";
+  $("recap").hidden=false;
+  if(cfg.watch.state==="completed"&&cfg.watch.stellar_tx) complete(cfg.watch.stellar_tx);
+  else if(cfg.watch.state==="failed") fail(friendly(cfg.watch.detail));
+  else if(reference){stage(cfg.watch.state==="awaiting_payment"?"awaiting_payment":"paid");poll();}
+  else markSlow(cfg.watch.support||"");
+}else if(reference){method="card";setStep("approve","active",null,"Pay on Paystack checkout");progressUI(true);$("recap-amt").textContent=cfg.amount?"GHS "+money(cfg.amount):"";$("recap-how").textContent="Card via Paystack";stage("awaiting_payment");poll()}
 })();
 `;

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Paystack } from "./paystack.js";
 import type { PlatformClient } from "./platform.js";
-import { SubmitRejected, type Payer } from "./stellar.js";
+import { PermanentPaymentError, horizonResultCodes, paymentFailureMessage, SubmitRejected, type Payer } from "./stellar.js";
 import type { DepositRow, DepositStore } from "./store.js";
 
 export interface DepositDeps {
@@ -73,6 +73,14 @@ export async function settle(deps: DepositDeps, reference: string): Promise<Depo
     await deps.platform.rpc("notify_onchain_funds_sent", { transaction_id: row.transaction_id, stellar_transaction_id: hash, message: "KGHS sent" });
     deps.log("onchain_sent", { reference, transaction_id: row.transaction_id, hash, destination: tx.destination_account, memo: tx.memo });
   } catch (e) {
+    if (e instanceof PermanentPaymentError) {
+      deps.store.clearPayment(reference);
+      if (deps.store.transition(reference, ["sending"], "failed", { detail: e.message })) {
+        await deps.platform.rpc("notify_transaction_error", { transaction_id: row.transaction_id, message: e.message }).catch(() => undefined);
+      }
+      deps.log("onchain_send_permanent", { reference, transaction: e.codes.transaction, operations: e.codes.operations });
+      return deps.store.get(reference);
+    }
     const message = e instanceof Error ? e.message : String(e);
     // Back to "paid" with the envelope still saved: a later poll/webhook resumes the SAME payment.
     deps.store.transition(reference, ["sending"], "paid", { detail: `send failed: ${message.slice(0, 200)}` });
@@ -99,6 +107,10 @@ async function payOnce(deps: DepositDeps, reference: string): Promise<string> {
       const seen = await deps.payer.lookup(row.pay_hash);
       if (seen === "success") return row.pay_hash;
       if (seen === "failed") {
+        const codes = (await deps.payer.failureCodes?.(row.pay_hash)) ?? null;
+        const human = paymentFailureMessage(codes, reference);
+        // op_underfunded (and the other permanent codes) consumed a fee and will fail again.
+        if (human && codes) throw new PermanentPaymentError(human, codes);
         deps.store.clearPayment(reference); // it consumed its sequence number and paid nothing
         continue;
       }
@@ -117,7 +129,9 @@ async function payOnce(deps: DepositDeps, reference: string): Promise<string> {
     if (!tx.destination_account) throw new Error("transaction has no destination account");
     const prepared = await deps.payer.prepare({
       destination: tx.destination_account,
-      amount: tx.amount_out?.amount ?? row.amount,
+      // The Paystack-verified amount on the row. amount_out on the platform can change
+      // while a failed envelope is being rebuilt; that must not change what was paid for.
+      amount: row.amount,
       memo: tx.memo,
       memoType: tx.memo_type,
     });
@@ -147,12 +161,24 @@ async function submitEnvelope(deps: DepositDeps, reference: string, hash: string
       deps.log("payment_envelope_rejected", { reference, hash, code: e.code, lookup: seen });
       return "rebuild";
     }
-    deps.log("payment_submit_unknown", { reference, hash, message: e instanceof Error ? e.message : String(e) });
+    const codes = horizonResultCodes(e);
+    deps.log("payment_submit_unknown", {
+      reference,
+      hash,
+      message: e instanceof Error ? e.message : String(e),
+      result_transaction: codes?.transaction ?? null,
+      result_operations: codes?.operations ?? [],
+    });
+    const human = paymentFailureMessage(codes, reference);
+    if (human && codes) throw new PermanentPaymentError(human, codes);
     throw e;
   }
   const after = await deps.payer.lookup(hash);
   if (after === "success") return "success";
   if (after === "failed") {
+    const codes = (await deps.payer.failureCodes?.(hash)) ?? null;
+    const human = paymentFailureMessage(codes, reference);
+    if (human && codes) throw new PermanentPaymentError(human, codes);
     deps.store.clearPayment(reference);
     return "rebuild";
   }

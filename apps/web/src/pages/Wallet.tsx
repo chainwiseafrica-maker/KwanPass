@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
-import { bindCard, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
+import { writeDemoCard } from "../demo-card";
+import { bindCard, gatewayEnabled } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
 import { explainRecoveryError, explainWithdrawError, parseRecoveryAddress } from "../recovery";
 import { RecoveryAddressField } from "../recovery-field";
 import { useClients } from "../useClients";
-import { KghsNote } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 
@@ -32,13 +33,9 @@ export function WalletPage() {
   const [state, setState] = useState<CardState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ kind: "ok" | "bad" | "warn"; text: string; hash?: string } | null>(null);
-  const [amount, setAmount] = useState("10.00");
   const [refund, setRefund] = useState("");
   const [recovery, setRecovery] = useState("");
   const nfcAbort = useRef<AbortController | null>(null);
-  const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("preview") : null;
-  const previewBlocked = preview === "recovery-blocked";
-  const previewOpen = preview === "recovery" || previewBlocked;
 
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
   let card: bigint | null = null;
@@ -49,21 +46,11 @@ export function WalletPage() {
   }
 
   useEffect(() => {
-    if (!clients || !ready || previewOpen) return;
+    if (!clients || !ready) return;
     void restorePasskeyWallet(clients).then(setWallet);
-  }, [clients, ready, previewOpen]);
-
-  useEffect(() => {
-    if (!previewOpen) return;
-    const owner = "CCVRN7ZHMKUHSHXNPSYOFRMVRMX4GHEF5UGMU6DB3HF4CZMIG4AUTPED";
-    setWallet(owner);
-    setCardText("9001");
-    setRecovery(previewBlocked ? "GD2NU6QJXVPPODWKZBEWLNM4AFAD7DDKSXEOUYWCJVXLZLY4FQBVYSAX" : "");
-    setState({ balance: 42_500_000n, owner, blocked: previewBlocked });
-  }, [previewOpen, previewBlocked]);
+  }, [clients, ready]);
 
   async function refresh() {
-    if (previewOpen) return;
     if (!clients || card === null) return;
     try {
       const [balance, owner, blocked] = await Promise.all([
@@ -79,8 +66,11 @@ export function WalletPage() {
 
   useEffect(() => {
     void refresh();
-    if (!previewOpen && card !== null) localStorage.setItem(CARD_KEY, card.toString());
-  }, [clients, cardText, previewOpen]);
+    if (card !== null) {
+      localStorage.setItem(CARD_KEY, card.toString());
+      writeDemoCard(card.toString());
+    }
+  }, [clients, cardText]);
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {
     setBusy(label);
@@ -126,26 +116,6 @@ export function WalletPage() {
     }
   }
 
-  async function topUp() {
-    if (!clients || card === null) return;
-    parseGhs(amount);
-    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
-    const start = await startTopUp(clients, card, amount);
-    if (popup) popup.location.href = start.url;
-    else window.location.href = start.url;
-    for (let i = 0; i < 120; i += 1) {
-      await new Promise((r) => setTimeout(r, 4000));
-      const tx = await topUpStatus(clients, start.id);
-      if (tx.status === "completed") {
-        // The pool watcher credits the card with top_up_ref a few seconds after the anchor pays.
-        await new Promise((r) => setTimeout(r, 8000));
-        return { text: `Top-up of KGHS ${amount} completed through the KwanPass anchor (SEP-24).`, hash: tx.stellar_transaction_id };
-      }
-      if (tx.status === "error" || tx.status === "expired") throw new Error(`The top-up ended with status ${tx.status}.`);
-    }
-    throw new Error("The top-up is still pending. Check back in a minute.");
-  }
-
   const mine = Boolean(wallet && state?.owner === wallet);
 
   return (
@@ -184,7 +154,8 @@ export function WalletPage() {
       </section>
 
       <section className="panel stack" aria-labelledby="card-title">
-        <h2 id="card-title">Your card</h2>
+        <h2 id="card-title">Card on this phone</h2>
+        <p className="hint">Use another card by entering its number. Add money from the card page.</p>
         <label>
           Card number
           <input inputMode="numeric" value={cardText} onChange={(e) => setCardText(e.target.value.trim())} data-testid="wallet-card" />
@@ -266,18 +237,8 @@ export function WalletPage() {
         ) : null}
       </section>
 
-      <section className="panel stack" aria-labelledby="topup-title">
-        <h2 id="topup-title">Top up with mobile money or card</h2>
-        <p className="hint">Paid through the KwanPass anchor (Stellar SEP-24). The anchor sends KGHS on Stellar and your card is credited once, even if a payment notice repeats.</p>
-        <label>
-          Amount to add (KGHS)
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="topup-amount" />
-        </label>
-        <button className="button xl wide" type="button" data-testid="topup-start" disabled={!ready || card === null || busy !== null} onClick={() => void run("topup", topUp)}>
-          {busy === "topup" ? "Finish paying in the window…" : "Top up"}
-        </button>
-        <KghsNote />
-      </section>
+      <p className="hint">Add money on your card. That is the only top-up.</p>
+      <Link className="button" to="/card#top-up">Top up your card</Link>
 
       {note ? (
         <Banner kind={note.kind}>

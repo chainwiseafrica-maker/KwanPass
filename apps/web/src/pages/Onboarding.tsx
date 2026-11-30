@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, CreditCard, Fingerprint, KeyRound, Nfc, ShieldCheck, Smartphone, Wallet } from "lucide-react";
-import { decodeCardTag, explainError, parseCardId, readBalance } from "@kwanpass/clients";
+import { decodeCardTag, parseCardId, readBalance } from "@kwanpass/clients";
+import { classifyError } from "../human";
 import { bindCard, gatewayEnabled, issueCard, startTopUp, topUpStatus } from "../gateway";
 import { writeDemoCard } from "../demo-card";
 import { formatMoney } from "../display";
@@ -11,8 +12,11 @@ import { loadOnboarding, saveOnboarding, shortAddress, stepFor, STEPS, type Onbo
 import { passkeySupported } from "../passkey-support";
 import { signal } from "../signal";
 import { useClients } from "../useClients";
+import { PassFace } from "../PassFace";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
+import { TestPaymentNote } from "./TestPayment";
+import { PendingTx, StatePanel } from "./StatePanel";
 
 const AMOUNTS = ["20", "50", "100"];
 type TopUpPhase = "idle" | "paying" | "anchor" | "crediting";
@@ -72,7 +76,8 @@ export function OnboardingPage() {
     try {
       await action();
     } catch (error) {
-      setBad(error instanceof Error ? explainError(error) : String(error));
+      const notice = classifyError(error);
+      setBad(notice.text);
     } finally {
       setBusy(null);
     }
@@ -84,7 +89,7 @@ export function OnboardingPage() {
       const { createPasskeyWallet } = await import("../passkey");
       const made = await createPasskeyWallet(clients, name.trim() || "KwanPass rider");
       signal("ok");
-      update({ wallet: made.contractId, walletTx: made.hash });
+      update({ wallet: made.contractId, walletTx: made.hash, holder: name.trim() || undefined });
     });
   }
 
@@ -194,20 +199,11 @@ export function OnboardingPage() {
   return (
     <Shell role="Start" title="Get your KwanPass" lede="Three steps, about two minutes: a passkey wallet, a card that belongs to it, and your first top-up.">
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      {step === "done" ? (
-        <p className="testnet-flag testnet-inline" data-testid="testnet-note">Stellar Testnet: no real money moved.</p>
-      ) : (
-        <aside className="testnet-note" aria-label="Testnet" data-testid="testnet-note">
-          <span className="testnet-note-tag">Stellar Testnet</span>
-          <p>
-            No real money moves, and every step is a real Testnet transaction. To pay, use Paystack&apos;s test MoMo number{" "}
-            <strong translate="no">055 123 4987</strong> or test card <strong translate="no">4084 0840 8408 4081</strong> (any future expiry, CVV 408).
-          </p>
-        </aside>
-      )}
+      <p className="env-pill" data-testid="testnet-note">Testnet</p>
+      <p className="hint">No real money moves.</p>
 
       <div className="onboard">
-        <ol className="steps" aria-label="Setup progress">
+        <ol className="setup-steps" aria-label="Setup progress">
           {STEPS.map(([id, label], index) => {
             const done = index < stepIndex;
             const current = index === stepIndex;
@@ -326,6 +322,7 @@ export function OnboardingPage() {
             <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || !ready} onClick={() => void topUp()}>
               {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
             </button>
+            <TestPaymentNote />
             {phase !== "idle" ? (
               <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
                 <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the KwanPass anchor window</li>
@@ -343,18 +340,12 @@ export function OnboardingPage() {
         {step === "done" && state.card ? (
           <section className="panel stack onboard-step onboard-done" aria-labelledby="step-title" data-testid="step-done">
             <h2 id="step-title" ref={headingRef} tabIndex={-1}>You&apos;re ready to ride</h2>
-            <div className="pass mini-pass" aria-label={`KwanPass card ${state.card}`} role="img">
-              <span className="pass-top" aria-hidden="true">
-                <span>KwanPass</span>
-                <span className="chip" />
-              </span>
-              <p className="eyebrow" aria-hidden="true">Balance</p>
-              <p className="balance" data-testid="onboard-balance" aria-hidden="true">
-                {balance === null ? "…" : formatMoney(balance).replace("GHS ", "")} <small>GHS</small>
-              </p>
-              <p className="number" aria-hidden="true">{state.card}</p>
-              <span className="kente-mini" aria-hidden="true" />
-            </div>
+            <PassFace
+              tier="silver"
+              name={state.holder?.trim() || "KwanPass rider"}
+              balance={balance === null ? null : formatMoney(balance).replace("GHS ", "")}
+              last4={state.card}
+            />
             <p className="visually-hidden" aria-live="polite">{balance === null ? "" : `Balance ${formatMoney(balance)}`}</p>
             <dl className="receipt-list">
               {state.walletTx ? (<div><dt><KeyRound size={16} aria-hidden="true" /> Passkey wallet</dt><dd><TxLink hash={state.walletTx} /></dd></div>) : null}
@@ -367,7 +358,8 @@ export function OnboardingPage() {
           </section>
         ) : null}
 
-        {bad ? <Banner kind="bad">{bad}</Banner> : null}
+        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the card is credited." /> : null}
+        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
   );

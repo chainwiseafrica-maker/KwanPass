@@ -1,5 +1,7 @@
 /** First-run progress, kept on this device so a reload resumes where the rider stopped. */
 export interface Onboarding {
+  /** Name the rider typed. It labels the card face. It is not stored on-chain. */
+  holder?: string;
   wallet?: string;
   walletTx?: string;
   card?: string;
