@@ -192,6 +192,17 @@ export function CommuterPage() {
     if (topup.error) setBad(topup.error);
   }, [topup.error]);
 
+  useEffect(() => {
+    if (!pending) {
+      return;
+    }
+    if (topup.stage === "crediting") {
+      setMessage("Payment received. Waiting for the watcher to confirm the card credit.");
+    } else if (topup.stage === "anchor") {
+      setMessage("Payment received. The anchor is sending KGHS to the pool.");
+    }
+  }, [pending, topup.stage]);
+
   async function topUp() {
     if (!clients || card === null) return;
     const amount = Number(ghs).toFixed(2);
@@ -214,6 +225,12 @@ export function CommuterPage() {
       }
       setBad(error instanceof Error ? error.message : "Top up failed.");
     }
+  }
+
+  function dismissTopUp() {
+    topup.dismiss();
+    setMessage(null);
+    setBad(null);
   }
 
   const trips = useMemo(
@@ -324,13 +341,34 @@ export function CommuterPage() {
               ))}
             </div>
             <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || pending || !gatewayEnabled(clients)} onClick={() => void topUp()}>
-              {topup.busy ? "Starting…" : pending ? "Waiting for payment…" : `Add GHS ${ghs}`}
+              {topup.busy
+                ? "Starting…"
+                : pending
+                  ? topup.stage === "crediting"
+                    ? "Waiting for card credit…"
+                    : "Waiting for payment…"
+                  : `Add GHS ${ghs}`}
             </button>
             <TestPaymentNote />
-            {pending ? <PendingTx text="The payment is open. The card credits when the watcher confirms it. Nothing is charged twice." /> : null}
-            {pending ? <WakeNotice show={paymentSlow} kind="payment" /> : null}
+            {pending ? (
+              <PendingTx
+                text={
+                  topup.stage === "crediting"
+                    ? "Paystack is done. The card credits when the watcher confirms this payment. Nothing is charged twice."
+                    : "The payment is open. The card credits when the watcher confirms it. Nothing is charged twice."
+                }
+              />
+            ) : null}
+            {pending ? <WakeNotice show={paymentSlow} kind={topup.stage === "crediting" ? "crediting" : "payment"} /> : null}
             {pending && topup.pending ? (
               <a href={topup.pending.url} target="_blank" rel="noreferrer">Reopen the payment window</a>
+            ) : null}
+            {pending && paymentSlow ? (
+              <button className="link-button" type="button" data-testid="topup-dismiss" onClick={dismissTopUp}>
+                {topup.stage === "crediting" || topup.creditWait > 0
+                  ? "Balance already updated? Clear this wait"
+                  : "Cancel this wait"}
+              </button>
             ) : null}
           </section>
           {confirmed && txHash ? (
