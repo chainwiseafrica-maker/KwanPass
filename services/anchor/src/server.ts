@@ -102,7 +102,28 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     }
     if (tx.kind !== "deposit") return html(res, 400, simplePage("Not supported", "Only deposits are handled on this page."));
     if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
-      return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
+      const row = deps.store.byTransaction(txId);
+      const watchState =
+        row?.state ??
+        (tx.status === "completed" ? "completed" : tx.status === "error" || tx.status === "expired" ? "failed" : "sending");
+      return html(
+        res,
+        200,
+        depositPage({
+          session: sessionFor(txId),
+          amount: row?.amount ?? tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "",
+          card: tx.memo ?? "",
+          resume: true,
+          watch: {
+            reference: row?.reference ?? "",
+            state: watchState,
+            detail: row?.state === "failed" ? (row.detail ?? "") : "",
+            stellar_tx: row?.stellar_tx ?? "",
+            support: row?.reference || txId,
+          },
+          ...pageBase,
+        }),
+      );
     }
     return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", ...pageBase }));
   }
