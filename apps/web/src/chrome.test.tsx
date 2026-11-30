@@ -41,10 +41,17 @@ describe("role chrome", () => {
     expect(staff).toContain(">Testnet<");
     const home = html("/");
     expect(home).toContain('href="/fares"');
-    expect(home).toContain('href="/start"');
-    expect(home).toContain('href="/staff"');
-    expect(home).not.toContain('href="/validator"');
+    expect(home).toContain('href="/start?role=rider"');
+    expect(home).toContain('href="/validator"');
+    expect(home).toContain('href="/driver"');
+    expect(home).toContain('href="/ops"');
+    expect(home).toContain("Validate");
+    expect(home).toContain("Drive");
+    expect(home).toContain("Operate");
     expect(home).not.toContain("Choose a role");
+    const header = home.slice(home.indexOf("<header"), home.indexOf("</header>") + "</header>".length);
+    expect(header).toContain('href="/"');
+    expect(header).not.toContain("Get your card");
   });
 
   it("keeps a staff control in the validator header", () => {

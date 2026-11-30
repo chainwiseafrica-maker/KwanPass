@@ -24,26 +24,33 @@ function html() {
 }
 
 describe("Landing", () => {
-  it("is a headline, three steps, and one call to action", () => {
+  it("offers a rider path, a driver path, and the tier colours", () => {
     const page = html();
     expect(page).toContain("One card for the bus, the train, and the taxi.");
     expect(page).toContain("How it works");
     expect(page).toContain("how-steps");
     expect(page).toContain("Get a card");
-    expect(page).toContain('href="/start"');
-    expect(page).toContain("Get your card");
-    expect(page).toContain("Ama Mensah");
-    expect(page).toContain("86.40");
+    expect(page).toContain("Start as a rider");
+    expect(page).toContain("Start as a driver");
+    expect(page).toContain("ready to tap");
+    expect(page).toContain("finish at the meter");
+    expect(page).toContain('href="/start?role=rider"');
+    expect(page).toContain('href="/start?role=driver"');
+    expect(page).toContain('href="/validator"');
+    expect(page).toContain('href="/driver"');
+    expect(page).toContain('href="/ops"');
+    expect(page).toContain("Validate");
     expect(page).toContain("Platinum");
     expect(page).toContain("Gold");
     expect(page).toContain("Silver");
-    expect(page).toContain("pass-fan");
+    expect(page).toContain("tier-fan");
+    expect(page).not.toContain("Ama Mensah");
+    expect(page).not.toContain("Abena Owusu");
+    expect(page).not.toContain("Kojo Ansah");
+    expect(page).not.toContain("86.40");
     expect(page).not.toContain(["42", "50"].join("."));
     expect(page).not.toContain(["Sample", "card"].join(" "));
-    expect(page).not.toContain(["Example", "balance"].join(" "));
-    expect(page).not.toContain(["demo", "card"].join(" "));
     expect(page).not.toContain("FAQ");
-    expect(page).not.toContain("fare-stage");
   });
 
   it("sends a returning rider to their card", () => {
