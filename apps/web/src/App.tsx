@@ -26,11 +26,11 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="kente" aria-hidden="true" />
       <div className="shell">
         {marketing ? (
-          <div className="shell-body">
-            <div className="site">
+          <div className={["shell-body", pathname === "/" ? "shell-body-home" : ""].filter(Boolean).join(" ")}>
+            <div className={["site", pathname === "/" ? "site-home" : ""].filter(Boolean).join(" ")}>
               {pathname === "/staff" ? <StaffHeader /> : <PublicHeader />}
               <div key={pathname} className="page">{children}</div>
-              {pathname === "/staff" ? <StaffFooter /> : <PublicFooter />}
+              {pathname === "/" ? null : pathname === "/staff" ? <StaffFooter /> : <PublicFooter />}
             </div>
           </div>
         ) : (
