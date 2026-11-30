@@ -3,9 +3,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import { BUS_SPLIT, TAXI_SPLIT, explorerTx, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
 import { formatMoneyShort } from "../display";
 
-/** Canonical Testnet bus tap. The worked example links here when the feed is empty. */
-const BUS_TAP = "96dcc874ba2edde7a3dae45f0b9c08fe96909cf8acdc5cd6060ccaca693a54c1";
-
 type Leg = readonly [string, bigint];
 
 /** Width of a settlement bar as a percent of the fare. Zero when the leg is empty. */
@@ -113,9 +110,16 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
     return [];
   }).slice(0, 4);
 
-  const cards = live.length === 0
-    ? [{ key: "example", label: "Bus fare · worked example", amount: 50_000_000n, taxi: false, hash: BUS_TAP }]
-    : live;
+  if (live.length === 0) {
+    return (
+      <section className="stack split-section" aria-label="Settlement split">
+        <h2>Settlement split</h2>
+        <p className="empty-title">No fares yet today.</p>
+      </section>
+    );
+  }
+
+  const cards = live;
   const totals = cards.reduce(
     (sum, item) => {
       const parts = legs(item.amount, item.taxi);

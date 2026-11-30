@@ -24,8 +24,6 @@ export function OpsDesk({ clients, address, onDone, preview = false }: { clients
   const [reg, setReg] = useState<{ operator: string; active: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [copied, setCopied] = useState(false);
-
   useEffect(() => {
     if (preview) {
       setRole(true);
@@ -78,8 +76,6 @@ export function OpsDesk({ clients, address, onDone, preview = false }: { clients
     }
   }
 
-  const grantCommand = `FARE_ENGINE=${clients.config.contracts.fareEngine} scripts/grant-ops-role.sh ${address}`;
-
   return (
     <section className="panel stack ops-desk" aria-labelledby="desk-title" data-testid="ops-desk">
       <div className="desk-head">
@@ -106,14 +102,7 @@ export function OpsDesk({ clients, address, onDone, preview = false }: { clients
               {busy === "enrol" ? "Granting the role…" : "Request the ops role"}
             </button>
           </form>
-          <details className="fold">
-            <summary>No invite code?</summary>
-            <p className="hint">An admin grants the role from the server, where the admin key lives:</p>
-            <pre className="code-line" translate="no"><code>{grantCommand}</code></pre>
-            <button className="button secondary" type="button" onClick={() => void navigator.clipboard?.writeText(grantCommand).then(() => setCopied(true))}>
-              {copied ? "Copied" : "Copy command"}
-            </button>
-          </details>
+          <p className="hint">An admin grants the role from System. This desk does not print a contract id.</p>
         </div>
       ) : null}
       {role ? (

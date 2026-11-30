@@ -34,12 +34,16 @@ export function TripHistory({
   loadingEarlier,
   onSelect,
   nowMs = Date.now(),
+  emptyTitle = "No trips in the last 7 days",
+  emptyHint = "Add money, then show the card code on the bus, the train, or in a taxi. Each fare opens as a receipt.",
 }: {
   trips: HistoryEntry[];
   ready: boolean;
   loadingEarlier: boolean;
   onSelect: (entry: HistoryEntry) => void;
   nowMs?: number;
+  emptyTitle?: string;
+  emptyHint?: string;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const counts = useMemo(() => {
@@ -64,15 +68,15 @@ export function TripHistory({
         </div>
       ) : null}
       {!ready ? (
-        <div aria-busy="true" aria-label="Loading trips">
+        <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading trips">
           <div className="skeleton-line" />
           <div className="skeleton-line" />
         </div>
       ) : null}
       {ready && trips.length === 0 && !loadingEarlier ? (
         <div className="empty">
-          <p className="empty-title">No trips in the last 7 days</p>
-          <p className="hint">Add money, then show the card code on the bus, the train, or in a taxi. Each fare opens as a receipt.</p>
+          <p className="empty-title">{emptyTitle}</p>
+          <p className="hint">{emptyHint}</p>
         </div>
       ) : null}
       {ready && trips.length > 0 && shown.length === 0 ? (

@@ -1,24 +1,48 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DEMO_CARD_KEY } from "../demo-card";
 import { LandingPage } from "./Landing";
 
-describe("Landing hero", () => {
-  it("is copy and a button, with no vehicle art", () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <LandingPage />
-      </MemoryRouter>,
-    );
-    expect(html).toContain("One card for the ride");
-    expect(html).toContain("Bus, train, and taxi on a single balance.");
-    expect(html).toContain("Open your card");
-    expect(html).toContain('href="/commuter"');
-    expect(html).not.toContain("fare-stage");
-    expect(html).not.toContain("fare-pass");
-    expect(html).not.toContain('aria-label="Aayalolo bus"');
-    expect(html).not.toContain('aria-label="Passenger train"');
-    expect(html).not.toContain('aria-label="Metered taxi"');
-    expect(html).not.toContain(".webp");
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+  };
+});
+
+function html() {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <LandingPage />
+    </MemoryRouter>,
+  );
+}
+
+describe("Landing", () => {
+  it("is a headline, three steps, and one call to action", () => {
+    const page = html();
+    expect(page).toContain("One card for the bus, the train, and the taxi.");
+    expect(page).toContain("How it works");
+    expect(page).toContain("how-steps");
+    expect(page).toContain("Get a card");
+    expect(page).toContain('href="/start"');
+    expect(page).toContain("Get your card");
+    expect(page).not.toContain(["42", "50"].join("."));
+    expect(page).not.toContain(["Sample", "card"].join(" "));
+    expect(page).not.toContain(["Example", "balance"].join(" "));
+    expect(page).not.toContain(["demo", "card"].join(" "));
+    expect(page).not.toContain("FAQ");
+    expect(page).not.toContain("fare-stage");
+  });
+
+  it("sends a returning rider to their card", () => {
+    localStorage.setItem(DEMO_CARD_KEY, "1001");
+    const page = html();
+    expect(page).toContain("Open my card");
+    expect(page).toContain('href="/card"');
   });
 });
