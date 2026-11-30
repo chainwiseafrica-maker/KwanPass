@@ -74,7 +74,9 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   const [bad, setBad] = useState<string | null>(null);
   const [name, setName] = useState(state.holder ?? "");
   const [phone, setPhone] = useState(state.phone ?? "");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [cardPath, setCardPath] = useState<"virtual" | "physical">("virtual");
+  const phoneRef = useRef<HTMLInputElement>(null);
   const [cardText, setCardText] = useState("");
   const [proof, setProof] = useState("");
   const [ghs, setGhs] = useState("20");
@@ -150,7 +152,12 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       } else {
         if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
         nextPhone = digitsPhone(phone);
-        if (!validPhone(nextPhone)) throw new Error("Enter a Ghana phone number, 10 digits, like 024 123 4567.");
+        if (!validPhone(nextPhone)) {
+          setPhoneError("Type a Ghana mobile number in the field above. The placeholder is only an example. Paystack’s test MoMo 055 123 4987 also works here.");
+          phoneRef.current?.focus();
+          return;
+        }
+        setPhoneError(null);
         holder = trimmed;
       }
       const { createPasskeyWallet } = await import("../passkey");
@@ -175,7 +182,12 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       } else {
         if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
         nextPhone = digitsPhone(phone);
-        if (!validPhone(nextPhone)) throw new Error("Enter a Ghana phone number, 10 digits, like 024 123 4567.");
+        if (!validPhone(nextPhone)) {
+          setPhoneError("Type a Ghana mobile number in the field above. The placeholder is only an example. Paystack’s test MoMo 055 123 4987 also works here.");
+          phoneRef.current?.focus();
+          return;
+        }
+        setPhoneError(null);
       }
       const { connectPasskeyWallet } = await import("../passkey");
       update({
@@ -386,15 +398,26 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
               <label>
                 Phone number
                 <input
+                  ref={phoneRef}
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
                   value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="024 123 4567"
+                  aria-invalid={phoneError ? true : undefined}
+                  onChange={(event) => {
+                    setPhone(event.target.value);
+                    if (phoneError) setPhoneError(null);
+                  }}
+                  placeholder="e.g. 024 123 4567"
                   data-testid="onboard-phone"
                 />
-                <span className="hint">{PHONE_HINT} Used the first time you add money.</span>
+                {phoneError ? (
+                  <span className="field-error" role="alert" data-testid="onboard-phone-error">{phoneError}</span>
+                ) : (
+                  <span className="hint">
+                    {PHONE_HINT} For Paystack test MoMo you can use <strong translate="no">055 123 4987</strong> — the same number the pay step uses.
+                  </span>
+                )}
               </label>
             )}
             <button className="button xl wide" type="button" data-testid="onboard-create" disabled={!ready || !passkeySupported() || busy !== null} onClick={() => void createPasskey()}>
