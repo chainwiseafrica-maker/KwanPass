@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { decidePut, GHANA_CARD_OK, limitSentence } from "@kwanpass/clients";
 import { DEMO_CARD_KEY } from "../demo-card";
 import { KycStatus } from "../kyc-ui";
+import { contrastRatio, palette } from "../tokens";
 import { CapMeter } from "../ui";
 import { CardCodePanel, CommuterPage, RecentActivity } from "./Commuter";
 
@@ -118,5 +119,10 @@ describe("card face and desk", () => {
       .map((match) => match[1]!)
       .filter((name) => !/\b(secondary|danger)\b/.test(name));
     expect(primaries).toEqual(["button xl wide"]);
+  });
+
+  it("paints the selected amount sublabel light on the green chip", () => {
+    expect(css).toMatch(/\.amounts button\[aria-pressed="true"\] small\s*\{[^}]*color:\s*#ffffff/);
+    expect(contrastRatio(palette.buttonInk, palette.passBg)).toBeGreaterThanOrEqual(4.5);
   });
 });
