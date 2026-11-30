@@ -20,6 +20,12 @@ export const palette = {
   badBg: "#fde8e8",
   warnInk: "#5c4300",
   warnBg: "#fff4cc",
+  tierGold: "#5c3e0c",
+  tierGoldInk: "#fff6de",
+  tierSilver: "#d5dde6",
+  tierSilverInk: "#1a232c",
+  tierPlatinum: "#e7eef4",
+  tierPlatinumInk: "#15202a",
 } as const;
 
 /** WCAG contrast ratio between two #rrggbb colors. */

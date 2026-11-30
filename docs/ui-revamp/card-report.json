@@ -1,0 +1,104 @@
+{
+  "failures": [],
+  "report": [
+    {
+      "name": "home",
+      "width": "390",
+      "cls": 0.0206,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-gold",
+      "width": "390",
+      "cls": 0.0564,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-silver",
+      "width": "390",
+      "cls": 0.0564,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-platinum",
+      "width": "390",
+      "cls": 0.0381,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "wallet",
+      "width": "390",
+      "cls": 0.0003,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "home",
+      "width": "1440",
+      "cls": 0.0052,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-gold",
+      "width": "1440",
+      "cls": 0.0202,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-silver",
+      "width": "1440",
+      "cls": 0.0235,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    },
+    {
+      "name": "card-platinum",
+      "width": "1440",
+      "cls": 0.0203,
+      "axe": {
+        "critical": 0,
+        "serious": 0,
+        "ids": []
+      },
+      "console": 0
+    }
+  ]
+}

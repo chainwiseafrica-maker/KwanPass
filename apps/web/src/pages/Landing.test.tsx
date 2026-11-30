@@ -31,6 +31,12 @@ describe("Landing", () => {
     expect(page).toContain("Get a card");
     expect(page).toContain('href="/start"');
     expect(page).toContain("Get your card");
+    expect(page).toContain("Ama Mensah");
+    expect(page).toContain("86.40");
+    expect(page).toContain("Platinum");
+    expect(page).toContain("Gold");
+    expect(page).toContain("Silver");
+    expect(page).toContain("pass-fan");
     expect(page).not.toContain(["42", "50"].join("."));
     expect(page).not.toContain(["Sample", "card"].join(" "));
     expect(page).not.toContain(["Example", "balance"].join(" "));

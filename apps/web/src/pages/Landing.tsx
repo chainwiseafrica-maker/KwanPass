@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { readDemoCard } from "../demo-card";
+import { PassFace } from "../PassFace";
+import { SHOWCASE } from "../pass";
 
 const steps = [
   ["01", "Get a card", "A passkey on this phone. There is no seed phrase to write down."],
@@ -25,15 +27,17 @@ export function LandingPage() {
           </div>
         </div>
         <div className="hero-product">
-          <div className="pass hero-pass" aria-hidden="true">
-            <span className="holo" />
-            <span className="pass-top">
-              <span>KwanPass</span>
-              <span className="chip" />
-            </span>
-            <p className="eyebrow">Your balance</p>
-            <p className="balance"><span className="balance-blank" /></p>
-            <span className="kente-mini" />
+          <div className="pass-fan" aria-hidden="true">
+            {SHOWCASE.map((card) => (
+              <PassFace
+                key={card.tier}
+                tier={card.tier}
+                name={card.name}
+                balance={card.balance}
+                last4={card.last4}
+                className={card.tier === "platinum" ? "pass-fan-front" : `pass-fan-${card.tier}`}
+              />
+            ))}
           </div>
         </div>
       </section>

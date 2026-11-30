@@ -12,6 +12,7 @@ import { loadOnboarding, saveOnboarding, shortAddress, stepFor, STEPS, type Onbo
 import { passkeySupported } from "../passkey-support";
 import { signal } from "../signal";
 import { useClients } from "../useClients";
+import { PassFace } from "../PassFace";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { TestPaymentNote } from "./TestPayment";
@@ -88,7 +89,7 @@ export function OnboardingPage() {
       const { createPasskeyWallet } = await import("../passkey");
       const made = await createPasskeyWallet(clients, name.trim() || "KwanPass rider");
       signal("ok");
-      update({ wallet: made.contractId, walletTx: made.hash });
+      update({ wallet: made.contractId, walletTx: made.hash, holder: name.trim() || undefined });
     });
   }
 
@@ -339,18 +340,12 @@ export function OnboardingPage() {
         {step === "done" && state.card ? (
           <section className="panel stack onboard-step onboard-done" aria-labelledby="step-title" data-testid="step-done">
             <h2 id="step-title" ref={headingRef} tabIndex={-1}>You&apos;re ready to ride</h2>
-            <div className="pass mini-pass" aria-label={`KwanPass card ${state.card}`} role="img">
-              <span className="pass-top" aria-hidden="true">
-                <span>KwanPass</span>
-                <span className="chip" />
-              </span>
-              <p className="eyebrow" aria-hidden="true">Balance</p>
-              <p className="balance" data-testid="onboard-balance" aria-hidden="true">
-                {balance === null ? "…" : formatMoney(balance).replace("GHS ", "")} <small>GHS</small>
-              </p>
-              <p className="number" aria-hidden="true">{state.card}</p>
-              <span className="kente-mini" aria-hidden="true" />
-            </div>
+            <PassFace
+              tier="silver"
+              name={state.holder?.trim() || "KwanPass rider"}
+              balance={balance === null ? null : formatMoney(balance).replace("GHS ", "")}
+              last4={state.card}
+            />
             <p className="visually-hidden" aria-live="polite">{balance === null ? "" : `Balance ${formatMoney(balance)}`}</p>
             <dl className="receipt-list">
               {state.walletTx ? (<div><dt><KeyRound size={16} aria-hidden="true" /> Passkey wallet</dt><dd><TxLink hash={state.walletTx} /></dd></div>) : null}

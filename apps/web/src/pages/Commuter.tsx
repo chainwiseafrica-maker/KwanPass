@@ -18,12 +18,15 @@ import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
 import { formatHero } from "../display";
-import { CountUp, useTilt } from "../motion";
+import { useTilt } from "../motion";
+import { loadOnboarding } from "../onboarding";
+import { PassFace } from "../PassFace";
+import { parseCardTier } from "../pass";
 import { CapMeter, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel } from "./TripHistory";
 import { signal } from "../signal";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 
@@ -230,6 +233,9 @@ export function CommuterPage() {
     [history, past],
   );
   const tripsView = useLocation().pathname.endsWith("/trips");
+  const [params] = useSearchParams();
+  const tier = parseCardTier(params.get("tier"));
+  const holder = loadOnboarding().holder?.trim() || "KwanPass rider";
   const latest = trips[0];
 
   return (
@@ -254,35 +260,30 @@ export function CommuterPage() {
           <div className="pass-stage" ref={tiltRef}>
           <button
             type="button"
-            className={`pass tap-card${pressed ? " is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
+            className="pass-present"
             onClick={presentCard}
+            aria-label={`${holder}, ${tier} card ending ${card.toString().slice(-4)}`}
           >
-            <span className="holo" aria-hidden="true" />
-            <span className="pass-top">
-              <span>KwanPass</span>
-              <span className="chip" aria-hidden="true" />
-            </span>
-            <p className="eyebrow">Balance</p>
-            <p className="balance" data-testid="balance" data-balance={balance !== null ? formatHero(balance) : undefined} aria-label={balance !== null ? `${formatHero(balance)} GHS` : undefined} aria-busy={balance === null && !balanceError}>
-              {balance === null && !balanceError ? <span className="skeleton balance-skel" /> : null}
-              {balanceError ? <span className="balance-error">Unavailable</span> : null}
-              {balance !== null ? <><CountUp value={balance} /> <small>GHS</small></> : null}
-            </p>
-            <p className="number">{card.toString()}</p>
-            <p className="hint">Tap to present. Bus and train share {formatMoney(dailyCap)} today.</p>
-            <span key={pulse} className="ripple" aria-hidden="true" />
-            <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
-            <span className="pay-flash" aria-hidden="true">
-              <svg className="check-svg" viewBox="0 0 72 72">
-                <circle cx="36" cy="36" r="28" />
-                <path d="M22 37 l10 10 18-22" />
-              </svg>
-            </span>
-            <span className="ready-chip" aria-hidden="true">Ready to tap</span>
-            {phase === "confirmed" && celebrate && creditedGhs && txHash ? (
-              <span className="success-veil">+GHS {creditedGhs}</span>
-            ) : null}
-            <span className="kente-mini" aria-hidden="true" />
+            <PassFace
+              tier={tier}
+              name={holder}
+              balance={balanceError ? "Unavailable" : balance === null ? null : formatHero(balance)}
+              last4={card.toString()}
+              className={`${pressed ? "is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
+            >
+              <span key={pulse} className="ripple" aria-hidden="true" />
+              <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
+              <span className="pay-flash" aria-hidden="true">
+                <svg className="check-svg" viewBox="0 0 72 72">
+                  <circle cx="36" cy="36" r="28" />
+                  <path d="M22 37 l10 10 18-22" />
+                </svg>
+              </span>
+              <span className="ready-chip" aria-hidden="true">Ready to tap</span>
+              {phase === "confirmed" && celebrate && creditedGhs && txHash ? (
+                <span className="success-veil">+GHS {creditedGhs}</span>
+              ) : null}
+            </PassFace>
           </button>
           </div>
           </div>

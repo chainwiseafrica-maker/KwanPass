@@ -357,7 +357,7 @@ export function ValidatorPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      if (!presented) throw new Error("Present the card with NFC, its QR, or Testnet demo mode. A typed number is not charged.");
+      if (!presented) throw new Error("Present the card with NFC or its QR. A typed number is not charged.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const kilometres = Number(km);
