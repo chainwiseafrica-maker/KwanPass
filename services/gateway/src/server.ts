@@ -478,7 +478,7 @@ export function createGateway(deps: GatewayDeps): Server {
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
         ...(origin ? { "access-control-allow-origin": origin, vary: "origin" } : {}),
-        "access-control-allow-methods": "GET,POST,OPTIONS",
+        "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
         "access-control-allow-headers": "content-type,x-client-name,x-client-version",
         "access-control-max-age": "600",
       });

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs } from "@kwanpass/clients";
 import { readDemoCard } from "../demo-card";
 import { riderRecord, submitKyc, type KycSave } from "../kyc-client";
-import { loadOnboarding } from "../onboarding";
+import { loadOnboarding, markIdentitySubmitted } from "../onboarding";
 import { Banner, Shell } from "./Shell";
 
 function nextPath(params: URLSearchParams, fallback: string): string {
@@ -110,7 +110,12 @@ export function VerifyLimitPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          {!existing || existing.status !== "ACCEPTED" ? <Banner kind="warn">Check your mobile number and Ghana Card first.</Banner> : null}
+          {!existing || existing.status !== "ACCEPTED" ? (
+            <Banner kind="warn">
+              Check your mobile number and Ghana Card first.{" "}
+              <Link to={`/verify/rider?next=${encodeURIComponent(`/verify/rider/limit?next=${encodeURIComponent(next)}${card ? `&card=${encodeURIComponent(card)}` : ""}`)}&card=${encodeURIComponent(card)}`}>Check now</Link>
+            </Banner>
+          ) : null}
           <label>
             First name
             <input autoComplete="given-name" value={first} onChange={(event) => setFirst(event.target.value)} data-testid="kyc-first" />
@@ -155,6 +160,7 @@ export function VerifyDriverPage() {
     const result = await submitKyc({ type: "driver", account, id_number: ghanaCard.trim(), photo_id_front: "device", photo_id_back: "device" });
     setBusy(false);
     if (result.customer?.status === "ACCEPTED") {
+      markIdentitySubmitted();
       setSaved(result);
       return;
     }

@@ -8,6 +8,7 @@ import { KycStatus } from "../kyc-ui";
 import { contrastRatio, palette } from "../tokens";
 import { CapMeter } from "../ui";
 import { CardCodePanel, CommuterPage, RecentActivity } from "./Commuter";
+import { WalletPage } from "./Wallet";
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const store = new Map<string, string>();
@@ -124,5 +125,16 @@ describe("card face and desk", () => {
   it("paints the selected amount sublabel light on the green chip", () => {
     expect(css).toMatch(/\.amounts button\[aria-pressed="true"\] small\s*\{[^}]*color:\s*#ffffff/);
     expect(contrastRatio(palette.buttonInk, palette.passBg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("offers Check now from the wallet", () => {
+    store.set("kwanpass.wallet.card", "7092083");
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <WalletPage />
+      </MemoryRouter>,
+    );
+    expect(html).toContain("Check now");
+    expect(html).toContain("/verify/rider?next=/wallet");
   });
 });

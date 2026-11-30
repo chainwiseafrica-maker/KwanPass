@@ -3,6 +3,7 @@ import {
   driverDone,
   homeFor,
   loadOnboarding,
+  markIdentitySubmitted,
   ONBOARDING_KEY,
   riderDone,
   saveOnboarding,
@@ -81,5 +82,15 @@ describe("onboarding storage", () => {
     expect(loadOnboarding()).toEqual({ role: "rider", wallet: "C1", card: "7000001", phone: "0241234567" });
     store.set(ONBOARDING_KEY, "{not json");
     expect(loadOnboarding()).toEqual({});
+  });
+
+  it("records a finished driver check so the meter is not sent back to identity", () => {
+    saveOnboarding({ role: "driver", wallet: "C1", driver, meterReady: true });
+    expect(driverDone(loadOnboarding())).toBe(false);
+    expect(stepFor(loadOnboarding())).toBe("identity");
+    markIdentitySubmitted();
+    expect(loadOnboarding().identitySubmitted).toBe(true);
+    expect(stepFor(loadOnboarding())).toBe("done");
+    expect(driverDone(loadOnboarding())).toBe(true);
   });
 });
