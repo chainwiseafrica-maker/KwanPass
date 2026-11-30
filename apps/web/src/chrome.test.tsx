@@ -40,7 +40,7 @@ describe("role chrome", () => {
     expect(staff).toContain("Operate");
     expect(staff).toContain(">Testnet<");
     expect(staff).not.toContain("footer-groups");
-    expect(staff).toContain("site-footer-quiet");
+    expect(staff).toContain('data-testid="env-pill"');
     const home = html("/");
     expect(home).toContain('href="/?menu=1"');
     expect(home).toContain('href="/start?role=rider"');
@@ -71,16 +71,18 @@ describe("role chrome", () => {
       expect(page, path).not.toContain("footer-groups");
       expect(page, path).not.toContain("I'm a rider");
       expect(page, path).not.toContain(">Riders<");
+      expect(page, path).not.toContain("site-footer-quiet");
+      expect((page.match(/>Testnet</g) || []).length, path).toBe(1);
+      expect(page, path).toContain('data-testid="env-pill"');
       const pageHeader = page.slice(page.indexOf("<header"), page.indexOf("</header>") + "</header>".length);
+      expect(pageHeader, path).toContain("Testnet");
       expect(pageHeader, path).not.toContain("Get your card");
       if (path !== "/staff") {
         expect(pageHeader, path).toContain("Menu");
         expect(pageHeader, path).not.toContain("Fares");
-        expect(page, path).not.toContain("site-footer-quiet");
         expect(page, path).toContain("surface-dense");
-        expect(page, path).toContain("No real money moves");
-      } else {
-        expect(page, path).toContain("site-footer-quiet");
+        expect(page, path).not.toContain("No real money moves");
+        expect(page, path).not.toContain("No real cedis");
       }
     }
     const card = html("/card");

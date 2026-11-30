@@ -323,7 +323,6 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   return (
     <Shell role="Start" title={title} lede={lede} dense>
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      <p className="hint onboard-note" data-testid="testnet-note">Testnet · No real money moves.</p>
 
       <div className="onboard">
         {progressIndex >= 0 ? (

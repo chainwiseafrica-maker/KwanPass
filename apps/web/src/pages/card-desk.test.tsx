@@ -113,8 +113,8 @@ describe("card face and desk", () => {
     expect(html).not.toContain("Last ride");
     expect(html).toContain("Check now");
     expect(html).toContain("/verify/rider");
-    expect(html).toContain("Test mode");
-    expect(html).toContain("Test payment details");
+    expect(html).toContain("Paystack test mode");
+    expect(html).toContain("Paystack test payment");
     expect(html).toContain('data-testid="topup-kyc"');
     const primaries = [...html.matchAll(/class="([^"]*\bbutton\b[^"]*)"/g)]
       .map((match) => match[1]!)

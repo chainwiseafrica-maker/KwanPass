@@ -44,6 +44,7 @@ export function PublicHeader() {
     <header className="site-header">
       <Brand />
       <nav className="site-nav" aria-label="Public">
+        <p className="env-pill" data-testid="env-pill">Testnet</p>
         <Link
           to={menuOpen ? "/" : "/?menu=1"}
           replace={home}
@@ -65,17 +66,8 @@ export function StaffHeader() {
   return (
     <header className="site-header">
       <Brand />
-      <p className="env-pill">Testnet</p>
+      <p className="env-pill" data-testid="env-pill">Testnet</p>
     </header>
-  );
-}
-
-/** Quiet Testnet mark only — secondary paths live in Menu on `/`. */
-export function EnvFooter() {
-  return (
-    <footer className="site-footer site-footer-quiet">
-      <p className="env-pill">Testnet</p>
-    </footer>
   );
 }
 

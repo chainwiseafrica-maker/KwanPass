@@ -2,10 +2,10 @@
 export function TestPaymentNote() {
   return (
     <details className="fold test-pay" open data-testid="test-payment">
-      <summary>Test payment details</summary>
-      <p className="test-mode">Test mode only. No real money moves.</p>
+      <summary>Paystack test payment</summary>
+      <p className="test-mode">Paystack test mode. No real cedis move.</p>
       <p>
-        Use Paystack test MoMo <strong translate="no">055 123 4987</strong> or test card{" "}
+        MoMo <strong translate="no">055 123 4987</strong> or card{" "}
         <strong translate="no">4084 0840 8408 4081</strong>, any future expiry, CVV 408.
       </p>
     </details>
