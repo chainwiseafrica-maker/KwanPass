@@ -6,7 +6,7 @@ import { SHOWCASE } from "../pass";
 
 const steps = [
   ["01", "Get a card", "A passkey on this phone. There is no seed phrase to write down."],
-  ["02", "Add money", "Mobile money or a card, through the KwanPass anchor."],
+  ["02", "Add money", "Mobile money or a card. The money lands on your card."],
   ["03", "Tap to ride", "Bus, train, or taxi. Every charge has a receipt."],
 ] as const;
 

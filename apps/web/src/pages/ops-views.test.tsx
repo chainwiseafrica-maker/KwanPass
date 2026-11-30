@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { OpsPage } from "./Ops";
+import { OpsPage, TodayEmpty, revenueCopy } from "./Ops";
 import { SettlementBoard } from "./SettlementSplit";
 
 function page(path: string) {
@@ -17,6 +17,15 @@ describe("operator pages", () => {
     const html = page("/ops");
     expect(html).toContain("Revenue today");
     expect(html).toContain("Last 7 days");
+    expect(revenueCopy.note).not.toMatch(/contract/i);
+    const quiet = renderToStaticMarkup(
+      <MemoryRouter>
+        <TodayEmpty />
+      </MemoryRouter>,
+    );
+    expect(quiet).toContain("When a bus, train, or taxi is charged, it shows up here.");
+    expect(quiet).toContain('href="/ops/cards"');
+    expect(quiet).not.toMatch(/GHS \d/);
     expect(html).not.toContain("Admin settings");
     expect(html).not.toContain("FARE_ENGINE=");
     expect(html).not.toContain("worked example");
@@ -34,6 +43,7 @@ describe("operator pages", () => {
   it("says there are no fares instead of a canned hash", () => {
     const html = renderToStaticMarkup(<SettlementBoard feed={[]} />);
     expect(html).toContain("No fares yet today.");
+    expect(html).toContain("The split appears after the first bus, train, or taxi charge.");
     expect(html).not.toContain("worked example");
     expect(html).not.toContain("96dcc874");
   });

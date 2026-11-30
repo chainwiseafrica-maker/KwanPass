@@ -80,7 +80,7 @@ export function SignInPanel({
             <Banner kind="warn">Passkey sign-in needs the KwanPass gateway, which this network config doesn&apos;t have.</Banner>
           )}
           {!noPasskey && passkeyReady ? (
-            <button className="link-button" type="button" data-testid="create-passkey-link" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
+            <button className="button secondary wide" type="button" data-testid="create-passkey-link" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
               {busy === "create" ? (plain ? "Creating your passkey…" : "Creating your wallet…") : (plain ? "New here? Create a passkey" : "New here? Create a passkey wallet")}
             </button>
           ) : null}

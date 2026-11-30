@@ -21,7 +21,7 @@ export interface ChartCopy {
 const driverCopy: ChartCopy = {
   noun: ["paid trip", "paid trips"],
   empty: "No taxi trips paid out in the last 7 days.",
-  note: "The driver's share of each fare, as the settlement contract split it. Whole cedis shown on the bars.",
+  note: "Your share of each fare. Whole cedis on the bars.",
   label: "Earnings by day, last 7 days",
 };
 

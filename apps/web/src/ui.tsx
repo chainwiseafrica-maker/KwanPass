@@ -49,7 +49,7 @@ export function CapMeter({ spent, cap }: { spent: bigint | null; cap: bigint }) 
         aria-valuenow={Math.round(share)}
         aria-label="Daily cap used"
       >
-        <span style={{ width: `${drawn}%` }} />
+        <span className={share === 0 ? "is-zero" : undefined} style={share === 0 ? undefined : { width: `${drawn}%` }} />
       </div>
       <div className="cap-scale" aria-hidden="true">
         <span>0</span>
