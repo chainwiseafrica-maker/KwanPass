@@ -21,6 +21,7 @@ import { useTilt } from "../motion";
 import { loadOnboarding } from "../onboarding";
 import { PassFace } from "../PassFace";
 import { maskCardNumber, parseCardTier } from "../pass";
+import { restorePasskeyWallet } from "../passkey";
 import { CapMeter, Glyph, KghsNote } from "../ui";
 import { Banner, Shell, TxDetail, TxLink } from "./Shell";
 import { TripHistory, entryLabel, glyphFor } from "./TripHistory";
@@ -73,6 +74,7 @@ export function CommuterPage() {
   const confirmed = Boolean(topup.credit);
   const creditedGhs = topup.credit ? formatHero(BigInt(topup.credit.amount)) : null;
   const txHash = topup.credit?.hash ?? null;
+  const [passkeyWallet, setPasskeyWallet] = useState<string | null>(null);
   const balanceSlow = useWake(card !== null && balance === null && !balanceError);
   const paymentSlow = useWake(pending && !confirmed, 2000);
 
@@ -92,6 +94,18 @@ export function CommuterPage() {
     }
     QRCode.toDataURL(payload, { margin: 4, width: 520 }).then(setQr).catch(() => setQr(""));
   }, [payload]);
+
+  useEffect(() => {
+    if (!clients || !gatewayEnabled(clients) || !clients.config.smartAccount) {
+      setPasskeyWallet(null);
+      return;
+    }
+    let cancelled = false;
+    void restorePasskeyWallet(clients)
+      .then((id) => { if (!cancelled) setPasskeyWallet(id); })
+      .catch(() => { if (!cancelled) setPasskeyWallet(null); });
+    return () => { cancelled = true; };
+  }, [clients]);
 
   useEffect(() => {
     if (card === null) {
@@ -251,16 +265,22 @@ export function CommuterPage() {
       crumbs={false}
       role={tripsView ? "Trips" : "Card"}
       title={tripsView ? "Trips" : "Your card"}
-      lede={tripsView ? "Receipts from the last 7 days." : "Your balance, today's cap, and a way to add money."}
+      lede={tripsView ? "Receipts from the last 7 days." : "Balance, top-up, and tap. Owned by your passkey once linked."}
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {card === null ? (
         <section className="panel stack empty empty-next" data-testid="no-card">
           <p className="empty-card">Balance appears after you add money</p>
           <h2>No card yet</h2>
-          <p>This phone does not have a card yet. Create one with a passkey, then add money and ride.</p>
+          <p>This phone does not have a card yet. Get a card, add money, then ride. Link a passkey on Wallet when you want to freeze or recover.</p>
           <Link className="button xl wide" to="/start">Get your card</Link>
         </section>
+      ) : null}
+      {card !== null && !tripsView && !passkeyWallet ? (
+        <p className="banner warn" role="status" data-testid="link-passkey">
+          Link a passkey on Wallet to freeze or recover this card. You can still top up and ride without it.{" "}
+          <Link to="/wallet">Open Wallet</Link>
+        </p>
       ) : null}
       {card !== null && !tripsView ? (
       <div className="card-desk">

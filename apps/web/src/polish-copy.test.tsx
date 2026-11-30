@@ -42,10 +42,16 @@ describe("plain fare copy", () => {
 describe("wallet, card, and passkey stay distinct", () => {
   it("explains the three words and drops relay jargon", () => {
     const wallet = html("/wallet");
-    expect(wallet).toContain("A passkey signs you in.");
-    expect(wallet).toContain("The wallet owns the card.");
-    expect(wallet).toContain("The card is what you tap.");
+    expect(wallet).toContain("Signs you in and owns the card");
+    expect(wallet).toContain("Not for tapping or top-up");
+    expect(wallet).toContain("Get your card");
     expect(wallet).not.toMatch(/sponsors|relay pays|device key|\boutbox\b/i);
+  });
+
+  it("says the card is for balance and tap, and points an unbound card at the passkey", () => {
+    const card = html("/card");
+    expect(card).toContain("Balance, top-up, and tap");
+    expect(card).toContain("Owned by your passkey once linked");
   });
 
   it("does not send riders through an anchor", () => {
