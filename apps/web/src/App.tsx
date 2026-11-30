@@ -12,6 +12,7 @@ import { OnboardingPage } from "./pages/Onboarding";
 import { OpsPage } from "./pages/Ops";
 import { StaffPage } from "./pages/Staff";
 import { ValidatorPage } from "./pages/Validator";
+import { TaxiApprovalPage } from "./pages/TaxiApproval";
 import { VerifyDriverPage, VerifyLimitPage, VerifyRiderPage } from "./pages/Verify";
 import { WalletPage } from "./pages/Wallet";
 
@@ -55,6 +56,7 @@ export function App() {
             <Route path="/start" element={<OnboardingPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/card" element={<CommuterPage />} />
+            <Route path="/card/taxi" element={<TaxiApprovalPage />} />
             <Route path="/card/trips" element={<CommuterPage />} />
             <Route path="/commuter" element={<Navigate to="/card" replace />} />
             <Route path="/wallet" element={<WalletPage />} />

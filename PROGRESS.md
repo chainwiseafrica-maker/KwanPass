@@ -48,7 +48,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Working on `codex/platform-readiness` rebased onto `origin/main`. Unit 06 (tap sequence isolation) and unit 07 (taxi rider approval) are on this branch and await independent sign-off. Homepage paths from `main` are in the tree; next polish removes Drive from the home Staff list so driving only lives under “I’m a driver”. Persistent top-ups (unit 08) and further UX polish are in progress. No deployment is authorized by these units.
+Working on `codex/platform-readiness` rebased onto `origin/main`. Unit 06 (tap sequence isolation) and unit 07 (taxi rider approval: driver QR/link, rider `authorize_tap`) are on this branch and await independent sign-off. Homepage paths from `main` are in the tree; next polish removes Drive from the home Staff list so driving only lives under “I’m a driver”. Persistent top-ups (unit 08) and further UX polish are in progress. No deployment is authorized by these units.
 
 The live anchor-biz process still runs the code from before this commit until `feat/render-deploy` contains it. The distribution float is 180 KGHS, so a top-up of that size or less can complete. A `tx_failed` result, including `op_underfunded`, is now a failed deposit with one `notify_transaction_error`, not another envelope.
 

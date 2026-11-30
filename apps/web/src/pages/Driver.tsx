@@ -32,6 +32,7 @@ import { walletSigner } from "../wallet";
 import { useSignIn } from "../signin";
 import { SignInPanel } from "./SignInPanel";
 import { Banner, Shell, TxLink } from "./Shell";
+import { taxiRequestUrl } from "../taxi-approval";
 import { Scanner } from "./Scanner";
 import { EarningsChart } from "./EarningsChart";
 import { WithdrawSheet, type WithdrawDone } from "./WithdrawSheet";
@@ -53,6 +54,8 @@ export function DriverPage() {
   const address = auth.signer?.address ?? null;
   const viaPasskey = auth.signer?.kind === "passkey";
   const online = canGoOnline(address);
+  const [approvalQr, setApprovalQr] = useState<string | null>(null);
+  const [approvalLink, setApprovalLink] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [metres, setMetres] = useState(0);
   const [waitSecs, setWaitSecs] = useState(0);
@@ -176,6 +179,19 @@ export function DriverPage() {
     setBad(null);
   }
 
+  async function requestApproval() {
+    if (!address || !presented) return;
+    setBad(null);
+    try {
+      const url = taxiRequestUrl(window.location.origin, {driver:address, card:parseCardId(cardText).toString(), metres, waitSecs});
+      const { toDataURL } = await import("qrcode");
+      setApprovalQr(await toDataURL(url, {width:280, margin:2}));
+      setApprovalLink(url);
+    } catch(error) { setBad(explainError(error)); }
+  }
+
+  useEffect(() => { setApprovalQr(null); setApprovalLink(null); }, [address, cardText, metres, waitSecs]);
+
   async function pay() {
     setBusy(true);
     setBad(null);
@@ -281,6 +297,15 @@ export function DriverPage() {
             Card number
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
+          <Scanner onResult={applyScan} />
+          <button className="button secondary wide" disabled={!presented || idleMeter || running || busy} onClick={() => void requestApproval()}>Request rider approval</button>
+          <p className="hint">Stop the meter and scan the rider's card. Ask the rider to open the approval request on their own phone before you charge.</p>
+          {approvalQr && approvalLink ? <section className="panel stack" aria-label="Rider approval request">
+            <img src={approvalQr} width={280} height={280} alt="Scan on the rider's phone to review this driver and trip" />
+            <a href={approvalLink} target="_blank" rel="noreferrer">Open rider approval</a>
+            <label>Share this link<input readOnly value={approvalLink} onFocus={e => e.target.select()} /></label>
+            <p>This request is not proof of approval. The network checks the rider's authorization when you charge.</p>
+          </section> : null}
           <div className="action-bar">
             {!online ? (
               <Link className="button xl wide" to={`/verify/driver?next=/driver&account=${encodeURIComponent(address ?? "")}`} data-testid="verify-to-drive">Verify to go online</Link>
@@ -341,7 +366,6 @@ export function DriverPage() {
                 <input inputMode="numeric" value={waitSecs} onChange={(event) => { setRunning(false); const value = wholeInput(event.target.value, MAX_WAIT_SECS); totals.current = { ...totals.current, waitSeconds: value }; setWaitSecs(value); }} />
               </label>
             </div>
-            <Scanner onResult={applyScan} />
           </details>
         </div>
       </div>
