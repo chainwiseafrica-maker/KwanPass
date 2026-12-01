@@ -34,35 +34,43 @@ export function Scanner({ onResult, variant = "secondary" }: { onResult: (value:
       setError(message);
       setOpen(false);
     };
-    void (async () => {
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) {
+    const boot = window.setTimeout(() => {
+      void (async () => {
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) {
+            fail("No camera found. Type the card number instead.");
+            return;
+          }
+          const { Html5Qrcode } = await import("html5-qrcode");
+          if (handle.stopped) return;
+          const host = document.getElementById(regionId);
+          if (!host) {
+            fail("No camera found. Type the card number instead.");
+            return;
+          }
+          const scanner = new Html5Qrcode(regionId, false);
+          handle.scanner = scanner;
+          await scanner.start(
+            { facingMode: "environment" },
+            { fps: 8, qrbox: { width: 220, height: 220 } },
+            (text) => {
+              if (handle.stopped) return;
+              handle.stopped = true;
+              onResultRef.current(text);
+              scanner.stop().catch(() => undefined);
+              setOpen(false);
+            },
+            () => undefined,
+          );
+          if (handle.stopped) scanner.stop().catch(() => undefined);
+        } catch {
           fail("No camera found. Type the card number instead.");
-          return;
         }
-        const { Html5Qrcode } = await import("html5-qrcode");
-        if (handle.stopped) return;
-        const scanner = new Html5Qrcode(regionId, false);
-        handle.scanner = scanner;
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 8, qrbox: { width: 220, height: 220 } },
-          (text) => {
-            if (handle.stopped) return;
-            handle.stopped = true;
-            onResultRef.current(text);
-            scanner.stop().catch(() => undefined);
-            setOpen(false);
-          },
-          () => undefined,
-        );
-        if (handle.stopped) scanner.stop().catch(() => undefined);
-      } catch {
-        fail("No camera found. Type the card number instead.");
-      }
-    })();
+      })();
+    }, 0);
     return () => {
       handle.stopped = true;
+      window.clearTimeout(boot);
       handle.scanner?.stop().catch(() => undefined);
     };
   }, [open, regionId]);

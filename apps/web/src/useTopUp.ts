@@ -91,6 +91,11 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
         setCreditWait(0);
         setStage("paying");
         setError(typeof data.message === "string" && data.message.trim() ? data.message : "The payment did not go through.");
+        return;
+      }
+      if (data.state === "completed") {
+        setStage("crediting");
+        setError(null);
       }
     };
     window.addEventListener("message", onMessage);
@@ -122,7 +127,7 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     starting.current = true;
     setBusy(true);
     setCompleted(null);
-    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
+    const popup = window.open("about:blank", "kwanpass-topup", "popup=yes,width=520,height=780");
     try {
       const result = await startTopUp(clients, BigInt(card), amount);
       const next = { ...result, card, amount };

@@ -198,21 +198,21 @@ export function ValidatorPage() {
   }, [useDevice, device, clients]);
 
   useEffect(() => {
-    // R5-2: networkOffline vs workOffline stay separate. Coming back online clears only the network flag.
-    // Some browsers (and DevTools Offline) miss the event or leave navigator.onLine stale until a poll.
-    const sync = () => setBrowserOnline(navigator.onLine);
+    // R5-2: Work offline is sticky until unticked. Browser offline latches Off until the online event.
+    // Do not poll navigator.onLine into Online — DevTools Offline / PWAs often leave it true and the pill drifts.
+    const latchOff = () => {
+      if (!navigator.onLine) setBrowserOnline(false);
+    };
     const on = () => setBrowserOnline(true);
     const off = () => setBrowserOnline(false);
-    sync();
+    latchOff();
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
-    document.addEventListener("visibilitychange", sync);
-    const timer = window.setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", latchOff);
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
-      document.removeEventListener("visibilitychange", sync);
-      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", latchOff);
     };
   }, []);
 
@@ -834,12 +834,16 @@ export function ValidatorPage() {
               <input
                 data-testid="offline-toggle"
                 type="checkbox"
-                checked={workOffline || !browserOnline}
+                checked={workOffline}
                 onChange={(event) => setWorkOffline(event.target.checked)}
               />
               Work offline
             </label>
-            <p className="hint">Taps stay on this phone until the signal is back, then they send together.</p>
+            <p className="hint">
+              {browserOnline
+                ? "Tick this to queue taps on this phone. They send together when you untick it and the network is back."
+                : "This browser has no network. Taps queue here until it is back."}
+            </p>
             <label>
               Kilometres
               <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />

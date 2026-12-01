@@ -75,8 +75,10 @@ export function CommuterPage() {
   const creditedGhs = topup.credit ? formatHero(BigInt(topup.credit.amount)) : null;
   const txHash = topup.credit?.hash ?? null;
   const [passkeyWallet, setPasskeyWallet] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const balanceSlow = useWake(card !== null && balance === null && !balanceError);
-  const paymentSlow = useWake(pending && !confirmed, 2000);
+  const showTopUpWait = pending && !confirmed;
+  const paymentSlow = useWake(showTopUpWait, 2000);
 
   const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
 
@@ -123,6 +125,9 @@ export function CommuterPage() {
       readBalance(clients, card)
         .then((value) => { if (!cancelled) { setBalance(value); setBalanceError(null); } })
         .catch(() => { if (!cancelled) setBalanceError("Balance is unavailable right now. The card number is still valid."); });
+      clients.fare.card_blocked({ card })
+        .then((row) => { if (!cancelled) setBlocked(Boolean(row.result)); })
+        .catch(() => { if (!cancelled) setBlocked(false); });
       readSpentToday(clients, card)
         .then((value) => { if (!cancelled) setSpent(value); })
         .catch(() => { if (!cancelled) setSpent(null); });
@@ -302,7 +307,7 @@ export function CommuterPage() {
                   <path d="M22 37 l10 10 18-22" />
                 </svg>
               </span>
-              <span className="ready-chip" aria-hidden="true">Ready to tap</span>
+              <span className={`ready-chip${blocked ? " is-frozen" : ""}`} aria-hidden="true">{blocked ? "Frozen" : "Ready to tap"}</span>
               {confirmed && celebrate && creditedGhs && txHash ? (
                 <span className="success-veil">+GHS {creditedGhs}</span>
               ) : null}
@@ -314,6 +319,11 @@ export function CommuterPage() {
             {celebrate ? `Added GHS ${ghs}` : pressed ? "Card presented" : ""}
           </p>
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
+          {blocked ? (
+            <p className="banner warn" role="status" data-testid="card-frozen">
+              This card is frozen. Taps are refused. An operator can unblock it from Operate.
+            </p>
+          ) : null}
           {balance !== null && balance < ECONOMICS.busFare ? (
             <p className="banner bad low-balance" role="alert" data-testid="low-balance">
               <span className="toast-mark" aria-hidden="true">!</span>
@@ -354,17 +364,17 @@ export function CommuterPage() {
                 </button>
               ))}
             </div>
-            <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || pending || !gatewayEnabled(clients)} onClick={() => void topUp()}>
+            <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || showTopUpWait || !gatewayEnabled(clients)} onClick={() => void topUp()}>
               {topup.busy
                 ? "Starting…"
-                : pending
+                : showTopUpWait
                   ? topup.stage === "crediting"
                     ? "Waiting for card credit…"
                     : "Waiting for payment…"
                   : `Add GHS ${ghs}`}
             </button>
-            {!pending && !topup.error ? <TestPaymentNote /> : null}
-            {pending && !topup.error ? (
+            {!showTopUpWait && !topup.error ? <TestPaymentNote /> : null}
+            {showTopUpWait && !topup.error ? (
               <PendingTx
                 title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}
                 text={
@@ -378,10 +388,10 @@ export function CommuterPage() {
                 }
               />
             ) : null}
-            {pending && topup.pending && !topup.error ? (
+            {showTopUpWait && topup.pending && !topup.error ? (
               <a href={topup.pending.url} target="_blank" rel="noreferrer">Reopen the payment window</a>
             ) : null}
-            {pending ? (
+            {showTopUpWait ? (
               <button className="link-button" type="button" data-testid="topup-dismiss" onClick={dismissTopUp}>
                 {topup.stage === "crediting" || topup.creditWait > 0
                   ? "Balance already updated? Clear this wait"

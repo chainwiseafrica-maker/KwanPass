@@ -62,11 +62,15 @@ export function WalletPage() {
     if (!clients || !ready) return;
     let stop = false;
     setSessionProbe(true);
+    const giveUp = window.setTimeout(() => { if (!stop) setSessionProbe(false); }, 2500);
     void restorePasskeyWallet(clients)
       .then((address) => { if (!stop) setWallet(address); })
       .catch(() => undefined)
-      .finally(() => { if (!stop) setSessionProbe(false); });
-    return () => { stop = true; };
+      .finally(() => {
+        window.clearTimeout(giveUp);
+        if (!stop) setSessionProbe(false);
+      });
+    return () => { stop = true; window.clearTimeout(giveUp); };
   }, [clients, ready]);
 
   // R5-6: a leftover card from another rider must not stick after this wallet signs in.
@@ -289,7 +293,9 @@ export function WalletPage() {
               {busy === "freeze" ? "Confirm with your passkey…" : state?.blocked ? "Card is frozen" : "Freeze lost card"}
             </button>
             {state?.blocked ? (
-              <p className="hint" data-testid="withdraw-blocked">A frozen card cannot move its balance. Ops refunds the whole balance to the recovery address you saved.</p>
+              <p className="hint" data-testid="withdraw-blocked">
+                A frozen card cannot move its balance. Only an operator can unblock it. Ops can also refund the whole balance to the recovery address you saved.
+              </p>
             ) : (
               <>
                 <label>

@@ -595,6 +595,11 @@ main { min-width: 0; }
   opacity: 0;
 }
 .pass.is-tapped .ready-chip, .pass.is-success .success-veil { opacity: 1; }
+.ready-chip.is-frozen {
+  opacity: 1;
+  background: var(--bad, #b8202b);
+  color: #fff;
+}
 .pay-flash {
   position: absolute;
   inset: 0;

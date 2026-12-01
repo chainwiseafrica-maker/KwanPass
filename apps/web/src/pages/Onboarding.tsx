@@ -431,11 +431,24 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
+                  required
                   value={phone}
                   aria-invalid={phoneError ? true : undefined}
                   onChange={(event) => {
                     setPhone(event.target.value);
                     if (phoneError) setPhoneError(null);
+                  }}
+                  onBlur={() => {
+                    const next = digitsPhone(phone);
+                    if (!phone.trim()) {
+                      setPhoneError("Enter a Ghana mobile number before you create a passkey.");
+                      return;
+                    }
+                    if (!validPhone(next)) {
+                      setPhoneError("Type a Ghana mobile number in the field above. The placeholder is only an example. Paystack’s test MoMo 055 123 4987 also works here.");
+                      return;
+                    }
+                    setPhoneError(null);
                   }}
                   placeholder="e.g. 024 123 4567"
                   data-testid="onboard-phone"
@@ -444,7 +457,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                   <span className="field-error" role="alert" data-testid="onboard-phone-error">{phoneError}</span>
                 ) : (
                   <span className="hint">
-                    {PHONE_HINT} For Paystack test MoMo you can use <strong translate="no">055 123 4987</strong> — the same number the pay step uses.
+                    Required. {PHONE_HINT} For Paystack test MoMo you can use <strong translate="no">055 123 4987</strong> — the same number the pay step uses.
                   </span>
                 )}
               </label>

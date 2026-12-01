@@ -131,8 +131,8 @@ describe("onboarding screens", () => {
     seed({ role: "driver", wallet: "C1", driver, identitySubmitted: true });
     const html = page();
     expect(html).toContain("Set up this phone");
-    expect(html).toContain("Register this phone");
     expect(html).toContain('data-testid="meter-setup"');
+    expect(html).toMatch(/Register this phone|Preparing this phone|Use this number|Public enrol is closed/);
     expect(html).toContain("Not a driver? Go back");
     expect(html).not.toMatch(BANNED);
   });

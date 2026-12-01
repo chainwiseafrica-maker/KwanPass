@@ -22,10 +22,12 @@ describe("validator local-first and offline latch", () => {
     expect(src).not.toContain("setOfflineToggle(true)");
   });
 
-  it("re-reads navigator.onLine on a timer and when the tab becomes visible", () => {
-    expect(src).toContain("navigator.onLine");
-    expect(src).toContain('visibilitychange');
-    expect(src).toContain("setInterval");
-    expect(src).toContain("setBrowserOnline(navigator.onLine)");
+  it("latches offline from the offline event and never polls Online from a stale navigator.onLine", () => {
+    expect(src).toContain('window.addEventListener("offline"');
+    expect(src).toContain("setBrowserOnline(false)");
+    expect(src).toContain("if (!navigator.onLine) setBrowserOnline(false)");
+    expect(src).not.toContain("setInterval");
+    expect(src).toContain("checked={workOffline}");
+    expect(src).toContain("await queueTap(card, kilometres)");
   });
 });
