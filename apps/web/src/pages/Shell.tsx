@@ -4,7 +4,7 @@ import { explorerTx } from "@kwanpass/clients/network";
 
 export function Shell({ role, title, lede, children, actions, crumbs = true }: { role: string; title: string; lede: string; children: ReactNode; actions?: ReactNode; crumbs?: boolean }) {
   return (
-    <main id="content" className={`surface surface-${role.toLowerCase()}`}>
+    <main id="content" className={`surface surface-${role.toLowerCase()} phone-column`}>
       <header className="page-head">
         {crumbs ? (
           <nav className="crumbs" aria-label="Breadcrumb">

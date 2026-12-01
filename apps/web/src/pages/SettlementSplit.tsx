@@ -114,7 +114,10 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
     return (
       <section className="stack split-section" aria-label="Settlement split">
         <h2>Settlement split</h2>
-        <p className="empty-title">No fares yet today.</p>
+        <div className="empty empty-next">
+          <p className="empty-title">No fares yet today.</p>
+          <p className="hint">The split appears after the first bus, train, or taxi charge.</p>
+        </div>
       </section>
     );
   }

@@ -70,7 +70,7 @@ export function WithdrawSheet({
     try {
       await onConnect();
     } catch (error) {
-      setBad(error instanceof Error ? error.message : "The wallet did not connect.");
+      setBad(error instanceof Error ? error.message : "Sign-in did not finish.");
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,7 @@ export function WithdrawSheet({
             <h2 id="withdraw-title">Withdrew {formatMoney(done.amount)}</h2>
             <dl>
               <dt>Sent to</dt>
-              <dd>{address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "Your wallet"}</dd>
+              <dd>{address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "This sign-in"}</dd>
               <dt>Still pending</dt>
               <dd>{formatMoney(pending > done.amount ? pending - done.amount : 0n)}</dd>
             </dl>
@@ -103,7 +103,7 @@ export function WithdrawSheet({
             </p>
             {address === null ? (
               <>
-                <p className="hint">Withdrawing moves KGHS to a wallet you control, so the money is yours the moment it lands. Sign in with your passkey to confirm it.</p>
+                <p className="hint">Get paid moves what you are owed. Sign in with your passkey to confirm it.</p>
                 <button className="button xl wide" type="button" data-sheet-focus disabled={busy} onClick={() => void connect()}>
                   {busy ? "Waiting for your passkey…" : "Sign in with passkey"}
                 </button>
@@ -133,7 +133,7 @@ export function WithdrawSheet({
                 </button>
                 <p className="hint">
                   Sent to {address.slice(0, 4)}…{address.slice(-4)}.{" "}
-                  {passkey ? "You confirm with your passkey. KwanPass pays the network fee." : "The network fee is paid by that wallet."}
+                  {passkey ? "You confirm with your passkey. KwanPass pays the network fee." : "The network fee is paid by that sign-in."}
                 </p>
               </>
               )

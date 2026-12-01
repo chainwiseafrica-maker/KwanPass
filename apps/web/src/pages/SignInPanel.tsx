@@ -25,6 +25,7 @@ export function SignInPanel({
 }) {
   const { signer, busy, error, noPasskey, passkeyReady } = auth;
   const headingId = `signin-${who}`;
+  const plain = who === "driver";
   return (
     <section className="panel stack signin" aria-labelledby={headingId} data-testid="signin-panel">
       <h2 id={headingId}>{title}</h2>
@@ -35,14 +36,16 @@ export function SignInPanel({
               {signer.kind === "passkey" ? <KeyRound size={20} strokeWidth={2} /> : <Wallet size={20} strokeWidth={2} />}
             </span>
             <span className="identity-text">
-              <strong>{signer.kind === "passkey" ? "Passkey wallet" : "Stellar wallet"}</strong>
+              <strong>{signer.kind === "passkey" ? (plain ? "Passkey" : "Passkey wallet") : (plain ? "Another sign-in" : "Stellar wallet")}</strong>
               <span data-testid="signer-address">Signed in</span>
             </span>
           </div>
           <p className="hint">
             {signer.kind === "passkey"
               ? `You confirm each ${who === "driver" ? "trip and payout" : "change"} with your passkey. KwanPass pays the network fee.`
-              : "Your wallet app asks you to sign each transaction and pays the fee in XLM."}
+              : plain
+                ? "That app asks you to sign each time, and it pays the network fee."
+                : "Your wallet app asks you to sign each transaction and pays the fee in XLM."}
           </p>
           <button className="button secondary" type="button" data-testid="sign-out" onClick={() => void auth.signOut()}>
             Sign out
@@ -51,7 +54,9 @@ export function SignInPanel({
       ) : (
         <>
           <p className="hint">
-            Use a passkey on this device: your fingerprint, face, or screen lock. No seed phrase, no XLM. KwanPass pays the network fee on Testnet.
+            {plain
+              ? "Use a passkey on this phone: your fingerprint, face, or screen lock. KwanPass pays the network fee on Testnet."
+              : "Use a passkey on this device: your fingerprint, face, or screen lock. No seed phrase, no XLM. KwanPass pays the network fee on Testnet."}
           </p>
           {!passkeySupported() ? <Banner kind="warn">This browser can&apos;t use passkeys. Open KwanPass in Chrome, Safari, or Edge.</Banner> : null}
           {passkeyReady ? (
@@ -62,7 +67,7 @@ export function SignInPanel({
                   <span>No passkey was confirmed. Create one, or try the prompt again. Nothing was charged.</span>
                 </p>
                 <button className="button xl wide" type="button" data-testid="create-passkey" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
-                  {busy === "create" ? "Creating your wallet…" : "Create a passkey wallet"}
+                  {busy === "create" ? (plain ? "Creating your passkey…" : "Creating your wallet…") : (plain ? "Create a passkey" : "Create a passkey wallet")}
                 </button>
               </>
             ) : (
@@ -75,13 +80,13 @@ export function SignInPanel({
             <Banner kind="warn">Passkey sign-in needs the KwanPass gateway, which this network config doesn&apos;t have.</Banner>
           )}
           {!noPasskey && passkeyReady ? (
-            <button className="link-button" type="button" data-testid="create-passkey-link" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
-              {busy === "create" ? "Creating your wallet…" : "New here? Create a passkey wallet"}
+            <button className="button secondary wide" type="button" data-testid="create-passkey-link" disabled={busy !== null} onClick={() => void auth.createPasskey(passkeyName)}>
+              {busy === "create" ? (plain ? "Creating your passkey…" : "Creating your wallet…") : (plain ? "New here? Create a passkey" : "New here? Create a passkey wallet")}
             </button>
           ) : null}
           {allowWallet ? (
-            <button className="button secondary wide" type="button" data-testid="signin-wallet" disabled={busy !== null} onClick={() => void auth.connectExternal()}>
-              {busy === "wallet" ? "Opening wallets…" : "Use a Stellar wallet instead"}
+            <button className="button secondary wide" type="button" data-testid={plain ? "signin-other" : "signin-wallet"} disabled={busy !== null} onClick={() => void auth.connectExternal()}>
+              {busy === "wallet" ? (plain ? "Opening sign-in…" : "Opening wallets…") : (plain ? "Use a Stellar app instead" : "Use a Stellar wallet instead")}
             </button>
           ) : null}
         </>

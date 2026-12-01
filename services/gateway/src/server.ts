@@ -1,13 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Keypair, nativeToScVal, scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
-import { keypairAuthSigner, parseCardId, parseGhs, prepareSponsoredCall, signSponsoredCall } from "@kwanpass/clients";
+import { KycDirectory, keypairAuthSigner, parseCardId, parseGhs, parseCustomerBody, prepareSponsoredCall, reviewTopUp, sep12Get, signSponsoredCall, type CustomerInput, type KycRole } from "@kwanpass/clients";
 import { z } from "zod";
 import { IssuedCards, randomVirtualCard, verifyCardProof } from "./cards.js";
 import type { Submitter } from "./channels.js";
 import type { AccountBootstrap } from "./accounts.js";
 import { checkHostFunction, type RelayPolicy, type WasmLookup } from "./policy.js";
 import { discoverAnchor, getSep24Transaction, sep10Token, startInteractiveDeposit, type AnchorInfo } from "./sep24.js";
+import { moneyParty, reviewRelay } from "./kyc-gate.js";
 
 export interface GatewayDeps {
   rpcUrl: string;
@@ -64,10 +65,14 @@ export interface GatewayDeps {
   /** Test hook: pick the next virtual card id. */
   nextCard?: () => bigint;
   log?: (event: string, data: Record<string, unknown>) => void;
+  /** Test-mode KYC. Defaults to a memory store for this process. */
+  kyc?: KycDirectory;
+  /** Forwards an accepted check to the anchor business server. Failures are logged, not fatal. */
+  kycSync?: (input: CustomerInput) => Promise<void>;
 }
 
 class HttpError extends Error {
-  constructor(public status: number, message: string, public code = "BAD_REQUEST") {
+  constructor(public status: number, message: string, public code = "BAD_REQUEST", public extra: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -95,6 +100,17 @@ const topupSchema = z.object({
   card: z.union([z.string(), z.number()]),
   amount: z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter an amount like 10.00"),
 });
+
+async function readRaw(req: IncomingMessage, limit = 8 * 1024): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new HttpError(413, "Body too large.");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
 
 async function readJson(req: IncomingMessage, limit = 64 * 1024): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -147,6 +163,7 @@ export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, hops 
 
 export function createGateway(deps: GatewayDeps): Server {
   const log = deps.log ?? ((event, data) => console.log(JSON.stringify({ event, ...data })));
+  const kyc = deps.kyc ?? new KycDirectory();
   const perMinute = deps.relayPerMinute ?? 30;
   const hits = new Map<string, number[]>();
   const origins = new Set(deps.allowedOrigins);
@@ -252,6 +269,14 @@ export function createGateway(deps: GatewayDeps): Server {
       if (body.xdr) throw new HttpError(400, "Signed-envelope fee bumps are not sponsored; send {func, auth}.", "UNSUPPORTED");
       const decision = await checkHostFunction(deps.policy, body.func ?? "", body.auth ?? [], deps.wasmOf);
       if (!decision.ok) throw new HttpError(403, decision.reason, "NOT_SPONSORED");
+      const party = moneyParty(body.func ?? "");
+      if (party) {
+        const role: KycRole = party.fn === "owner_withdraw" ? "rider" : "driver";
+        const person = kyc.find({ account: party.account, role });
+        const review = reviewRelay(party.fn, party.account, party.amountGhs, person);
+        if (!review.ok) throw new HttpError(403, review.message, review.code, { status: review.status, kyc_status: review.kycStatus, upgrade: review.upgrade || undefined });
+        if (person && party.amountGhs && (party.fn === "owner_withdraw" || party.fn === "withdraw_amount")) kyc.noteCashOut(person.id, party.amountGhs);
+      }
       if (decision.kind === "deploy" && deployLimited(ip)) throw new HttpError(429, "Too many new wallets from this network today.", "RATE_LIMITED");
       const result = await deps.submitter.submit(body.func!, body.auth ?? []);
       log("relay_submit", { kind: decision.kind, target: "contract" in decision ? decision.contract : decision.wasmHash, fn: "fn" in decision ? decision.fn : "deploy", hash: result.hash, status: result.status });
@@ -393,7 +418,11 @@ export function createGateway(deps: GatewayDeps): Server {
       if (limited(ip)) throw new HttpError(429, "Too many requests.", "RATE_LIMITED");
       const input = topupSchema.parse(await readJson(req));
       const card = parseCardId(String(input.card));
-      parseGhs(input.amount);
+      const amount = Number(input.amount).toFixed(2);
+      parseGhs(amount);
+      const holder = kyc.find({ memo: card.toString(), role: "rider" });
+      const review = reviewTopUp(holder, amount, new Date());
+      if (!review.ok) throw new HttpError(403, review.message, review.code, { status: review.status, kyc_status: review.kycStatus, upgrade: review.upgrade || undefined });
       const { info, token } = await anchorSession();
       const start = await startInteractiveDeposit(info, token, {
         assetCode: deps.kghs.code,
@@ -403,8 +432,35 @@ export function createGateway(deps: GatewayDeps): Server {
         memo: card.toString(),
         memoType: "id",
       });
+      if (holder) kyc.noteTopUp(holder.id, amount);
       log("sep24_started", { card: card.toString(), id: start.id });
       return [200, { success: true, data: start }];
+    }
+
+    if ((req.method === "GET" || req.method === "PUT") && url.pathname === "/api/kyc") {
+      if (limited(ip)) throw new HttpError(429, "Too many requests.", "RATE_LIMITED");
+      if (req.method === "GET") {
+        const type = url.searchParams.get("type") ?? undefined;
+        const role: KycRole | undefined = type === "driver" ? "driver" : type ? "rider" : undefined;
+        const customer = kyc.find({
+          id: url.searchParams.get("id") ?? undefined,
+          account: url.searchParams.get("account") ?? undefined,
+          memo: url.searchParams.get("memo") ?? undefined,
+          role,
+        });
+        return [200, { success: true, data: { customer, body: sep12Get(customer, type) } }];
+      }
+      const parsed = parseCustomerBody(req.headers["content-type"]?.toString() ?? "application/json", await readRaw(req, 8 * 1024));
+      if (!parsed.ok) throw new HttpError(400, parsed.message, "verification_needed");
+      const decided = kyc.put(parsed.value);
+      if (decided.customer && decided.httpStatus === 200) {
+        void deps.kycSync?.(parsed.value).catch((error: unknown) => log("kyc_sync_failed", { message: error instanceof Error ? error.message : "sync failed" }));
+      }
+      log("kyc_put", { role: decided.customer?.role ?? parsed.value.type, status: decided.body.status, tier: decided.customer?.tier });
+      if (decided.httpStatus !== 200) {
+        throw new HttpError(decided.httpStatus, decided.body.message ?? "More information is needed.", "verification_needed", { status: decided.body.status, fields: decided.body.fields });
+      }
+      return [200, { success: true, data: { customer: decided.customer, body: decided.body } }];
     }
 
     const m = /^\/api\/topups\/sep24\/([0-9a-f-]{8,64})$/.exec(url.pathname);
@@ -422,7 +478,7 @@ export function createGateway(deps: GatewayDeps): Server {
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
         ...(origin ? { "access-control-allow-origin": origin, vary: "origin" } : {}),
-        "access-control-allow-methods": "GET,POST,OPTIONS",
+        "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
         "access-control-allow-headers": "content-type,x-client-name,x-client-version",
         "access-control-max-age": "600",
       });
@@ -434,7 +490,7 @@ export function createGateway(deps: GatewayDeps): Server {
       const [status, body] = await route(req, url);
       send(res, status, body, origin);
     } catch (e) {
-      if (e instanceof HttpError) return send(res, e.status, { success: false, error: e.code, message: e.message }, origin);
+      if (e instanceof HttpError) return send(res, e.status, { success: false, error: e.code, message: e.message, ...e.extra }, origin);
       if (e instanceof z.ZodError) return send(res, 400, { success: false, error: "BAD_REQUEST", message: e.issues[0]?.message ?? "Bad request." }, origin);
       const message = e instanceof Error ? e.message : String(e);
       log("gateway_error", { message: message.replace(/S[A-Z2-7]{55}/g, "S***") });

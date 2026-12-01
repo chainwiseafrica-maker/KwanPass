@@ -1,4 +1,95 @@
-import { Asset, Horizon, Keypair, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Horizon, Keypair, Memo, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+
+/** Horizon `extras.result_codes`, normalized. `operations` is empty for a transaction-level rejection. */
+export interface ResultCodes {
+  transaction: string;
+  operations: string[];
+}
+
+export class PermanentPaymentError extends Error {
+  readonly codes: ResultCodes;
+  constructor(message: string, codes: ResultCodes) {
+    super(message);
+    this.name = "PermanentPaymentError";
+    this.codes = codes;
+  }
+}
+
+/** Pull `tx_failed` / `op_underfunded` off a Horizon 400. The SDK's message is only "400 Bad Request". */
+export function horizonResultCodes(error: unknown): ResultCodes | null {
+  const getter = (error as { getResultCodes?: () => { transaction?: string; operations?: string[] } }).getResultCodes;
+  if (typeof getter === "function") {
+    try {
+      const codes = getter.call(error);
+      if (codes?.transaction) return { transaction: codes.transaction, operations: codes.operations ?? [] };
+    } catch {
+      // A non-Horizon error can expose a throwing getter. Fall through to the body.
+    }
+  }
+  const raw = (error as { response?: { data?: { extras?: { result_codes?: { transaction?: string; operations?: string[] } } } } }).response?.data?.extras
+    ?.result_codes;
+  if (!raw?.transaction) return null;
+  return { transaction: raw.transaction, operations: raw.operations ?? [] };
+}
+
+/**
+ * Decode a transaction `result_xdr` the way Horizon names the codes.
+ * The live underfunded payment is `tx_failed` with operation `op_underfunded`.
+ */
+export function codesFromResultXdr(resultXdr: string): ResultCodes | null {
+  let parsed: { result?: Record<string, unknown> };
+  try {
+    parsed = JSON.parse(JSON.stringify(xdr.TransactionResult.fromXDR(resultXdr, "base64"))) as { result?: Record<string, unknown> };
+  } catch {
+    return null;
+  }
+  const result = parsed.result;
+  if (!result) return null;
+  const transaction = Object.keys(result)[0];
+  if (!transaction) return null;
+  const operations: string[] = [];
+  const body = result[transaction];
+  if (Array.isArray(body)) {
+    for (const op of body) {
+      if (!op || typeof op !== "object") continue;
+      const inner = (op as { op_inner?: Record<string, unknown> }).op_inner;
+      if (!inner) continue;
+      const kind = Object.keys(inner)[0];
+      const code = kind ? inner[kind] : undefined;
+      if (typeof code === "string") operations.push(code.startsWith("op_") ? code : `op_${code}`);
+    }
+  }
+  return { transaction, operations };
+}
+
+const RETRYABLE_TX = new Set(["tx_bad_seq", "tx_too_late", "tx_too_early"]);
+
+/**
+ * A human sentence for a payment that will fail the same way if it is rebuilt.
+ * `tx_bad_seq` and `tx_too_late` return null: those envelopes are rebuilt once.
+ */
+export function paymentFailureMessage(codes: ResultCodes | null, reference: string): string | null {
+  if (!codes?.transaction || RETRYABLE_TX.has(codes.transaction)) return null;
+  const op = codes.operations.join(",");
+  const label = op ? `${codes.transaction}/${op}` : codes.transaction;
+  const ref = ` Support reference ${reference}.`;
+  if (codes.operations.includes("op_underfunded")) {
+    return `The anchor's KGHS float is empty, so this top-up was not sent (${label}). Nothing else will be charged.${ref}`;
+  }
+  if (codes.operations.some((code) => code === "op_no_trust" || code === "op_not_authorized" || code === "op_src_not_authorized" || code === "op_no_issuer")) {
+    return `The receiving account cannot hold KGHS (${label}). Nothing else will be charged.${ref}`;
+  }
+  if (codes.operations.includes("op_no_destination")) {
+    return `The Stellar account for this top-up does not exist (${label}). Nothing else will be charged.${ref}`;
+  }
+  if (codes.transaction === "tx_insufficient_balance") {
+    return `The anchor account cannot pay the Stellar fee (${label}). Nothing else will be charged.${ref}`;
+  }
+  if (codes.transaction === "tx_failed") {
+    return `The Stellar payment was rejected (${label}). Nothing else will be charged.${ref}`;
+  }
+  return null;
+}
 
 export interface PreparedPayment {
   hash: string;
@@ -41,6 +132,8 @@ export interface Payer {
   prepare(input: { destination: string; amount: string; memo?: string; memoType?: string }): Promise<PreparedPayment>;
   submit(xdr: string): Promise<void>;
   lookup(hash: string): Promise<Lookup>;
+  /** Why a hash that is already on the ledger failed. Absent on test doubles that only return "failed". */
+  failureCodes?(hash: string): Promise<ResultCodes | null>;
 }
 
 function memoOf(memo?: string, type?: string): Memo {
@@ -104,6 +197,16 @@ export function horizonPayer(opts: { horizonUrl: string; networkPassphrase: stri
       } catch (e) {
         if ((e as { response?: { status?: number } }).response?.status === 404) return "notfound";
         throw e;
+      }
+    },
+    async failureCodes(hash) {
+      try {
+        const tx = await server.transactions().transaction(hash).call();
+        const resultXdr = (tx as { result_xdr?: string }).result_xdr;
+        if (!resultXdr || tx.successful) return null;
+        return codesFromResultXdr(resultXdr);
+      } catch {
+        return null;
       }
     },
   };

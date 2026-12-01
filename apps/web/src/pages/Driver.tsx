@@ -23,6 +23,8 @@ import {
   type MeterSample,
 } from "@kwanpass/clients";
 import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
+import { canGoOnline, driverOnlineMessage } from "../kyc";
+import { loadOnboarding } from "../onboarding";
 import { formatMoney } from "../display";
 import { SheetFrame, useWake } from "../feedback";
 import { useClients } from "../useClients";
@@ -50,6 +52,7 @@ export function DriverPage() {
   const auth = useSignIn(clients, "driver");
   const address = auth.signer?.address ?? null;
   const viaPasskey = auth.signer?.kind === "passkey";
+  const online = canGoOnline(address);
   const [running, setRunning] = useState(false);
   const [metres, setMetres] = useState(0);
   const [waitSecs, setWaitSecs] = useState(0);
@@ -179,6 +182,7 @@ export function DriverPage() {
     setMessage(null);
     setPayNote(null);
     try {
+      if (!online) throw new Error("Check your Ghana Card and driver's licence before you take a fare.");
       if (!presented) throw new Error("Present the rider's card before charging. A typed number is not a trip.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
@@ -200,7 +204,7 @@ export function DriverPage() {
         });
         setPaySheet(true);
       } else {
-        throw new Error("Sign in first: use your passkey or a Stellar wallet.");
+        throw new Error("Sign in with your passkey before you collect a fare.");
       }
     } catch (error) {
       setPayNote({ ok: false, text: explainError(error, "payment") });
@@ -212,7 +216,8 @@ export function DriverPage() {
 
   /** Real on-chain withdraw to the connected wallet. "all" calls withdraw; an amount calls withdraw_amount. */
   async function withdrawTo(amount: bigint | "all"): Promise<WithdrawDone> {
-    if (!clients || !address) throw new Error("Sign in first: use your passkey or a Stellar wallet.");
+    if (!clients || !address) throw new Error("Sign in with your passkey before you get paid.");
+    if (!canGoOnline(address)) throw new Error("Check your Ghana Card and driver's licence before you get paid.");
     try {
       const sent = viaPasskey
         ? await import("../passkey").then(({ withdrawWithPasskey }) => withdrawWithPasskey(clients, address, amount)).then((r) => ({ hash: r.hash, result: r.amount }))
@@ -239,9 +244,10 @@ export function DriverPage() {
       crumbs={false}
       role="Driver"
       title={payout ? "Payout" : "Taxi meter"}
-      lede={payout ? "What this driver is owed, and a way to withdraw it." : "The meter prices the trip. Ending it charges the card and pays the driver in the same transaction."}
+      lede={payout ? "What you are owed, and how you get paid." : "The meter prices the trip. Ending it charges the card and pays you in the same transaction."}
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      <DriverStanding account={address} />
       {!payout && !address ? (
         <SignInPanel auth={auth} title="Driver sign-in" who="driver" passkeyName="KwanPass driver" />
       ) : null}
@@ -276,16 +282,16 @@ export function DriverPage() {
             <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
           </label>
           <div className="action-bar">
-            {address ? (
+            {!online ? (
+              <Link className="button xl wide" to={`/verify/driver?next=/driver&account=${encodeURIComponent(address ?? "")}`} data-testid="verify-to-drive">Verify to go online</Link>
+            ) : (
               <button className={`button xl wide${busy ? " is-sending" : ""}`} type="button" data-testid="pay" disabled={busy || idleMeter || !presented} onClick={pay}>
                 {busy ? (chargingSlow ? "Sending the charge…" : viaPasskey ? "Confirm with your passkey…" : "Charge sent…") : `Charge ${formatMoney(quoted)}`}
               </button>
-            ) : (
-              <a className="button xl wide" href="#signin-driver" data-testid="pay-signin">Sign in to charge {formatMoney(quoted)}</a>
             )}
           </div>
-          <button className="link-button" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
-          <p><Link to="/driver/payout">Payout</Link></p>
+          <button className="button secondary wide" type="button" onClick={presentBrowserCard}>Use the card on this phone</button>
+          <Link className="button secondary wide" to="/driver/payout">Payout</Link>
           {busy && !payNote ? <p className="banner ok" role="status">Charge sent. Waiting for confirmation.</p> : null}
           {payNote ? (
             <SheetFrame open={paySheet} onClose={() => setPaySheet(false)} labelledBy="pay-result-title">
@@ -322,7 +328,7 @@ export function DriverPage() {
           <details className="fold">
             <summary>Meter controls</summary>
             <div className="row">
-              <button className="button secondary grow" type="button" onClick={() => setRunning(true)} disabled={running}>Start</button>
+              <button className="button secondary grow" type="button" onClick={() => { if (online) setRunning(true); }} disabled={running || !online}>Start</button>
               <button className="button secondary grow" type="button" onClick={() => setRunning(false)} disabled={!running}>Stop</button>
             </div>
             <div className="meter">
@@ -345,7 +351,7 @@ export function DriverPage() {
           <SignInPanel auth={auth} title={address ? "Driver" : "Driver sign-in"} who="driver" passkeyName="KwanPass driver" allowWallet />
           <section className="panel stack">
             <h2>Earnings</h2>
-            {address ? <EarningsChart rows={earnings} /> : <p className="hint" data-testid="earnings-signed-out">Sign in to see what you earned in the last 7 days. Earnings are read from the settlement contract for your wallet.</p>}
+            {address ? <EarningsChart rows={earnings} /> : <p className="hint" data-testid="earnings-signed-out">Sign in to see what you earned in the last 7 days.</p>}
           </section>
           <section className="panel stack">
             <h2>Settlement</h2>
@@ -359,9 +365,13 @@ export function DriverPage() {
                 <strong data-testid="withdrawn">{!address ? "—" : withdrawn === null ? "…" : formatMoney(withdrawn)}</strong>
               </div>
             </div>
-            <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null} onClick={() => setWithdrawOpen(true)}>
-              Withdraw
-            </button>
+            {address && !canGoOnline(address) ? (
+              <Link className="button wide" to={`/verify/driver?next=/driver/payout&account=${encodeURIComponent(address)}`} data-testid="verify-to-withdraw">Verify to get paid</Link>
+            ) : (
+              <button className="button wide" type="button" data-testid="withdraw" disabled={busy || pending === null || !canGoOnline(address)} onClick={() => setWithdrawOpen(true)}>
+                Withdraw
+              </button>
+            )}
             {withdrawOpen && pending !== null ? (
               <WithdrawSheet
                 pending={pending}
@@ -374,12 +384,25 @@ export function DriverPage() {
               />
             ) : null}
             <p className="hint" data-testid="withdraw-note">
-              Withdraw sends KGHS on-chain to your wallet. Turning KGHS into cedis needs a licensed off-ramp partner,
-              which is not available on Testnet.
+              Get paid moves the balance you are owed. Turning that into cedis needs a licensed partner, which is not available on Testnet.
             </p>
           </section>
         </div>
       ) : null}
     </Shell>
+  );
+}
+
+function DriverStanding({ account }: { account: string | null }) {
+  const online = canGoOnline(account);
+  const card = loadOnboarding().card;
+  return (
+    <div className="stack" data-testid="driver-standing" data-can-go-online={online ? "true" : "false"}>
+      <p className={`driver-status${online ? " is-verified" : " is-waiting"}`} data-testid="driver-status" role="status">
+        {driverOnlineMessage(account)}
+      </p>
+      <Link className="button secondary wide" to={card ? "/card" : "/start?intent=rider-card"} data-testid="use-rider-card">Use my rider card</Link>
+      <Link className="button secondary wide" to="/start?change=1">Change role</Link>
+    </div>
   );
 }

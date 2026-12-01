@@ -10,7 +10,7 @@ const context = await browser.newContext({ viewport: { width: 420, height: 1200 
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("pageerror", e.message));
 await page.goto(`${BASE}/validator`);
-await page.getByTestId("nfc-panel").waitFor({ timeout: 30000 });
+await page.getByTestId("tap-submit").waitFor({ timeout: 30000 });
 await page.waitForTimeout(3000);
 await page.getByTestId("card-manual").fill(card);
 await page.getByTestId("tap-submit").click();
@@ -20,6 +20,7 @@ const hash = await page.getByTestId("receipt").locator("a").first().getAttribute
 console.log("tx:", hash);
 await page.getByRole("button", { name: "Done" }).click();
 // Offline: refresh the snapshot while online, go offline, queue two taps, come back, auto-sync via tap_batch.
+await page.getByTestId("more-tools").click();
 await page.getByTestId("snapshot-cards").fill(`${card},5012`);
 await page.getByTestId("snapshot-refresh").click();
 await page.getByTestId("snapshot-time").filter({ hasNotText: "No snapshot" }).waitFor({ timeout: 60000 });

@@ -8,10 +8,17 @@ function base(clients: KwanpassClients): string {
   return clients.config.gateway.url.replace(/\/$/, "");
 }
 
+export class GatewayError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+    this.name = "GatewayError";
+  }
+}
+
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
-  const body = (await res.json().catch(() => ({}))) as { success?: boolean; data?: T; message?: string } & T;
-  if (!res.ok || body.success === false) throw new Error(body.message ?? `Gateway error ${res.status}`);
+  const body = (await res.json().catch(() => ({}))) as { success?: boolean; data?: T; message?: string; error?: string } & T;
+  if (!res.ok || body.success === false) throw new GatewayError(body.message ?? `Gateway error ${res.status}`, body.error ?? "");
   return (body.data ?? body) as T;
 }
 

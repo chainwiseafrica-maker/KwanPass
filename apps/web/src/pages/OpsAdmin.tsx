@@ -9,7 +9,6 @@ import {
   readSplit,
   readTariff,
   readValidator,
-  submitBlock,
   submitRegisterValidator,
   submitSetCfg,
   submitSetSplit,
@@ -60,7 +59,6 @@ export function OpsAdmin({ clients, demo, address, onDone, focus = "settings" }:
   const [driverBps, setDriverBps] = useState(String(BUS_SPLIT.driverBps));
   const [unionBps, setUnionBps] = useState(String(BUS_SPLIT.unionBps));
   const [platformBps, setPlatformBps] = useState(String(BUS_SPLIT.platformBps));
-  const [card] = useState("1001");
   const [operatorPending, setOperatorPending] = useState(0n);
   const [review, setReview] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -171,15 +169,6 @@ export function OpsAdmin({ clients, demo, address, onDone, focus = "settings" }:
         const sent = await submitSetSplit(clients, adminSigner(), splitOperator, split);
         return sent.hash;
       }, "settlement");
-      return;
-    }
-    if (review === "block" || review === "unblock") {
-      const blocked = review === "block";
-      await run(async () => {
-        if (demo) publicDemoBlocked();
-        const sent = await submitBlock(clients, adminSigner(), BigInt(card), blocked);
-        return sent.hash;
-      });
       return;
     }
     if (review === "withdraw") {

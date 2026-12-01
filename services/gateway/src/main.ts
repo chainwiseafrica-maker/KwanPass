@@ -1,6 +1,8 @@
+import { createHmac } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { rpc, Networks } from "@stellar/stellar-sdk";
-import { keypairAuthSigner, prepareSponsoredCall, signSponsoredCall } from "@kwanpass/clients";
+import { KycDirectory, keypairAuthSigner, prepareSponsoredCall, signSponsoredCall, type Customer, type CustomerInput, type KycPersist } from "@kwanpass/clients";
 import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { channelsSubmitter } from "./channels.js";
 import { loadEnv, required } from "./env.js";
@@ -69,7 +71,44 @@ const gateway = createGateway({
       }
     : {}),
   log,
+  kyc: fileKyc(env.KYC_STORE ?? path.resolve("data/kyc.json")),
+  kycSync: env.ANCHOR_BUSINESS_URL && env.CALLBACK_API_SECRET ? (input) => syncKyc(env.ANCHOR_BUSINESS_URL!, env.CALLBACK_API_SECRET!, input) : undefined,
 });
+
+function fileKyc(file: string): KycDirectory {
+  const persist: KycPersist = {
+    load() {
+      try {
+        return JSON.parse(readFileSync(file, "utf8")) as Customer[];
+      } catch {
+        return [];
+      }
+    },
+    save(rows) {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(rows));
+    },
+  };
+  return new KycDirectory(persist);
+}
+
+/** Same HS256 shape the anchor callback verifier checks. The secret stays in the environment. */
+function callbackJwt(secret: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const body = Buffer.from(JSON.stringify({ iat: now, exp: now + 60, aud: "callback_api" })).toString("base64url");
+  const sig = createHmac("sha256", secret).update(`${header}.${body}`).digest("base64url");
+  return `${header}.${body}.${sig}`;
+}
+
+async function syncKyc(base: string, secret: string, input: CustomerInput): Promise<void> {
+  const res = await fetch(`${base.replace(/\/$/, "")}/callbacks/customer`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", authorization: `Bearer ${callbackJwt(secret)}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(`anchor kyc ${res.status}`);
+}
 
 const port = Number(env.PORT ?? 8790);
 gateway.listen(port, env.HOST ?? "127.0.0.1", () => log("gateway_listening", { port }));

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { KycDirectory, parseCustomerBody, reviewCashOut, reviewTopUp, sep12Get, type KycRole } from "@kwanpass/clients";
 import { z } from "zod";
 import { WITHDRAW_OFF, type Treasury } from "./cash.js";
 import { isWithdrawal, withdrawMemo } from "./withdraw.js";
@@ -27,6 +28,8 @@ export interface AnchorServerDeps extends DepositDeps {
   treasury?: Treasury;
   /** Public address that receives the rider's KGHS. DISTRIBUTION_ACCOUNT. */
   distributionAccount?: string;
+  /** Test-mode KYC records. Defaults to a memory store for this process. */
+  kyc?: KycDirectory;
 }
 
 const payBody = z.object({
@@ -70,7 +73,12 @@ function html(res: ServerResponse, status: number, body: string) {
   res.end(body);
 }
 
+function kycFailure(review: { message: string; code: string; status: string; kycStatus: string; upgrade: boolean }): Error {
+  return Object.assign(new Error(review.message), { status: 403, code: review.code, kycStatus: review.kycStatus, sepStatus: review.status, upgrade: review.upgrade });
+}
+
 export function createAnchorServer(deps: AnchorServerDeps) {
+  const kyc = deps.kyc ?? new KycDirectory();
   const sessionFor = (txId: string) => signJwt(deps.sessionSecret, { sub: txId, aud: "kwanpass-sep24-session" }, 30 * 60);
   const txOfSession = (s: string) => {
     const c = verifyJwt(deps.sessionSecret, s);
@@ -102,7 +110,28 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     }
     if (tx.kind !== "deposit") return html(res, 400, simplePage("Not supported", "Only deposits are handled on this page."));
     if (tx.status !== "incomplete" && tx.status !== "pending_user_transfer_start") {
-      return html(res, 409, simplePage("Already started", `This top-up is ${tx.status}.`));
+      const row = deps.store.byTransaction(txId);
+      const watchState =
+        row?.state ??
+        (tx.status === "completed" ? "completed" : tx.status === "error" || tx.status === "expired" ? "failed" : "sending");
+      return html(
+        res,
+        200,
+        depositPage({
+          session: sessionFor(txId),
+          amount: row?.amount ?? tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "",
+          card: tx.memo ?? "",
+          resume: true,
+          watch: {
+            reference: row?.reference ?? "",
+            state: watchState,
+            detail: row?.state === "failed" ? (row.detail ?? "") : "",
+            stellar_tx: row?.stellar_tx ?? "",
+            support: row?.reference || txId,
+          },
+          ...pageBase,
+        }),
+      );
     }
     return html(res, 200, depositPage({ session: sessionFor(txId), amount: tx.amount_expected?.amount ?? "10.00", card: tx.memo ?? "", ...pageBase }));
   }
@@ -112,6 +141,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const tx = await deps.platform.getTransaction(txId);
     const amount = Number(body.amount).toFixed(2);
     if (Number(amount) < 1 || Number(amount) > 1000) throw Object.assign(new Error("Amount must be between GHS 1 and GHS 1,000"), { status: 400 });
+    const holder = kyc.find({ memo: tx.memo, role: "rider" });
+    const topUpReview = reviewTopUp(holder, amount, new Date());
+    if (!topUpReview.ok) throw kycFailure(topUpReview);
+    const rememberTopUp = () => {
+      if (holder) kyc.noteTopUp(holder.id, amount);
+    };
     if (deps.canReceive && (tx.status === "incomplete" || tx.status === "pending_user_transfer_start")) {
       // Never charge before we know the KGHS can land: a refund on mobile money is slow and manual.
       const receivable = tx.destination_account ? await deps.canReceive(tx.destination_account) : { ok: false as const, reason: "This top-up has no destination account." };
@@ -143,6 +178,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
       const charge = await deps.paystack.chargeCard({ email: body.email, amount: toPesewas(amount), reference, card: body.test_card, metadata });
       deps.log("paystack_charge", { reference, channel: "card", status: charge.data?.status, message: charge.message });
       if (!charge.data) throw new Error(charge.message);
+      rememberTopUp();
       return { reference, next: "poll", status: charge.data.status, display_text: charge.data.gateway_response ?? charge.message };
     }
     if (body.method === "card") {
@@ -155,6 +191,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
         metadata,
       });
       if (!init.status) throw new Error(init.message);
+      rememberTopUp();
       return { reference, next: "redirect", url: init.data.authorization_url };
     }
     if (!body.phone || !/^0\d{9}$/.test(body.phone)) throw Object.assign(new Error("Enter a 10-digit MoMo number"), { status: 400 });
@@ -166,6 +203,7 @@ export function createAnchorServer(deps: AnchorServerDeps) {
       deps.store.transition(reference, ["awaiting_payment"], "failed", { detail: charge.data.gateway_response ?? charge.message });
       throw Object.assign(new Error(charge.data.display_text || charge.data.gateway_response || "Charge failed"), { status: 402 });
     }
+    rememberTopUp();
     return { reference, next: st === "send_otp" ? "otp" : "poll", status: st, display_text: charge.data.display_text ?? charge.message };
   }
 
@@ -185,6 +223,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     const rawAmount = tx.amount_in?.amount ?? tx.amount_expected?.amount ?? "";
     const amount = Number(rawAmount).toFixed(2);
     if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) throw Object.assign(new Error("This withdrawal has no amount."), { status: 400 });
+    const person =
+      kyc.find({ phone: body.phone, role: "driver" }) ??
+      kyc.find({ phone: body.phone, role: "rider" }) ??
+      kyc.find({ memo: tx.memo, role: "rider" });
+    const cashReview = reviewCashOut(person, amount, new Date());
+    if (!cashReview.ok) throw kycFailure(cashReview);
     const memo = withdrawMemo(txId);
     const destination = deps.distributionAccount;
     const existing = deps.store.withdraw(txId);
@@ -204,14 +248,67 @@ export function createAnchorServer(deps: AnchorServerDeps) {
       });
     }
     deps.store.saveWithdraw({ transaction_id: txId, phone: body.phone, provider: body.provider, amount, memo, destination });
+    if (person) kyc.noteCashOut(person.id, amount);
     const message = `Send ${amount} KGHS from your wallet to ${destination}. Memo ${memo} (type id). The test transfer starts after that payment lands. No real cedis move.`;
     return { destination_account: destination, memo, memo_type: "id" as const, amount, asset: deps.assetId, message };
+  }
+
+  function customerAllowed(req: IncomingMessage): boolean {
+    const auth = req.headers.authorization?.replace(/^Bearer\s+/, "") ?? "";
+    try {
+      return hasAudience(verifyJwt(deps.callbackSecret, auth), "callback_api");
+    } catch {
+      return false;
+    }
+  }
+
+  async function customerApi(req: IncomingMessage, url: URL, res: ServerResponse): Promise<boolean> {
+    const p = url.pathname;
+    const root = p === "/callbacks/customer" || p === "/kyc/customer";
+    const nested = p.startsWith("/callbacks/customer/") || p.startsWith("/kyc/customer/");
+    if (!root && !nested) return false;
+    if (!customerAllowed(req)) {
+      json(res, 401, { error: "unauthorized" });
+      return true;
+    }
+    const id = nested ? decodeURIComponent(p.split("/").pop() ?? "") : "";
+    if (req.method === "DELETE" && id) {
+      kyc.remove(id);
+      json(res, 200, { id });
+      return true;
+    }
+    if (req.method === "GET" && root) {
+      const type = url.searchParams.get("type") ?? undefined;
+      const role: KycRole | undefined = type === "driver" ? "driver" : type ? "rider" : undefined;
+      const customer = kyc.find({
+        id: url.searchParams.get("id") ?? undefined,
+        account: url.searchParams.get("account") ?? undefined,
+        memo: url.searchParams.get("memo") ?? undefined,
+        phone: url.searchParams.get("mobile_number") ?? undefined,
+        role,
+      });
+      json(res, 200, sep12Get(customer, type));
+      return true;
+    }
+    if (req.method === "PUT" && root) {
+      const parsed = parseCustomerBody(req.headers["content-type"]?.toString() ?? "application/json", await raw(req));
+      if (!parsed.ok) {
+        json(res, 400, { message: parsed.message, status: "NEEDS_INFO", code: "verification_needed" });
+        return true;
+      }
+      const decided = kyc.put(parsed.value);
+      json(res, decided.httpStatus, { ...decided.body, id: decided.customer?.id ?? decided.body.id, code: decided.httpStatus === 200 ? undefined : "verification_needed" });
+      return true;
+    }
+    json(res, 404, { message: "Not found" });
+    return true;
   }
 
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", deps.publicUrl);
       const p = url.pathname;
+      if (await customerApi(req, url, res)) return;
       if (req.method === "GET" && p === "/health") return json(res, 200, { ok: true });
       if (req.method === "GET" && p === "/sep24/assets/archivo.woff2") {
         res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
@@ -280,8 +377,12 @@ export function createAnchorServer(deps: AnchorServerDeps) {
     } catch (e) {
       const status = (e as { status?: number }).status ?? (e instanceof z.ZodError ? 400 : 500);
       const message = e instanceof z.ZodError ? e.issues[0]?.message : e instanceof Error ? e.message : String(e);
-      deps.log("anchor_error", { status, message: String(message).replace(/sk_(test|live)_[A-Za-z0-9]+/g, "sk_***").slice(0, 300) });
-      return json(res, status, { message: status === 500 ? "Something went wrong" : message });
+      const extra = e as { code?: string; kycStatus?: string; sepStatus?: string; upgrade?: boolean };
+      deps.log("anchor_error", { status, code: extra.code, message: String(message).replace(/sk_(test|live)_[A-Za-z0-9]+/g, "sk_***").slice(0, 300) });
+      return json(res, status, {
+        message: status === 500 ? "Something went wrong" : message,
+        ...(extra.code ? { code: extra.code, status: extra.sepStatus, kyc_status: extra.kycStatus, upgrade: extra.upgrade || undefined } : {}),
+      });
     }
   });
 }

@@ -4,7 +4,7 @@ export const palette = {
   surface: "#ffffff",
   card: "#f7f9f5",
   ink: "#0f2a1f",
-  muted: "#4a5d54",
+  muted: "#24382f",
   gold: "#8a6400",
   kente: "#f2b705",
   link: "#0a6b47",
@@ -20,6 +20,12 @@ export const palette = {
   badBg: "#fde8e8",
   warnInk: "#5c4300",
   warnBg: "#fff4cc",
+  tierGold: "#5c3e0c",
+  tierGoldInk: "#fff6de",
+  tierSilver: "#d5dde6",
+  tierSilverInk: "#1a232c",
+  tierPlatinum: "#e7eef4",
+  tierPlatinumInk: "#15202a",
 } as const;
 
 /** WCAG contrast ratio between two #rrggbb colors. */

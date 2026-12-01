@@ -97,8 +97,9 @@ svg.ck{display:none;margin-left:auto;width:20px;height:20px;padding:3px;border-r
 .dotc{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line-strong);background:var(--surface);color:var(--muted)}
 .dotc svg{width:16px;height:16px;display:none}
 [data-s=done] .dotc{background:var(--forest);border-color:var(--forest);color:#fff}
-[data-s=done] .dotc .k-ok,[data-s=active] .dotc .k-spin,[data-s=error] .dotc .k-bad{display:block}
+[data-s=done] .dotc .k-ok,[data-s=active] .dotc .k-spin,[data-s=error] .dotc .k-bad,[data-s=slow] .dotc .k-bad{display:block}
 [data-s=active] .dotc{border-color:var(--forest);color:var(--forest)}
+[data-s=slow] .dotc{border-color:#8a5a00;color:#8a5a00;background:#fff8e8}
 [data-s=error] .dotc{background:var(--kola);border-color:var(--kola);color:#fff}
 .steps h3{margin:3px 0 0;font-size:1rem;font-weight:700}
 .steps li[data-s=todo] h3{color:var(--muted);font-weight:600}

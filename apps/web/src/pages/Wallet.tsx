@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { writeDemoCard } from "../demo-card";
-import { bindCard, gatewayEnabled, startTopUp, topUpStatus } from "../gateway";
+import { bindCard, gatewayEnabled } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
 import { explainRecoveryError, explainWithdrawError, parseRecoveryAddress } from "../recovery";
 import { RecoveryAddressField } from "../recovery-field";
 import { useClients } from "../useClients";
-import { KghsNote } from "../ui";
 import { Banner, Shell, TxLink } from "./Shell";
+import { riderRecord } from "../kyc-client";
+import { riderCashOutHook } from "../kyc-flow";
+import { requireKyc } from "../kyc";
+import { KycStatus } from "../kyc-ui";
 import { Scanner } from "./Scanner";
 
 const CARD_KEY = "kwanpass.wallet.card";
+
+function walletCheckTo(card: bigint): string | undefined {
+  const gate = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: "20.00" });
+  if (gate.status === "verified" || !gate.to) return undefined;
+  return `${gate.to}?next=/wallet&card=${card.toString()}`;
+}
 
 interface CardState {
   balance: bigint;
@@ -27,13 +37,13 @@ interface CardState {
  */
 export function WalletPage() {
   const { clients, error: configError } = useClients();
+  const navigate = useNavigate();
   const [wallet, setWallet] = useState<string | null>(null);
   const [cardText, setCardText] = useState(() => localStorage.getItem(CARD_KEY) ?? "");
   const [proof, setProof] = useState("");
   const [state, setState] = useState<CardState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ kind: "ok" | "bad" | "warn"; text: string; hash?: string } | null>(null);
-  const [amount, setAmount] = useState("10.00");
   const [refund, setRefund] = useState("");
   const [recovery, setRecovery] = useState("");
   const nfcAbort = useRef<AbortController | null>(null);
@@ -117,35 +127,16 @@ export function WalletPage() {
     }
   }
 
-  async function topUp() {
-    if (!clients || card === null) return;
-    parseGhs(amount);
-    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
-    const start = await startTopUp(clients, card, amount);
-    if (popup) popup.location.href = start.url;
-    else window.location.href = start.url;
-    for (let i = 0; i < 120; i += 1) {
-      await new Promise((r) => setTimeout(r, 4000));
-      const tx = await topUpStatus(clients, start.id);
-      if (tx.status === "completed") {
-        // The pool watcher credits the card with top_up_ref a few seconds after the anchor pays.
-        await new Promise((r) => setTimeout(r, 8000));
-        return { text: `Top-up of KGHS ${amount} completed through the KwanPass anchor (SEP-24).`, hash: tx.stellar_transaction_id };
-      }
-      if (tx.status === "error" || tx.status === "expired") throw new Error(`The top-up ended with status ${tx.status}.`);
-    }
-    throw new Error("The top-up is still pending. Check back in a minute.");
-  }
-
   const mine = Boolean(wallet && state?.owner === wallet);
 
   return (
-    <Shell role="Wallet" title="Your KwanPass wallet" lede="A passkey wallet that owns your card on Stellar. No seed phrase, no XLM needed: KwanPass sponsors the network fees.">
+    <Shell role="Wallet" title="Your KwanPass wallet" lede="A passkey signs you in. The wallet owns the card. The card is what you tap. KwanPass covers the Testnet fee.">
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
-      {clients && !ready ? <Banner kind="warn">Passkey wallets need the KwanPass gateway. This network config does not have one.</Banner> : null}
+      {clients && !ready ? <Banner kind="warn">A passkey needs the KwanPass service. This network config does not have one.</Banner> : null}
 
       <section className="panel stack" aria-labelledby="wallet-title">
-        <h2 id="wallet-title">Passkey wallet</h2>
+        <h2 id="wallet-title">Passkey</h2>
+        <p className="hint">This signs you in on this phone. It is not the card.</p>
         {wallet ? (
           <>
             <p data-testid="wallet-address">
@@ -163,20 +154,20 @@ export function WalletPage() {
               setWallet(made.contractId);
               return { text: "Wallet created with your passkey.", hash: made.hash };
             })}>
-              {busy === "create" ? "Creating…" : "Create wallet with a passkey"}
+              {busy === "create" ? "Creating…" : "Create a passkey"}
             </button>
             <button className="button secondary wide" type="button" disabled={!ready || busy !== null} onClick={() => clients && void run("connect", async () => {
               setWallet(await connectPasskeyWallet(clients));
             })}>
-              I already have one
+              I already have a passkey
             </button>
           </>
         )}
       </section>
 
       <section className="panel stack" aria-labelledby="card-title">
-        <h2 id="card-title">Card on this phone</h2>
-        <p className="hint">Use another card by entering its number. Add money from the card page.</p>
+        <h2 id="card-title">Card</h2>
+        <p className="hint">This is the number you tap. It is not the passkey. Add money from the card page.</p>
         <label>
           Card number
           <input inputMode="numeric" value={cardText} onChange={(e) => setCardText(e.target.value.trim())} data-testid="wallet-card" />
@@ -187,6 +178,7 @@ export function WalletPage() {
           ) : null}
           <Scanner onResult={applyTag} />
         </div>
+        {card !== null ? <KycStatus customer={riderRecord(card.toString())} checkTo={walletCheckTo(card)} /> : null}
         {state && card !== null ? (
           <dl className="stack">
             <div><dt>Balance</dt><dd data-testid="wallet-balance">KGHS {formatGhs(state.balance)}</dd></div>
@@ -243,6 +235,11 @@ export function WalletPage() {
                   <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
                 </label>
                 <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("withdraw", async () => {
+                  const gate = riderCashOutHook(riderRecord(card!.toString()), refund);
+                  if (!gate.allow) {
+                    navigate(`${gate.to}?next=/wallet&card=${card!.toString()}`);
+                    return;
+                  }
                   try {
                     const hash = await withdrawFromCard(clients, wallet!, card!, parseGhs(refund));
                     return { text: `Moved KGHS ${refund} from the card to your wallet.`, hash };
@@ -258,18 +255,8 @@ export function WalletPage() {
         ) : null}
       </section>
 
-      <section className="panel stack" aria-labelledby="topup-title">
-        <h2 id="topup-title">Top up with mobile money or card</h2>
-        <p className="hint">Paid through the KwanPass anchor (Stellar SEP-24). The anchor sends KGHS on Stellar and your card is credited once, even if a payment notice repeats.</p>
-        <label>
-          Amount to add (KGHS)
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="topup-amount" />
-        </label>
-        <button className="button xl wide" type="button" data-testid="topup-start" disabled={!ready || card === null || busy !== null} onClick={() => void run("topup", topUp)}>
-          {busy === "topup" ? "Finish paying in the window…" : "Top up"}
-        </button>
-        <KghsNote />
-      </section>
+      <p className="hint">Add money on your card. That is the only top-up.</p>
+      <Link className={wallet && !(card !== null && !mine) ? "button wide" : "button secondary wide"} to="/card#top-up">Top up your card</Link>
 
       {note ? (
         <Banner kind={note.kind}>
