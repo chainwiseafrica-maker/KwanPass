@@ -64,6 +64,14 @@ describe("Landing", () => {
     expect(open).toContain("Operate");
     expect(open).toContain('data-testid="menu-fares"');
     expect(open).toContain('data-testid="cta-driver"');
+    const chargeAt = open.indexOf('data-testid="menu-validator"');
+    const driveAt = open.indexOf('data-testid="cta-driver"');
+    const opsAt = open.indexOf('data-testid="menu-ops"');
+    const faresAt = open.indexOf('data-testid="menu-fares"');
+    expect(chargeAt).toBeGreaterThan(-1);
+    expect(driveAt).toBeGreaterThan(chargeAt);
+    expect(opsAt).toBeGreaterThan(driveAt);
+    expect(faresAt).toBeGreaterThan(opsAt);
   });
 
   it("renders the how-it-works overlay as a carousel dialog when open", () => {

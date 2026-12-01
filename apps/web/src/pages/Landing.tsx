@@ -45,13 +45,14 @@ export function LandingPage() {
     });
   }
 
+  // Jobs first (gate charge, then meter, then ops). Fares is reference reading, so it sits last.
   const menuItems: HomeMenuItem[] = [
     {
-      key: "fares",
-      label: "Fares",
-      copy: "What a bus, train, or taxi costs today.",
-      onSelect: openFares,
-      testId: "menu-fares",
+      key: "validator",
+      to: "/validator",
+      label: "Charge bus or train",
+      copy: "Tap a card at the gate on this phone.",
+      testId: "menu-validator",
     },
     {
       key: "driver",
@@ -61,18 +62,18 @@ export function LandingPage() {
       testId: "cta-driver",
     },
     {
-      key: "validator",
-      to: "/validator",
-      label: "Charge bus or train",
-      copy: "Tap a card at the gate on this phone.",
-      testId: "menu-validator",
-    },
-    {
       key: "ops",
       to: "/ops",
       label: "Operate",
       copy: "See the day, settle fares, and stop a lost card.",
       testId: "menu-ops",
+    },
+    {
+      key: "fares",
+      label: "Fares",
+      copy: "What a bus, train, or taxi costs today.",
+      onSelect: openFares,
+      testId: "menu-fares",
     },
   ];
 
