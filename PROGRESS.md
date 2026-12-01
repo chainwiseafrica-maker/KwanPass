@@ -67,7 +67,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Orca Batch 4 live verify (1 Dec 2026): gateway starter env restored (20-var cap); ENABLE_DEMO_OPS also opens validator enrol so B4-4 can sync. Next: push, wait gateway, browser B4-1…B4-5.
+Orca Batch 4 live verify (1 Dec 2026): PASS on qns7. Bundle `index-CrLCQsPw.js`, gateway `561f8c6` (enrol via ENABLE_DEMO_OPS). B4-1 Checked inherits across cards; B4-2 replace + Card blocked + 409 CARD_FROZEN; B4-3 stable newest-first list; B4-4 Synced 2 taps 5s + balance drop; B4-5 layouts + two full demos. Shots `/tmp/kwanpass-batch4/`. Imperfect: driver payout decimals/expert not asserted; post-sync bus/train low-balance (balance already spent).
 
 Orca Batch 4 (1 Dec 2026): KYC keyed to rider wallet (all cards inherit Checked); card issue/replace rate limit per wallet (≥10/hr) with plain-language wait; wallet card list stable + skeleton + newest-first; Synced N taps toast 5s. `pnpm check` green. Next: live browser verify B4-1…B4-5 on qns7 after Render redeploy.
 
