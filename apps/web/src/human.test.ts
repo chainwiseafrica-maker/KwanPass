@@ -14,4 +14,14 @@ describe("human errors", () => {
     expect(classifyError(new Error("Freighter is not installed")).title).toBe("No wallet installed");
     expect(classifyError(new Error("Wrong network: mainnet")).text).toContain("Stellar Testnet");
   });
+
+  it("turns a cancelled passkey create and a pubKeyCredParams refusal into a clear retry line", () => {
+    const cancelled = classifyError(Object.assign(new Error("The operation either timed out or was not allowed."), { name: "NotAllowedError" }));
+    expect(cancelled.kind).toBe("rejected");
+    expect(cancelled.text).toBe("Passkey setup was cancelled. Try again.");
+    const algs = classifyError(new Error("No available authenticator supported any of the specified pubKeyCredParams algorithms"));
+    expect(algs.kind).toBe("rejected");
+    expect(algs.text).toBe("Passkey setup was cancelled. Try again.");
+  });
 });
+

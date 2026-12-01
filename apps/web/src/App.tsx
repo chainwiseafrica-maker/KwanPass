@@ -73,7 +73,9 @@ export function App() {
             <Route path="/validator" element={<ValidatorPage />} />
             <Route path="/validator/setup" element={<ValidatorPage />} />
             <Route path="/driver" element={<DriverEntry />} />
+            <Route path="/driver/meter" element={<DriverEntry />} />
             <Route path="/driver/payout" element={<DriverEntry />} />
+            <Route path="/staff/drive" element={<Navigate to="/driver/meter" replace />} />
             <Route path="/ops" element={<OpsPage />} />
             <Route path="/ops/settlement" element={<OpsPage />} />
             <Route path="/ops/cards" element={<OpsPage />} />

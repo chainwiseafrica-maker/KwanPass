@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   ECONOMICS,
+  KYC_DEMO_LIMITS,
   MAX_HISTORY_DAYS,
   utcMidnightMs,
   encodeCardChallenge,
@@ -12,11 +13,11 @@ import {
   readSpentToday,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { GatewayError, gatewayEnabled } from "../gateway";
-import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
+import { GatewayError, gatewayEnabled, listWalletCards, type WalletCardRow } from "../gateway";
+import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen, formatHero } from "../display";
-import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
+import { Modal, SheetFrame, WakeNotice, useWake, wakeMessage } from "../feedback";
 import { useTilt } from "../motion";
 import { loadOnboarding } from "../onboarding";
 import { PassFace } from "../PassFace";
@@ -34,19 +35,49 @@ import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 import { useTopUp } from "../useTopUp";
 
-const amounts = ["20", "50", "100"];
+const WALLET_CARD_KEY = "kwanpass.wallet.card";
+
+function storedCardText(): string {
+  try {
+    return readDemoCard() || localStorage.getItem(WALLET_CARD_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function parseStoredCard(text: string): bigint | null {
+  try {
+    return text ? parseCardId(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** B2-7b: chips come from the same per-top-up limit the server enforces. */
+const TOPUP_LIMIT = Number(KYC_DEMO_LIMITS.rider.topUpGhs);
+const TOPUP_CHIP_CANDIDATES = ["10", "20", "50", "100"];
+const amounts = TOPUP_CHIP_CANDIDATES.filter((value) => Number(value) <= TOPUP_LIMIT);
+const TOPUP_GHS_KEY = "kwanpass.topup.ghs";
+
+function initialTopUpGhs(params: URLSearchParams): string {
+  const fromUrl = params.get("amount");
+  if (fromUrl && amounts.includes(fromUrl)) return fromUrl;
+  try {
+    const saved = sessionStorage.getItem(TOPUP_GHS_KEY);
+    if (saved && amounts.includes(saved)) return saved;
+  } catch {
+    // Private mode.
+  }
+  return amounts[0] ?? "10";
+}
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
   const navigate = useNavigate();
-  const [card, setCard] = useState<bigint | null>(() => {
-    try {
-      const text = readDemoCard();
-      return text ? parseCardId(text) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [params] = useSearchParams();
+  const [card, setCard] = useState<bigint | null>(() => parseStoredCard(storedCardText()));
+  const [walletCards, setWalletCards] = useState<WalletCardRow[]>([]);
+  const [walletCardsReady, setWalletCardsReady] = useState(false);
   const [nonce, setNonce] = useState("");
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -54,16 +85,14 @@ export function CommuterPage() {
   const [dailyCap, setDailyCap] = useState<bigint>(ECONOMICS.dailyCap);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [past, setPast] = useState<HistoryEntry[]>([]);
-  const [historyReady, setHistoryReady] = useState(() => {
-    try { return readDemoCard().trim() === ""; } catch { return true; }
-  });
+  const [historyReady, setHistoryReady] = useState(() => parseStoredCard(storedCardText()) === null);
   const [earlierLoading, setEarlierLoading] = useState(false);
   const tiltRef = useTilt();
   const [pressed, setPressed] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
   const [qr, setQr] = useState("");
-  const [ghs, setGhs] = useState("50");
+  const [ghs, setGhs] = useState(() => initialTopUpGhs(params));
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
@@ -75,8 +104,28 @@ export function CommuterPage() {
   const creditedGhs = topup.credit ? formatHero(BigInt(topup.credit.amount)) : null;
   const txHash = topup.credit?.hash ?? null;
   const [passkeyWallet, setPasskeyWallet] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  // B3-4: hold the metal face until balance (or error) lands, so a stale last-4 does not flash.
+  const faceReady = card === null || balance !== null || Boolean(balanceError);
   const balanceSlow = useWake(card !== null && balance === null && !balanceError);
-  const paymentSlow = useWake(pending && !confirmed, 2000);
+  const showTopUpWait = pending && !confirmed;
+  const paymentSlow = useWake(showTopUpWait, 2000);
+
+  function adoptCard(next: bigint) {
+    setCard(next);
+    setBalance(null);
+    setSpent(null);
+    setHistory([]);
+    setPast([]);
+    setHistoryReady(false);
+    const text = next.toString();
+    writeDemoCard(text);
+    try {
+      localStorage.setItem(WALLET_CARD_KEY, text);
+    } catch {
+      // Private mode.
+    }
+  }
 
   const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
 
@@ -98,12 +147,50 @@ export function CommuterPage() {
   useEffect(() => {
     if (!clients || !gatewayEnabled(clients) || !clients.config.smartAccount) {
       setPasskeyWallet(null);
+      setWalletCards([]);
+      setWalletCardsReady(true);
       return;
     }
     let cancelled = false;
     void restorePasskeyWallet(clients)
-      .then((id) => { if (!cancelled) setPasskeyWallet(id); })
-      .catch(() => { if (!cancelled) setPasskeyWallet(null); });
+      .then(async (id) => {
+        if (cancelled) return;
+        setPasskeyWallet(id);
+        if (!id) {
+          setWalletCards([]);
+          setWalletCardsReady(true);
+          return;
+        }
+        const seed = card?.toString() || storedCardText() || undefined;
+        try {
+          const res = await listWalletCards(clients, id, seed);
+          if (cancelled) return;
+          const rows = res.cards.slice();
+          if (seed && !rows.some((row) => row.card === seed)) {
+            rows.push({ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
+          }
+          setWalletCards(rows);
+          const match = rows.find((row) => row.status !== "replaced" && seed && row.card === seed);
+          const first = rows.find((row) => row.status !== "replaced");
+          const pick = match ?? first;
+          if (pick && (!card || pick.card !== card.toString())) adoptCard(parseCardId(pick.card));
+        } catch {
+          if (!cancelled) {
+            setWalletCards(seed
+              ? [{ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
+              : []);
+          }
+        } finally {
+          if (!cancelled) setWalletCardsReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPasskeyWallet(null);
+          setWalletCards([]);
+          setWalletCardsReady(true);
+        }
+      });
     return () => { cancelled = true; };
   }, [clients]);
 
@@ -123,6 +210,9 @@ export function CommuterPage() {
       readBalance(clients, card)
         .then((value) => { if (!cancelled) { setBalance(value); setBalanceError(null); } })
         .catch(() => { if (!cancelled) setBalanceError("Balance is unavailable right now. The card number is still valid."); });
+      clients.fare.card_blocked({ card })
+        .then((row) => { if (!cancelled) setBlocked(Boolean(row.result)); })
+        .catch(() => { if (!cancelled) setBlocked(false); });
       readSpentToday(clients, card)
         .then((value) => { if (!cancelled) setSpent(value); })
         .catch(() => { if (!cancelled) setSpent(null); });
@@ -168,11 +258,7 @@ export function CommuterPage() {
       const detail = (event as CustomEvent<string>).detail;
       if (!detail) return;
       try {
-        const parsed = parseCardId(detail);
-        setCard(parsed);
-        setBalance(null);
-        setSpent(null);
-        setHistoryReady(false);
+        adoptCard(parseCardId(detail));
       } catch {
         // The drawer keeps the typed value until it is a card number.
       }
@@ -203,24 +289,20 @@ export function CommuterPage() {
   }, [topup.credit, clients, card]);
 
   useEffect(() => {
-    if (topup.error) setBad(topup.error);
+    if (topup.error) {
+      setBad(topup.error);
+      setMessage(null);
+    }
   }, [topup.error]);
-
-  useEffect(() => {
-    if (!pending) {
-      return;
-    }
-    if (topup.stage === "crediting") {
-      setMessage("Payment received. Waiting for the watcher to confirm the card credit.");
-    } else if (topup.stage === "anchor") {
-      setMessage("Payment received. The anchor is sending KGHS to the pool.");
-    }
-  }, [pending, topup.stage]);
 
   async function topUp() {
     if (!clients || card === null) return;
     const amount = Number(ghs).toFixed(2);
-    const decision = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: amount });
+    const decision = requireKyc("rider-first-topup", {
+      card: card.toString(),
+      amountGhs: amount,
+      account: passkeyWallet ?? undefined,
+    });
     if (decision.status !== "verified") {
       navigate(`${decision.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
       return;
@@ -228,12 +310,14 @@ export function CommuterPage() {
     setBad(null);
     setMessage(null);
     try {
-      if (await topup.start(amount)) {
-        setMessage("Finish the payment in the payment window. The card credits when the watcher confirms it.");
-      }
+      await topup.start(amount);
     } catch (error) {
       if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
-        const again = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: amount });
+        const again = requireKyc("rider-first-topup", {
+          card: card.toString(),
+          amountGhs: amount,
+          account: passkeyWallet ?? undefined,
+        });
         navigate(`${again.to || "/verify/rider"}?next=/card&card=${card.toString()}&amount=${ghs}`);
         return;
       }
@@ -247,15 +331,24 @@ export function CommuterPage() {
     setBad(null);
   }
 
+  function retryTopUp() {
+    dismissTopUp();
+  }
+
   const trips = useMemo(
     () => [...history, ...past].filter((entry) => entry.kind !== "withdraw").sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     [history, past],
   );
   const tripsView = useLocation().pathname.endsWith("/trips");
-  const [params] = useSearchParams();
   const tier = parseCardTier(params.get("tier"));
   const holder = loadOnboarding().holder?.trim() || "KwanPass rider";
-  const gate = card === null ? null : requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+  const gate = card === null
+    ? null
+    : requireKyc("rider-first-topup", {
+      card: card.toString(),
+      amountGhs: Number(ghs).toFixed(2),
+      account: passkeyWallet ?? undefined,
+    });
   const checkTo = card !== null && gate && gate.status !== "verified" && gate.to
     ? `${gate.to}?next=/card&card=${card.toString()}&amount=${ghs}`
     : undefined;
@@ -285,8 +378,35 @@ export function CommuterPage() {
       {card !== null && !tripsView ? (
       <div className="card-desk">
         <div className="stack">
+          {passkeyWallet && walletCardsReady && walletCards.length > 0 ? (
+            <div className="stack" data-testid="card-switcher">
+              <p className="hint">Your cards</p>
+              <div className="row wrap">
+                {walletCards.map((row) => (
+                  <button
+                    key={row.card}
+                    type="button"
+                    className={`button ${card.toString() === row.card ? "" : "secondary"}`}
+                    aria-pressed={card.toString() === row.card}
+                    disabled={row.status === "replaced"}
+                    onClick={() => adoptCard(parseCardId(row.card))}
+                  >
+                    ···{row.card.slice(-4)}
+                    {row.status === "replaced" ? " (replaced)" : row.frozen_by ? " (frozen)" : ""}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">Add, replace, or unfreeze a card on <Link to="/wallet">Wallet</Link>.</p>
+            </div>
+          ) : null}
           <div className="tilt-clip">
           <div className="pass-stage" ref={tiltRef}>
+          {!faceReady ? (
+            <div className="pass-present" data-testid="card-face-skeleton" role="status" aria-busy="true" aria-label="Loading balance">
+              <div className="skeleton-line" />
+              <div className="skeleton-line" />
+            </div>
+          ) : (
           <button
             type="button"
             className="pass-present"
@@ -298,6 +418,7 @@ export function CommuterPage() {
               name={holder}
               balance={balanceError ? "Unavailable" : balance === null ? null : formatHero(balance)}
               last4={card.toString()}
+              frozen={blocked}
               className={`${pressed ? "is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
             >
               <span key={pulse} className="ripple" aria-hidden="true" />
@@ -308,86 +429,131 @@ export function CommuterPage() {
                   <path d="M22 37 l10 10 18-22" />
                 </svg>
               </span>
-              <span className="ready-chip" aria-hidden="true">Ready to tap</span>
+              <span className={`ready-chip${blocked ? " is-frozen" : ""}`} aria-hidden="true">{blocked ? "Frozen" : "Ready to tap"}</span>
               {confirmed && celebrate && creditedGhs && txHash ? (
                 <span className="success-veil">+GHS {creditedGhs}</span>
               ) : null}
             </PassFace>
           </button>
+          )}
           </div>
           </div>
           <p className="visually-hidden" aria-live="polite">
             {celebrate ? `Added GHS ${ghs}` : pressed ? "Card presented" : ""}
           </p>
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
-          {balance !== null && balance < ECONOMICS.busFare ? (
+          {blocked ? (
+            <p className="banner warn" role="status" data-testid="card-frozen">
+              This card is frozen. Money can&apos;t be added. Report it lost or contact support.
+            </p>
+          ) : null}
+          {!blocked && balance !== null && balance < ECONOMICS.busFare ? (
             <p className="banner bad low-balance" role="alert" data-testid="low-balance">
               <span className="toast-mark" aria-hidden="true">!</span>
               <span>Not enough for a bus fare ({formatMoney(ECONOMICS.busFare)}). <a href="#top-up">Top up to ride.</a></span>
             </p>
-          ) : balance !== null && balance < ECONOMICS.trainFare * 2n ? (
+          ) : !blocked && balance !== null && balance < ECONOMICS.trainFare * 2n ? (
             <p className="banner warn low-balance" role="status" data-testid="low-balance">
               <span className="toast-mark" aria-hidden="true">i</span>
               <span>Balance is low: about {(balance / ECONOMICS.busFare).toString()} bus {balance / ECONOMICS.busFare === 1n ? "ride" : "rides"} left. <a href="#top-up">Top up</a></span>
             </p>
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
-          <KycStatus customer={riderRecord(card.toString())} checkTo={checkTo} />
-          <a className="button secondary wide jump-topup" href="#top-up">Top up</a>
+          <KycStatus customer={riderRecord(card.toString(), { account: passkeyWallet ?? undefined })} checkTo={checkTo} />
+          {!blocked ? <a className="button secondary wide jump-topup" href="#top-up">Top up</a> : null}
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} aria-controls="card-code-title" onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
           </button>
           <Modal open={showQr} onClose={() => setShowQr(false)} labelledBy="card-code-title">
             <CardCodePanel number={maskCardNumber(card.toString())} src={qr} />
           </Modal>
-          <CapMeter spent={spent} cap={dailyCap} />
+          {!blocked ? <CapMeter spent={spent} cap={dailyCap} /> : null}
         </div>
         <div className="stack">
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
-            {gate && gate.status !== "verified" ? (
+            {blocked ? (
+              <p className="hint" data-testid="topup-frozen">
+                Top-up is off while this card is frozen. Ask an operator to unblock it from the ops desk, or report it lost on Wallet.
+              </p>
+            ) : gate && gate.status !== "verified" ? (
               <p className="kyc-inline" data-testid="topup-kyc">{gate.message}</p>
             ) : (
               <p className="hint">
                 Add money with mobile money or a card. The card credits when that payment is confirmed on-chain.
               </p>
             )}
+            {!blocked ? (
+            <>
+            <p className="hint" data-testid="topup-limit">Up to GHS {TOPUP_LIMIT.toFixed(2)} at a time.</p>
             <div className="amounts" role="group" aria-label="Amount">
-              {amounts.map((amount) => (
-                <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
-                  <span>{amount}</span>
-                  <small>GHS</small>
-                </button>
-              ))}
+              {TOPUP_CHIP_CANDIDATES.map((amount) => {
+                const over = Number(amount) > TOPUP_LIMIT;
+                return (
+                  <button
+                    key={amount}
+                    className="button secondary"
+                    type="button"
+                    aria-pressed={ghs === amount}
+                    disabled={over}
+                    title={over ? `Above the GHS ${TOPUP_LIMIT.toFixed(2)} limit` : undefined}
+                    onClick={() => {
+                      if (over) return;
+                      setGhs(amount);
+                      try {
+                        sessionStorage.setItem(TOPUP_GHS_KEY, amount);
+                      } catch {
+                        // Private mode.
+                      }
+                    }}
+                  >
+                    <span>{amount}</span>
+                    <small>GHS</small>
+                  </button>
+                );
+              })}
             </div>
-            <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || pending || !gatewayEnabled(clients)} onClick={() => void topUp()}>
+            </>
+            ) : null}
+            {!blocked ? (
+            <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || showTopUpWait || !gatewayEnabled(clients)} onClick={() => void topUp()}>
               {topup.busy
                 ? "Starting…"
-                : pending
+                : showTopUpWait
                   ? topup.stage === "crediting"
                     ? "Waiting for card credit…"
                     : "Waiting for payment…"
                   : `Add GHS ${ghs}`}
             </button>
-            <TestPaymentNote />
-            {pending ? (
+            ) : null}
+            {!blocked && !showTopUpWait && !topup.error ? <TestPaymentNote /> : null}
+            {showTopUpWait && !topup.error ? (
               <PendingTx
+                title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}
                 text={
-                  topup.stage === "crediting"
-                    ? "Paystack is done. The card credits when the watcher confirms this payment. Nothing is charged twice."
-                    : "The payment is open. The card credits when the watcher confirms it. Nothing is charged twice."
+                  paymentSlow
+                    ? topup.stage === "crediting"
+                      ? wakeMessage.crediting
+                      : wakeMessage.payment
+                    : topup.stage === "crediting"
+                      ? "Paystack is done. The card credits when the watcher confirms this payment."
+                      : "Finish Paystack if it is still open. The card credits when the watcher confirms it."
                 }
               />
             ) : null}
-            {pending ? <WakeNotice show={paymentSlow} kind={topup.stage === "crediting" ? "crediting" : "payment"} /> : null}
-            {pending && topup.pending ? (
+            {showTopUpWait && topup.pending && !topup.error ? (
               <a href={topup.pending.url} target="_blank" rel="noreferrer">Reopen the payment window</a>
             ) : null}
-            {pending && paymentSlow ? (
+            {showTopUpWait ? (
               <button className="link-button" type="button" data-testid="topup-dismiss" onClick={dismissTopUp}>
                 {topup.stage === "crediting" || topup.creditWait > 0
                   ? "Balance already updated? Clear this wait"
                   : "Cancel this wait"}
+              </button>
+            ) : null}
+            {topup.error ? (
+              <button className="button secondary wide" type="button" data-testid="topup-retry" onClick={retryTopUp}>
+                Try again
               </button>
             ) : null}
           </section>
@@ -400,15 +566,11 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added KGHS {creditedGhs ?? ghs}</h2>
+                <h2 id="topup-title">Added GHS {creditedGhs ?? ghs}</h2>
                 <p><span className="badge">Confirmed</span></p>
                 <dl>
-                  <dt>You paid</dt>
-                  <dd>GHS {creditedGhs ?? ghs}</dd>
-                  <dt>Added to card</dt>
-                  <dd>KGHS {creditedGhs ?? ghs}</dd>
-                  <dt>Method</dt>
-                  <dd>Mobile money or card</dd>
+                  <dt>Amount</dt>
+                  <dd>GHS {creditedGhs ?? ghs} → {creditedGhs ?? ghs} KGHS</dd>
                   <dt>Card</dt>
                   <dd>{card?.toString()}</dd>
                 </dl>
@@ -417,7 +579,7 @@ export function CommuterPage() {
               </article>
             </SheetFrame>
           ) : null}
-          {!confirmed && message ? <Banner kind="ok">{message}</Banner> : null}
+          {!confirmed && message && !bad ? <Banner kind="ok">{message}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
           <RecentActivity trips={trips} ready={historyReady} />
         </div>

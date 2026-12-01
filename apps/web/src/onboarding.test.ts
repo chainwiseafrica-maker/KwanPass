@@ -55,6 +55,11 @@ describe("role routing", () => {
     expect(driverDone({ ...base, driver, identitySubmitted: true })).toBe(false);
   });
 
+  it("skips the passkey step once a signed-in wallet is attached to driver setup", () => {
+    expect(stepFor({ role: "driver", wallet: "CAMA" })).toBe("details");
+    expect(stepFor({ role: "rider", wallet: "CAMA", card: "1", cardSeen: true, skippedTopUp: true })).toBe("done");
+  });
+
   it("returns to the role picker on change, and opens a rider card for a driver who asks", () => {
     const driving = { role: "driver" as const, wallet: "C1", driver, identitySubmitted: true, meterReady: true };
     expect(shownStep(driving, { change: true })).toBe("role");
@@ -93,4 +98,13 @@ describe("onboarding storage", () => {
     expect(stepFor(loadOnboarding())).toBe("done");
     expect(driverDone(loadOnboarding())).toBe(true);
   });
+
+  it("keeps driver setup per signed-in wallet so another passkey does not inherit the name", () => {
+    saveOnboarding({ role: "driver", wallet: "CESI", holder: "Esi Fresh", driver: { ...driver, fullName: "Esi Fresh" }, identitySubmitted: true, meterReady: true });
+    expect(driverDone(loadOnboarding("CESI"))).toBe(true);
+    expect(loadOnboarding("CESI").holder).toBe("Esi Fresh");
+    expect(loadOnboarding("CNEW")).toEqual({ wallet: "CNEW" });
+    expect(driverDone(loadOnboarding("CNEW"))).toBe(false);
+  });
 });
+

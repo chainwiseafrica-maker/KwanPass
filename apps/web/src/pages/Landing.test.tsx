@@ -46,6 +46,10 @@ describe("Landing", () => {
     expect(page).not.toContain("path-card");
     expect(page).not.toContain("FAQ");
     expect(page.indexOf("Accra transit, on Stellar")).toBeLessThan(page.indexOf("hero-brand"));
+    expect(page).toContain('data-testid="landing-fares"');
+    expect(page).toContain('data-testid="landing-steps"');
+    expect(page).toContain('data-testid="landing-stellar"');
+    expect(page).toContain("Example");
   });
 
   it("opens a side menu with fares, driver, validator, and ops", () => {
@@ -61,9 +65,17 @@ describe("Landing", () => {
     expect(open).toContain("More on KwanPass");
     expect(open).toContain("Drive a taxi");
     expect(open).toContain("Charge bus or train");
-    expect(open).toContain("Operate");
+    expect(open).toContain("Ops desk");
     expect(open).toContain('data-testid="menu-fares"');
     expect(open).toContain('data-testid="cta-driver"');
+    const chargeAt = open.indexOf('data-testid="menu-validator"');
+    const driveAt = open.indexOf('data-testid="cta-driver"');
+    const opsAt = open.indexOf('data-testid="menu-ops"');
+    const faresAt = open.indexOf('data-testid="menu-fares"');
+    expect(chargeAt).toBeGreaterThan(-1);
+    expect(driveAt).toBeGreaterThan(chargeAt);
+    expect(opsAt).toBeGreaterThan(driveAt);
+    expect(faresAt).toBeGreaterThan(opsAt);
   });
 
   it("renders the how-it-works overlay as a carousel dialog when open", () => {

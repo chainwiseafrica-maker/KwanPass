@@ -114,6 +114,7 @@ export {
   driverSubmitFields,
   formatDemoGhs,
   limitSentence,
+  normalizeGhanaMobile,
   noteCashOut,
   noteTopUp,
   parseCustomerBody,

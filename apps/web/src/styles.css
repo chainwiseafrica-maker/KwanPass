@@ -595,6 +595,22 @@ main { min-width: 0; }
   opacity: 0;
 }
 .pass.is-tapped .ready-chip, .pass.is-success .success-veil { opacity: 1; }
+.ready-chip.is-frozen {
+  opacity: 1;
+  background: var(--bad, #b8202b);
+  color: #fff;
+}
+.pass.is-frozen {
+  filter: grayscale(0.85) brightness(0.92);
+}
+.pass-lock {
+  position: absolute;
+  top: 3.2rem;
+  right: 1rem;
+  color: #f4f1ea;
+  opacity: 0.95;
+  z-index: 2;
+}
 .pay-flash {
   position: absolute;
   inset: 0;
@@ -834,6 +850,7 @@ input:disabled { opacity: 1; cursor: not-allowed; color: var(--ink); background:
   margin-bottom: var(--space-3);
 }
 .stamp.ok { background: var(--forest); color: #fff; animation: pop var(--dur-3) var(--ease-spring); }
+.stamp.warn { background: var(--warn-bg, #fff4cc); color: var(--warn-ink, #5c4300); font-weight: 900; border: 2px solid #e7cf7a; }
 .stamp.bad { background: var(--kola); color: #fff; font-weight: 900; animation: shake 0.36s var(--ease-out); }
 .stamp .check-svg { width: 36px; height: 36px; }
 .stamp .check-svg circle, .stamp .check-svg path { stroke: #ffffff; }
@@ -1363,6 +1380,33 @@ body:has(.sheet-scrim) { overflow: hidden; }
   backdrop-filter: none;
 }
 .site-home .page { min-height: 0; overflow: hidden; }
+.pass-example {
+  position: absolute;
+  left: 1rem;
+  bottom: 2.4rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.landing-below {
+  max-width: 42rem;
+  margin: 1.5rem auto;
+}
+.landing-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.landing-footer {
+  max-width: 42rem;
+  margin: 2rem auto 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
 .landing-stage {
   height: 100%;
   min-height: 0;

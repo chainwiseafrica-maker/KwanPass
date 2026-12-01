@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 
 const jobs = [
   ["/validator", "Validate", "Charge a bus or a train tap on this phone."],
-  ["/driver", "Drive", "Run the meter and charge the card."],
-  ["/ops", "Operate", "See the day, settle fares, and stop a lost card."],
+  ["/driver/meter", "Drive", "Run the meter and charge the card."],
+  ["/ops", "Ops desk", "See the day, settle fares, and stop a lost card."],
 ] as const;
 
 export function StaffPage() {

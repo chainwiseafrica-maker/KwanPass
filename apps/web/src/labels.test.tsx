@@ -26,7 +26,8 @@ describe("label rule: GHS for fares, KGHS for the on-chain unit", () => {
     expect(renderToStaticMarkup(<Money value={80_000_000n} />)).toContain("GHS 8.00");
     expect(renderToStaticMarkup(<Money value={80_000_000n} unit="kghs" />)).toContain("KGHS 8.00");
     expect(renderToStaticMarkup(<Money value={100_090_000n} short />)).toContain("GHS 10.01");
-    expect(renderToStaticMarkup(<Money value={100_090_000n} />)).toContain("GHS 10.009");
+    // B2-7a: consumer GHS amounts always show two decimals.
+    expect(renderToStaticMarkup(<Money value={100_090_000n} />)).toContain("GHS 10.01");
     expect(renderToStaticMarkup(<KghsNote />)).toContain("1 KGHS = GHS 1");
   });
   it("never uses the GH₵ sign in our code, anchor page or stellar.toml", () => {

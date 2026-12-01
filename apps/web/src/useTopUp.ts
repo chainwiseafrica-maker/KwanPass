@@ -80,6 +80,28 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     };
   }, [clients, key, pending]);
 
+  useEffect(() => {
+    if (!key) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; state?: string; message?: string } | null;
+      if (!data || data.type !== "kwanpass:sep24") return;
+      if (data.state === "failed") {
+        clearPendingTopUp(key);
+        setSession(null);
+        setCreditWait(0);
+        setStage("paying");
+        setError(typeof data.message === "string" && data.message.trim() ? data.message : "The payment did not go through.");
+        return;
+      }
+      if (data.state === "completed") {
+        setStage("crediting");
+        setError(null);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [key]);
+
   function dismiss() {
     if (!key) return;
     clearPendingTopUp(key);
@@ -105,7 +127,7 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     starting.current = true;
     setBusy(true);
     setCompleted(null);
-    const popup = window.open("about:blank", "kwanpass-topup", "width=440,height=720");
+    const popup = window.open("about:blank", "kwanpass-topup", "popup=yes,width=560,height=900");
     try {
       const result = await startTopUp(clients, BigInt(card), amount);
       const next = { ...result, card, amount };

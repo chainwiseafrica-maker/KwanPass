@@ -1,9 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs } from "@kwanpass/clients";
+import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs, normalizeGhanaMobile } from "@kwanpass/clients";
 import { readDemoCard } from "../demo-card";
+import { gatewayHealth } from "../gateway";
 import { riderRecord, submitKyc, type KycSave } from "../kyc-client";
 import { loadOnboarding, markIdentitySubmitted } from "../onboarding";
+import { PHONE_HINT } from "../profile";
+import { useClients } from "../useClients";
 import { Banner, Shell } from "./Shell";
 
 function nextPath(params: URLSearchParams, fallback: string): string {
@@ -26,25 +29,73 @@ function Saved({ result, photo = false }: { result: KycSave; photo?: boolean }) 
 /** Light check for a rider, the first time they add money. */
 export function VerifyRiderPage() {
   const [params] = useSearchParams();
+  const { clients } = useClients();
   const next = nextPath(params, "/card");
-  const card = params.get("card") || loadOnboarding().card || readDemoCard();
-  const [phone, setPhone] = useState("");
+  const onboard = loadOnboarding();
+  const card = params.get("card") || onboard.card || readDemoCard();
+  // Prefill signup phone when present (KP-008). Empty Ghana Card until the rider types or fills demo.
+  const [phone, setPhone] = useState(onboard.phone ?? "");
   const [ghanaCard, setGhanaCard] = useState("");
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
+  const [demoOps, setDemoOps] = useState(false);
+
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    gatewayHealth(clients)
+      .then((h) => { if (!stop) setDemoOps(Boolean(h.demoOps)); })
+      .catch(() => { if (!stop) setDemoOps(false); });
+    return () => { stop = true; };
+  }, [clients]);
+
+  function fillDemo() {
+    setPhone(onboard.phone || "0240000000");
+    setGhanaCard(GHANA_CARD_OK);
+    setBad(null);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setBad(null);
-    const result = await submitKyc({ type: "rider", memo: card, mobile_number: phone.trim(), id_number: ghanaCard.trim() });
-    setBusy(false);
-    if (result.customer?.status === "ACCEPTED") {
-      setSaved(result);
+    const localPhone = normalizeGhanaMobile(phone);
+    if (!localPhone) {
+      setBad("Enter a Ghana mobile number, like 055 123 4987 or +233 55 123 4987.");
       return;
     }
-    setBad(result.message || "That check did not pass.");
+    if (!ghanaCard.trim()) {
+      setBad("Enter a Ghana Card number like GHA-000000001-0.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await Promise.race([
+        submitKyc({
+          type: "rider",
+          memo: card,
+          account: onboard.wallet || undefined,
+          mobile_number: localPhone,
+          id_number: ghanaCard.trim(),
+        }),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(() => reject(new Error("The check timed out. Try again.")), 8_000);
+        }),
+      ]);
+      if (result.customer?.status === "ACCEPTED") {
+        setSaved(result);
+        return;
+      }
+      setBad(
+        result.customer?.status === "REJECTED"
+          ? result.customer.message || "That Ghana Card was refused."
+          : result.message || "That check did not pass.",
+      );
+    } catch (error) {
+      setBad(error instanceof Error ? error.message : "That check did not pass.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -57,14 +108,20 @@ export function VerifyRiderPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          <p className="hint">Test mode only. No photo. {GHANA_CARD_OK} passes. {GHANA_CARD_REJECT} is refused, so you can see a failed check.</p>
+          <p className="hint">Test mode only. No photo. {GHANA_CARD_REJECT} is refused if you want to see a failed check.</p>
+          {demoOps ? (
+            <button className="link-button" type="button" data-testid="kyc-fill-demo" onClick={fillDemo}>
+              Fill testnet demo details
+            </button>
+          ) : null}
           <label>
             Mobile number
-            <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="0240000000" data-testid="kyc-phone" />
+            <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="kyc-phone" />
+            <span className="hint">{PHONE_HINT} +233 is fine.</span>
           </label>
           <label>
             Ghana Card number
-            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} placeholder={GHANA_CARD_OK} data-testid="kyc-ghana-card" />
+            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} data-testid="kyc-ghana-card" />
           </label>
           {bad ? <p className="field-error" role="alert">{bad}</p> : null}
           <button className="button xl wide" type="submit" disabled={busy} data-testid="kyc-submit">{busy ? "Checking…" : "Check and continue"}</button>
@@ -137,17 +194,53 @@ export function VerifyLimitPage() {
   );
 }
 
+async function acceptDriverPhoto(file: File | undefined): Promise<string | null> {
+  if (!file) return "Add a clear photo. It stays on this phone.";
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return "Use a JPEG, PNG, or WebP photo.";
+  if (file.size < 20_000) return "That photo is too small. Use a clearer shot (at least 20 KB).";
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const node = new Image();
+      node.onload = () => resolve(node);
+      node.onerror = () => reject(new Error("unreadable"));
+      node.src = url;
+    });
+    if (image.naturalWidth < 300 || image.naturalHeight < 300) {
+      return "That photo is too small. Use at least 300×300 pixels.";
+    }
+  } catch {
+    return "That photo could not be read. Try another file.";
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return null;
+}
+
 /** Full check before a driver goes online or takes a payout. Photos stay on the phone. */
 export function VerifyDriverPage() {
   const [params] = useSearchParams();
   const next = nextPath(params, "/driver");
   const account = params.get("account") ?? "";
-  const [ghanaCard, setGhanaCard] = useState("");
+  const [ghanaCard, setGhanaCard] = useState(GHANA_CARD_OK);
   const [cardPhoto, setCardPhoto] = useState(false);
   const [licencePhoto, setLicencePhoto] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
+
+  async function onPhoto(kind: "card" | "licence", file: File | undefined) {
+    const reason = await acceptDriverPhoto(file);
+    if (reason) {
+      setBad(reason);
+      if (kind === "card") setCardPhoto(false);
+      else setLicencePhoto(false);
+      return;
+    }
+    setBad(null);
+    if (kind === "card") setCardPhoto(true);
+    else setLicencePhoto(true);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -182,18 +275,18 @@ export function VerifyDriverPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          <p className="hint">Test mode. {GHANA_CARD_OK} passes. {GHANA_CARD_REJECT} is refused. The photos are not sent anywhere.</p>
+          <p className="hint">Test mode. Ghana Card starts with the passing demo value. {GHANA_CARD_REJECT} is refused. The photos are not sent anywhere.</p>
           <label>
             Ghana Card number
-            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} placeholder={GHANA_CARD_OK} data-testid="kyc-ghana-card" />
+            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} data-testid="kyc-ghana-card" />
           </label>
           <label>
             Photo of your Ghana Card
-            <input type="file" accept="image/*" capture="environment" data-testid="kyc-card-photo" onChange={(event) => setCardPhoto(Boolean(event.target.files?.[0]))} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-testid="kyc-card-photo" onChange={(event) => void onPhoto("card", event.target.files?.[0])} />
           </label>
           <label>
             Photo of your driver's licence
-            <input type="file" accept="image/*" capture="environment" data-testid="kyc-licence-photo" onChange={(event) => setLicencePhoto(Boolean(event.target.files?.[0]))} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-testid="kyc-licence-photo" onChange={(event) => void onPhoto("licence", event.target.files?.[0])} />
           </label>
           <p className="hint">Both photos stay on this phone. This demo does not store them.</p>
           {bad ? <p className="field-error" role="alert">{bad}</p> : null}

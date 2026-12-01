@@ -37,6 +37,11 @@ export const DRIVER_PROGRESS = ["Passkey", "Details", "Identity", "This phone"] 
 
 export const ONBOARDING_KEY = "kwanpass.onboarding.v1";
 
+/** Per-wallet progress so a second passkey does not inherit another driver's name. */
+export function onboardingKeyFor(wallet?: string | null): string {
+  return wallet ? `${ONBOARDING_KEY}:${wallet}` : ONBOARDING_KEY;
+}
+
 export function stepFor(state: Onboarding): Step {
   if (state.role !== "rider" && state.role !== "driver") return "role";
   if (state.role === "driver") return driverStep(state);
@@ -87,14 +92,31 @@ export function homeFor(state: Onboarding): "/start" | "/card" | "/driver" {
   return "/start";
 }
 
-export function loadOnboarding(): Onboarding {
+function readStored(key: string): Onboarding {
   try {
-    const raw = localStorage.getItem(ONBOARDING_KEY);
+    const raw = localStorage.getItem(key);
     const value = raw ? (JSON.parse(raw) as Onboarding) : {};
     return value && typeof value === "object" ? value : {};
   } catch {
     return {};
   }
+}
+
+/**
+ * Load setup for a wallet when known. A missing wallet key returns only that wallet id
+ * so another account never inherits the previous driver's details.
+ */
+export function loadOnboarding(wallet?: string | null): Onboarding {
+  if (wallet) {
+    const keyed = readStored(onboardingKeyFor(wallet));
+    if (keyed.wallet === wallet || Object.keys(keyed).length > 0) {
+      return keyed.wallet ? keyed : { ...keyed, wallet };
+    }
+    const active = readStored(ONBOARDING_KEY);
+    if (active.wallet === wallet) return active;
+    return { wallet };
+  }
+  return readStored(ONBOARDING_KEY);
 }
 
 /** The driver check page records that this phone finished the identity step. */
@@ -107,6 +129,7 @@ export function markIdentitySubmitted(): Onboarding {
 export function saveOnboarding(state: Onboarding): void {
   try {
     localStorage.setItem(ONBOARDING_KEY, JSON.stringify(state));
+    if (state.wallet) localStorage.setItem(onboardingKeyFor(state.wallet), JSON.stringify(state));
   } catch {
     // Private mode: progress lasts for this visit only.
   }

@@ -36,6 +36,7 @@ async function boot() {
     submitter: { submit: async (func: string) => { submitted.push(func); return { hash: "h", status: "SUCCESS" }; } },
     allowedOrigins: [],
     kghs: { code: "KGHS", issuer: Keypair.random().publicKey() },
+    cardBlocked: async () => false,
     log: () => undefined,
     kycSync: async (input) => { synced.push(input); },
   });

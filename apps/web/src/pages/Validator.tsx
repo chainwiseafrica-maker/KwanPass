@@ -24,7 +24,6 @@ import {
   readMaxBatch,
   readSpentToday,
   statusLabel,
-  terminalTapNote,
   readBalance,
   submitTap,
   submitTapBatch,
@@ -72,6 +71,7 @@ interface Receipt {
   duplicate?: boolean;
   capped?: boolean;
   queued?: boolean;
+  settling?: boolean;
   ms?: number;
 }
 
@@ -91,19 +91,26 @@ export function ValidatorPage() {
   const [cacheText, setCacheText] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [offlineToggle, setOfflineToggle] = useState(false);
+  /** User explicitly chose Work offline (R5-2). Separate from the browser network flag. */
+  const [workOffline, setWorkOffline] = useState(false);
   const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine);
+  /** Latch after a relay/Horizon failure so the next tap queues even if navigator.onLine lies. */
+  const [relayUnreachable, setRelayUnreachable] = useState(false);
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
   const [outbox, setOutbox] = useState<OutboxRecord[]>([]);
   const [lastSeq, setLastSeq] = useState<bigint | null>(null);
   const walletSeq = useRef<WalletSeqState | null>(null);
   const [lastBatch, setLastBatch] = useState<ReplayRow[]>([]);
   const [syncNote, setSyncNote] = useState<string | null>(null);
+  const [syncToast, setSyncToast] = useState<string | null>(null);
+  const syncToastTimer = useRef<number | null>(null);
   const [syncBad, setSyncBad] = useState<string | null>(null);
   const [syncHash, setSyncHash] = useState<string | null>(null);
   const [replayLines, setReplayLines] = useState<string[]>([]);
   const wasOffline = useRef(false);
   const syncing = useRef(false);
+  const outboxRef = useRef<OutboxRecord[]>([]);
+  const workOfflineRef = useRef(false);
   const [sheet, setSheet] = useState(false);
   const [present, setPresent] = useState<"tap" | "scan" | "type">("type");
   const [sound, setSound] = useState(soundOn);
@@ -152,13 +159,22 @@ export function ValidatorPage() {
   }, [clients]);
 
   const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
-  const effectiveOffline = offlineToggle || !browserOnline;
+  const effectiveOffline = workOffline || !browserOnline || relayUnreachable;
   const pending = outbox.filter((item) => item.state === "pending");
+  outboxRef.current = outbox;
+  workOfflineRef.current = workOffline;
+
+  function snapshotStillFresh(snap: OfflineSnapshot | null): boolean {
+    if (!snap?.fetchedAt) return false;
+    const age = Date.now() - Date.parse(snap.fetchedAt);
+    return Number.isFinite(age) && age >= 0 && age < 30_000;
+  }
 
   useEffect(() => {
     const onCard = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
       if (detail) setCardText(detail);
+      setSnapshot(null);
     };
     const onReset = () => {
       setOutbox([]);
@@ -189,13 +205,27 @@ export function ValidatorPage() {
   }, [useDevice, device, clients]);
 
   useEffect(() => {
-    const on = () => setBrowserOnline(true);
+    // R5-2: Work offline is sticky until unticked. Browser offline latches Off until the online event.
+    // Do not poll navigator.onLine into Online — DevTools Offline / PWAs often leave it true and the pill drifts.
+    const latchOff = () => {
+      if (!navigator.onLine) setBrowserOnline(false);
+    };
+    const on = () => {
+      setBrowserOnline(true);
+      setRelayUnreachable(false);
+      if (!workOfflineRef.current && outboxRef.current.some((row) => row.state === "pending")) {
+        window.setTimeout(() => void syncBatch(), 300);
+      }
+    };
     const off = () => setBrowserOnline(false);
+    latchOff();
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    document.addEventListener("visibilitychange", latchOff);
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
+      document.removeEventListener("visibilitychange", latchOff);
     };
   }, []);
 
@@ -204,11 +234,18 @@ export function ValidatorPage() {
     Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch(), loadInflightSeq(validatorKey)])
       .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch, storedInflight]) => {
         if (cancelled) return;
+        const pendingRows = storedOutbox.filter((row) => row.state === "pending");
         setSnapshot(storedSnapshot);
-        setOutbox(storedOutbox);
+        setOutbox(pendingRows);
         setLastSeq(storedSeq);
         setLastBatch(storedBatch);
         walletSeq.current = storedSeq === null && storedInflight === null ? null : { last: storedSeq ?? storedInflight!.seq, inflight: storedInflight };
+        // After a reload, resume waiting taps once the phone is online again (tester: Send worked, auto-resume did not).
+        if (navigator.onLine && !workOfflineRef.current && pendingRows.length > 0) {
+          window.setTimeout(() => {
+            if (!cancelled) void syncBatch();
+          }, 500);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -223,6 +260,16 @@ export function ValidatorPage() {
     wasOffline.current = effectiveOffline;
     // syncBatch closes over the latest outbox via state; the toggle edge is the trigger.
   }, [effectiveOffline]);
+
+  // B3-2: while online with a non-empty queue, keep trying every 10s (backoff via syncing latch).
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (workOfflineRef.current || !navigator.onLine) return;
+      if (!outboxRef.current.some((row) => row.state === "pending")) return;
+      void syncBatch();
+    }, 10_000);
+    return () => window.clearInterval(tick);
+  }, []);
 
   async function connect() {
     try {
@@ -260,6 +307,25 @@ export function ValidatorPage() {
     setCardText(own);
     setPresented(true);
     setReceipt(null);
+  }
+
+  /** Type-number path: a digit card id becomes the presented card (does not overwrite with this phone's card). */
+  function presentTypedCard() {
+    const raw = cardText.trim();
+    if (!/^\d+$/.test(raw)) {
+      setPresented(false);
+      setReceipt({ ok: false, error: "Enter the card number using digits only." });
+      return;
+    }
+    try {
+      const card = parseCardId(raw);
+      setCardText(card.toString());
+      setPresented(true);
+      setReceipt(null);
+    } catch {
+      setPresented(false);
+      setReceipt({ ok: false, error: "That card number is not valid." });
+    }
   }
 
   function cardList(): bigint[] {
@@ -317,15 +383,14 @@ export function ValidatorPage() {
     }
   }
 
-  async function queueTap(card: bigint, kilometres: number) {
-    if (!snapshot) throw new Error("Refresh the snapshot while online before going offline.");
-    const started = performance.now();
-    const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
-    const ms = Math.max(0, Math.round(performance.now() - started));
-    if (!outcome.queued) {
-      setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
-      return;
-    }
+  async function enqueueDecided(
+    card: bigint,
+    kilometres: number,
+    charged: bigint,
+    discounted: boolean,
+    nextSnapshot: OfflineSnapshot,
+    ms?: number,
+  ) {
     const seq = nextClientSeq(walletSeq.current?.last ?? lastSeq);
     walletSeq.current = { last: seq, inflight: walletSeq.current?.inflight ?? null };
     const item: OutboxRecord = {
@@ -335,50 +400,180 @@ export function ValidatorPage() {
       km: kilometres,
       state: "pending",
       status: TAP_STATUS.Ok,
-      charged: outcome.charged,
-      discounted: outcome.discounted,
+      charged,
+      discounted,
     };
-    const nextOutbox = [...outbox, item];
+    const nextOutbox = [...outbox.filter((row) => row.state === "pending"), item];
+    const waiting = nextOutbox.length;
     setLastSeq(seq);
-    setSnapshot(outcome.snapshot);
+    setSnapshot(nextSnapshot);
     setOutbox(nextOutbox);
     setReceipt({
       ok: true,
       queued: true,
-      charged: outcome.charged.toString(),
-      discounted: outcome.discounted,
-      capped: outcome.charged === 0n,
-      capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
+      charged: charged.toString(),
+      discounted,
+      capped: charged === 0n,
+      capRemaining: (nextSnapshot.rules.dailyCap - nextSnapshot.cards[card.toString()].spent).toString(),
       ms,
+      error: `Saved offline. ${waiting} waiting to send.`,
     });
-    await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(outcome.snapshot), saveOutbox(nextOutbox)]);
+    await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(nextSnapshot), saveOutbox(nextOutbox)]);
+  }
+
+  async function queueTap(card: bigint, kilometres: number) {
+    if (!snapshot) throw new Error("Refresh the snapshot while online before going offline.");
+    const started = performance.now();
+    const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
+    const ms = Math.max(0, Math.round(performance.now() - started));
+    if (!outcome.queued) {
+      let error = statusLabel(outcome.status);
+      if (outcome.status === TAP_STATUS.InsufficientBalance) {
+        const view = snapshot.cards[card.toString()];
+        const fare = mode === 2
+          ? quoteTrainFare(snapshot.rules.trainFare, snapshot.rules.discountBps, false)
+          : snapshot.rules.busFare;
+        if (view) {
+          error = `Low balance: ${formatMoney(view.balance)} on the card, fare ${formatMoney(fare)}.`;
+        }
+      }
+      setReceipt({ ok: false, error, ms });
+      return;
+    }
+    await enqueueDecided(card, kilometres, outcome.charged, outcome.discounted, outcome.snapshot, ms);
+  }
+
+  function looksOffline(error: unknown): boolean {
+    if (!navigator.onLine) return true;
+    const text = error instanceof Error ? error.message : String(error);
+    return /Failed to fetch|ERR_CONNECTION|network|ECONNRESET|timed out|Account not found:\s*G|offline|unreachable|Queue the tap|Tick Work offline/i.test(text);
   }
 
   async function tap() {
     setBusy(true);
     setReceipt(null);
     try {
-      if (!presented) throw new Error("Tap the card, scan its code, or use the card on this phone. A typed number is not charged.");
+      if (!presented) throw new Error("Tap the card, scan its code, Use this number, or use the card on this phone.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
-      if (effectiveOffline) {
+      if (effectiveOffline || !navigator.onLine) {
+        if (!navigator.onLine) setBrowserOnline(false);
         await queueTap(card, kilometres);
         return;
       }
       if (useDevice) {
         if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this phone is still getting ready.");
-        const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
-        // Read the contract's own counter: the event index can lag a few seconds behind the ledger.
-        const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
-        setReceipt({
-          ok: true,
-          charged: sent.charged.toString(),
-          discounted: sent.discounted,
-          capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
-          txHash: sent.hash,
-        });
+        // Re-check the browser flag at click time — DevTools Offline can lag React state by a tick.
+        if (!navigator.onLine) {
+          setBrowserOnline(false);
+          await queueTap(card, kilometres);
+          return;
+        }
+        // R5-1/R5-4: only trust a fresh snapshot for an accept. Local low-balance falls through to the relay.
+        const fresh = snapshotStillFresh(snapshot);
+        const cached = fresh ? snapshot?.cards[card.toString()] : undefined;
+        if (cached) {
+          const started = performance.now();
+          const outcome = decideOfflineTap(snapshot!, card, mode, kilometres);
+          const ms = Math.max(0, Math.round(performance.now() - started));
+          if (outcome.ok && outcome.queued) {
+            const local: Receipt = {
+              ok: true,
+              charged: outcome.charged.toString(),
+              discounted: outcome.discounted,
+              capped: outcome.charged === 0n,
+              capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
+              ms,
+              settling: true,
+            };
+            // Paint Approved only after local accept, then settle on Testnet in the background.
+            setReceipt(local);
+            setSnapshot(outcome.snapshot);
+            void saveSnapshot(outcome.snapshot);
+            const before = await readBalance(clients, card).catch(() => null);
+            try {
+              const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
+              const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+              setReceipt({
+                ...local,
+                settling: false,
+                charged: sent.charged.toString(),
+                discounted: sent.discounted,
+                capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+                txHash: sent.hash,
+              });
+              setSnapshot(null);
+            } catch (error) {
+              const after = before === null ? null : await readBalance(clients, card).catch(() => null);
+              if (before !== null && after !== null && after < before) {
+                const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+                setReceipt({
+                  ...local,
+                  settling: false,
+                  charged: (before - after).toString(),
+                  capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+                });
+                setSnapshot(null);
+                return;
+              }
+              // B2-1: never leave a green Approved with an offline warning — queue instead.
+              if (looksOffline(error)) {
+                setBrowserOnline(false);
+                setRelayUnreachable(true);
+                await enqueueDecided(card, kilometres, outcome.charged, outcome.discounted, outcome.snapshot, ms);
+                return;
+              }
+              setReceipt({
+                ok: false,
+                error: presentCapError(explainError(error, "fare")),
+                ms,
+              });
+            }
+            return;
+          }
+          if (outcome.status === TAP_STATUS.Blocked) {
+            setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
+            return;
+          }
+          // Low balance / missing / other: fall through to chain after a live lookup.
+        }
+        const [liveBalance, owner] = await Promise.all([
+          readBalance(clients, card).catch(() => null),
+          clients.fare.owner_of({ card }).then((row) => row.result ?? null).catch(() => null),
+        ]);
+        if (liveBalance === 0n && !owner) {
+          throw new Error("Card not found. Check the number.");
+        }
+        const before = liveBalance;
+        try {
+          const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
+          const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+          setReceipt({
+            ok: true,
+            charged: sent.charged.toString(),
+            discounted: sent.discounted,
+            capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+            txHash: sent.hash,
+          });
+          setSnapshot(null);
+        } catch (error) {
+          // KP-004: a dropped relay can still land the debit. Recover from the balance drop.
+          const after = before === null ? null : await readBalance(clients, card).catch(() => null);
+          if (before !== null && after !== null && after < before) {
+            const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+            setReceipt({
+              ok: true,
+              charged: (before - after).toString(),
+              discounted: false,
+              capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+            });
+            setSnapshot(null);
+            return;
+          }
+          throw error;
+        }
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const begun = beginWalletTap(walletSeq.current, card);
@@ -399,10 +594,36 @@ export function ValidatorPage() {
           capRemaining: capRemaining(history).toString(),
           txHash: sent.hash,
         });
-      } else {
+        } else {
         throw new Error("Connect a wallet, or sign with this phone.");
       }
     } catch (error) {
+      const card = (() => {
+        try {
+          return parseCardId(cardText);
+        } catch {
+          return null;
+        }
+      })();
+      const kilometres = Number(km);
+      if (card !== null && Number.isInteger(kilometres) && kilometres >= 0 && looksOffline(error)) {
+        setBrowserOnline(false);
+        setRelayUnreachable(true);
+        if (snapshot) {
+          try {
+            await queueTap(card, kilometres);
+            return;
+          } catch (queueError) {
+            setReceipt({ ok: false, error: presentCapError(explainError(queueError, "fare")) });
+            return;
+          }
+        }
+        setReceipt({
+          ok: false,
+          error: "This browser is offline. Tick Work offline to queue taps after you save a snapshot online, or go online and try again.",
+        });
+        return;
+      }
       setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
     } finally {
       setBusy(false);
@@ -421,8 +642,8 @@ export function ValidatorPage() {
   }
 
   async function syncBatch() {
-    if (syncing.current || effectiveOffline) return;
-    const waiting = outbox.filter((item) => item.state === "pending").sort((a, b) => (a.clientSeq < b.clientSeq ? -1 : 1));
+    if (syncing.current || workOfflineRef.current || !navigator.onLine) return;
+    const waiting = outboxRef.current.filter((item) => item.state === "pending").sort((a, b) => (a.clientSeq < b.clientSeq ? -1 : 1));
     if (waiting.length === 0) return;
     syncing.current = true;
     setBusy(true);
@@ -430,7 +651,7 @@ export function ValidatorPage() {
     setSyncNote(null);
     setReplayLines([]);
     try {
-      let current = outbox;
+      let current = outboxRef.current;
       const submitted: ReplayRow[] = [];
       let lastHash = "";
       let chargedCount = 0;
@@ -445,7 +666,7 @@ export function ValidatorPage() {
         const sent = await sendBatch(rows);
         lastHash = sent.hash;
         chargedCount += sent.results.filter((row) => row.status === TAP_STATUS.Ok).length;
-        current = applyBatchResults(current, sent.results, sent.hash);
+        current = applyBatchResults(current, sent.results, sent.hash).filter((row) => row.state === "pending");
         submitted.push(...rows);
         setOutbox(current);
         await saveOutbox(current);
@@ -453,7 +674,15 @@ export function ValidatorPage() {
       setLastBatch(submitted);
       await saveLastBatch(submitted);
       setSyncHash(lastHash);
-      setSyncNote(`Synced ${submitted.length} taps, ${chargedCount} charged.`);
+      const note = `Synced ${submitted.length} taps${chargedCount ? `, ${chargedCount} charged` : ""}.`;
+      setSyncNote(note);
+      // B4-4: keep a visible toast for at least 5 seconds (not buried under More).
+      if (syncToastTimer.current) window.clearTimeout(syncToastTimer.current);
+      setSyncToast(`Synced ${submitted.length} taps`);
+      syncToastTimer.current = window.setTimeout(() => {
+        setSyncToast(null);
+        syncToastTimer.current = null;
+      }, 5_000);
     } catch (error) {
       setSyncBad(presentCapError(explainError(error, "fare")));
     } finally {
@@ -526,6 +755,11 @@ export function ValidatorPage() {
       }
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      {syncToast ? (
+        <p className="banner ok" role="status" data-testid="sync-toast" aria-live="polite">
+          {syncToast}
+        </p>
+      ) : null}
       <div className="validator-desk">
         <div className="tap-status" data-testid="link-row">
           <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">
@@ -610,8 +844,17 @@ export function ValidatorPage() {
               <>
                 <label>
                   Card number
-                  <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
+                  <input
+                    data-testid="card-manual"
+                    inputMode="numeric"
+                    value={cardText}
+                    onChange={(event) => { setCardText(event.target.value); setPresented(false); }}
+                    onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); presentTypedCard(); } }}
+                  />
                 </label>
+                <button className="button wide" type="button" data-testid="present-typed-card" onClick={presentTypedCard}>
+                  Use this number
+                </button>
                 <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
                   Use the card on this phone
                 </button>
@@ -633,7 +876,9 @@ export function ValidatorPage() {
                     : "Enrol this phone once before charging.")
                   : presented
                     ? `Ready to charge ${formatMoney(fareNow)}.`
-                    : "Tap the card, scan its code, or use the card on this phone."}
+                    : present === "type"
+                      ? "Type a card number, then Use this number."
+                      : "Tap the card, scan its code, or use the card on this phone."}
               </p>
               <button
                 className={`button xl wide charge-go${busy ? " is-sending" : ""}${chargeReady ? " is-ready" : " is-waiting"}`}
@@ -656,16 +901,16 @@ export function ValidatorPage() {
         )}
         {receipt ? (
           <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
-            <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
-              <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
-                {receipt.ok ? (
+            <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "queued warn" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
+              <div className={`stamp ${receipt.ok ? (receipt.queued ? "warn" : "ok") : "bad"}`} aria-hidden="true">
+                {receipt.ok && !receipt.queued ? (
                   <svg className="check-svg" viewBox="0 0 72 72">
                     <circle cx="36" cy="36" r="28" />
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
-                ) : "!"}
+                ) : receipt.queued ? "…" : "!"}
               </div>
-              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Queued") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
+              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Saved offline") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : receipt.settling || !receipt.txHash ? "Approved" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
               {receipt.ok ? (
                 <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
               ) : null}
@@ -688,6 +933,8 @@ export function ValidatorPage() {
               ) : (
                 <Banner kind={isCapMessage(receipt.error) ? "warn" : "bad"}>{receipt.error}</Banner>
               )}
+              {receipt.settling ? <p className="hint" data-testid="settling-note">Approved, settling on Testnet…</p> : null}
+              {receipt.ok && receipt.error && !receipt.settling ? <Banner kind="warn">{receipt.error}</Banner> : null}
               {receipt.queued ? <p className="hint">Held on this phone until the signal is back. The fare was priced here.</p> : null}
               {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
             </article>
@@ -700,12 +947,16 @@ export function ValidatorPage() {
               <input
                 data-testid="offline-toggle"
                 type="checkbox"
-                checked={offlineToggle || !browserOnline}
-                onChange={(event) => setOfflineToggle(event.target.checked)}
+                checked={workOffline}
+                onChange={(event) => setWorkOffline(event.target.checked)}
               />
               Work offline
             </label>
-            <p className="hint">Taps stay on this phone until the signal is back, then they send together.</p>
+            <p className="hint">
+              {browserOnline
+                ? "Tick Work offline to queue taps on this phone. They send together when you untick it and the network is back."
+                : "This browser has no network. Taps queue here until it is back. If Charge still shows, tick Work offline."}
+            </p>
             <label>
               Kilometres
               <input data-testid="km" inputMode="numeric" value={km} onChange={(event) => setKm(event.target.value)} />
@@ -713,18 +964,18 @@ export function ValidatorPage() {
             <p className="hint">Bus and train fares stay the same. The distance is only stored on the tap.</p>
             <section className="stack" aria-labelledby="waiting-title">
               <h2 id="waiting-title">Waiting taps</h2>
-              {outbox.length === 0 ? (
+              {pending.length === 0 ? (
                 <div className="empty">
                   <p>No taps waiting on this phone.</p>
                   <p className="hint">Offline taps stay here, then send together when the network is back.</p>
                 </div>
               ) : null}
               <ul className="history" data-testid="outbox-list">
-                {outbox.map((item) => (
+                {pending.map((item) => (
                   <li key={item.clientSeq.toString()}>
                     <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
-                    <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
-                    <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}{item.status !== undefined && terminalTapNote(item.status) ? ` · ${terminalTapNote(item.status)}` : ""}</span>
+                    <strong>Pending</strong>
+                    <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}</span>
                   </li>
                 ))}
               </ul>

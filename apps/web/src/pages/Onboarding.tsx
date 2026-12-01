@@ -40,10 +40,10 @@ import { PassFace } from "../PassFace";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { TestPaymentNote } from "./TestPayment";
-import { PendingTx, StatePanel } from "./StatePanel";
+import { StatePanel } from "./StatePanel";
 import { MeterSetup } from "./MeterSetup";
 
-const AMOUNTS = ["20", "50", "100"];
+const AMOUNTS = ["10", "20", "50", "100"];
 
 function roleFromQuery(value: string | null): AccountRole | undefined {
   return value === "rider" || value === "driver" ? value : undefined;
@@ -53,18 +53,28 @@ function roleFromQuery(value: string | null): AccountRole | undefined {
  * First run. One passkey for both roles. A rider gets a card and adds money.
  * A driver records the taxi, submits the identity check, and sets this phone up as the meter.
  */
-export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: AccountRole; onAdvanced?: () => void }) {
+export function OnboardingPage({
+  initialRole,
+  onAdvanced,
+  accountWallet,
+}: {
+  initialRole?: AccountRole;
+  onAdvanced?: () => void;
+  /** When set, load only this passkey's setup so another account cannot inherit the name. */
+  accountWallet?: string | null;
+}) {
   const { clients, error: configError } = useClients();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const change = params.get("change") === "1";
   const intent = params.get("intent");
   const [state, setState] = useState<Onboarding>(() => {
-    const loaded = loadOnboarding();
+    const loaded = accountWallet ? loadOnboarding(accountWallet) : loadOnboarding();
     if (change) return loaded;
-    const role = loaded.role ?? initialRole ?? roleFromQuery(params.get("role"));
-    if (role && role !== loaded.role) {
-      const next = { ...loaded, role };
+    // R5-7: /driver/* and ?role=driver must switch into the driver flow even if this phone was a rider.
+    const requested = initialRole ?? roleFromQuery(params.get("role"));
+    if (requested && requested !== loaded.role) {
+      const next = { ...loaded, role: requested };
       saveOnboarding(next);
       return next;
     }
@@ -122,6 +132,39 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   }, [state.role, state.identitySubmitted, driverCheck.status]);
 
   useEffect(() => {
+    if (!clients || !ready) return;
+    let cancelled = false;
+    void import("../passkey")
+      .then(({ restorePasskeyWallet }) => restorePasskeyWallet(clients))
+      .then((wallet) => {
+        if (cancelled || !wallet) return;
+        if (state.wallet === wallet) return;
+        const saved = loadOnboarding(wallet);
+        if (saved.wallet === wallet && (saved.driver || saved.holder || saved.meterReady || saved.card)) {
+          setState(saved);
+          saveOnboarding(saved);
+          onAdvanced?.();
+          return;
+        }
+        // New or different passkey: keep the role, clear the previous person's details.
+        const next: Onboarding = {
+          role: state.role ?? (driving ? "driver" : undefined),
+          wallet,
+        };
+        setState(next);
+        saveOnboarding(next);
+        setName("");
+        setPhone("");
+        setDriverForm({ fullName: "", phone: "", momo: "", vehicle: "", permit: "" });
+        onAdvanced?.();
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [clients, ready, state.wallet, state.role, driving]);
+
+  useEffect(() => {
     if (lastStep.current !== null && lastStep.current !== step) headingRef.current?.focus();
     lastStep.current = step;
   }, [step]);
@@ -153,10 +196,13 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
     return run("create", async () => {
       if (!clients) return;
       const trimmed = name.trim();
-      let holder = trimmed;
       let nextPhone = state.phone;
+      let nextHolder = state.holder;
+      let passkeyLabel: string;
       if (driving) {
-        if (!validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
+        if (trimmed && !validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
+        if (validFullName(trimmed)) nextHolder = trimmed;
+        passkeyLabel = nextHolder || "KwanPass driver";
       } else {
         if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
         nextPhone = digitsPhone(phone);
@@ -166,15 +212,16 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
           return;
         }
         setPhoneError(null);
-        holder = trimmed;
+        nextHolder = trimmed || undefined;
+        passkeyLabel = trimmed || "KwanPass rider";
       }
       const { createPasskeyWallet } = await import("../passkey");
-      const made = await createPasskeyWallet(clients, holder || "KwanPass rider");
+      const made = await createPasskeyWallet(clients, passkeyLabel);
       signal("ok");
       update({
         wallet: made.contractId,
         walletTx: made.hash,
-        holder: holder || undefined,
+        holder: nextHolder,
         phone: driving ? state.phone : nextPhone,
       });
     });
@@ -186,7 +233,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       let nextPhone = state.phone;
       const trimmed = name.trim();
       if (driving) {
-        if (!validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
+        if (trimmed && !validFullName(trimmed)) throw new Error("Enter your full name, first and last, as on your licence.");
       } else {
         if (!validFirstName(trimmed)) throw new Error("Use letters for the first name, or leave it blank.");
         nextPhone = digitsPhone(phone);
@@ -200,10 +247,19 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       const { connectPasskeyWallet } = await import("../passkey");
       update({
         wallet: await connectPasskeyWallet(clients),
-        holder: trimmed || state.holder,
+        holder: validFullName(trimmed) ? trimmed : state.holder,
         phone: driving ? state.phone : nextPhone,
       });
     });
+  }
+
+  function persistCard(card: string) {
+    writeDemoCard(card);
+    try {
+      localStorage.setItem("kwanpass.wallet.card", card);
+    } catch {
+      // The card page still gets the card through writeDemoCard's event.
+    }
   }
 
   function getVirtualCard() {
@@ -211,6 +267,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       if (!clients || !state.wallet) return;
       const issued = await issueCard(clients, state.wallet);
       signal("ok");
+      persistCard(issued.card);
       update({ card: issued.card, cardTx: issued.hash });
     });
   }
@@ -224,6 +281,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       if (owner.result && owner.result !== state.wallet) throw new Error("This card already belongs to someone else. Ask operations to move it.");
       const res = await bindCard(clients, card, state.wallet, proof);
       signal("ok");
+      persistCard(card.toString());
       update({ card: card.toString(), cardTx: res.hash });
     });
   }
@@ -286,12 +344,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
 
   function finish() {
     if (!state.card) return;
-    writeDemoCard(state.card);
-    try {
-      localStorage.setItem("kwanpass.wallet.card", state.card);
-    } catch {
-      // The card page still gets the card through writeDemoCard's event.
-    }
+    persistCard(state.card);
   }
 
   function pickRole(role: AccountRole) {
@@ -306,7 +359,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
 
   function saveDriver() {
     const next: DriverProfile = {
-      fullName: (state.holder || driverForm.fullName).trim().replace(/\s+/g, " "),
+      fullName: (driverForm.fullName || state.holder || "").trim().replace(/\s+/g, " "),
       phone: digitsPhone(driverForm.phone),
       momo: digitsPhone(driverForm.momo),
       vehicle: normalizeVehicle(driverForm.vehicle),
@@ -382,18 +435,21 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
             </p>
             {!passkeySupported() ? <Banner kind="warn">This browser can&apos;t create passkeys. Open KwanPass in Chrome, Safari, or Edge on your phone.</Banner> : null}
             {clients && !ready ? <Banner kind="warn">Passkeys need the KwanPass connection, which this network does not have.</Banner> : null}
+            {driving ? (
+              <p className="hint">Already signed in? Use <strong>I already have a passkey</strong>. Your name is collected with the taxi details next.</p>
+            ) : (
             <label>
-              <span>{driving ? "Full name" : <>First name <span className="optional">(optional)</span></>}</span>
+              <span>First name <span className="optional">(optional)</span></span>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                autoComplete={driving ? "name" : "given-name"}
-                placeholder={driving ? "Ama Mensah" : "Ama"}
+                autoComplete="given-name"
+                placeholder="Ama"
                 maxLength={80}
                 data-testid="onboard-name"
               />
-              {driving ? <span className="hint">{FULL_NAME_HINT}</span> : null}
             </label>
+            )}
             {driving ? null : (
               <label>
                 Phone number
@@ -402,11 +458,24 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
+                  required
                   value={phone}
                   aria-invalid={phoneError ? true : undefined}
                   onChange={(event) => {
                     setPhone(event.target.value);
                     if (phoneError) setPhoneError(null);
+                  }}
+                  onBlur={() => {
+                    const next = digitsPhone(phone);
+                    if (!phone.trim()) {
+                      setPhoneError("Enter a Ghana mobile number before you create a passkey.");
+                      return;
+                    }
+                    if (!validPhone(next)) {
+                      setPhoneError("Type a Ghana mobile number in the field above. The placeholder is only an example. Paystack’s test MoMo 055 123 4987 also works here.");
+                      return;
+                    }
+                    setPhoneError(null);
                   }}
                   placeholder="e.g. 024 123 4567"
                   data-testid="onboard-phone"
@@ -415,7 +484,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
                   <span className="field-error" role="alert" data-testid="onboard-phone-error">{phoneError}</span>
                 ) : (
                   <span className="hint">
-                    {PHONE_HINT} For Paystack test MoMo you can use <strong translate="no">055 123 4987</strong> — the same number the pay step uses.
+                    Required. {PHONE_HINT} For Paystack test MoMo you can use <strong translate="no">055 123 4987</strong> — the same number the pay step uses.
                   </span>
                 )}
               </label>
@@ -508,7 +577,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
               <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || topup.busy || !ready} onClick={() => void topUp()}>
                 {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
               </button>
-              <TestPaymentNote />
+              {phase === "idle" ? <TestPaymentNote /> : null}
               {phase !== "idle" ? (
                 <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
                   <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the payment window</li>
@@ -533,6 +602,18 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
             <p className="eyebrow">Step 2 of 4</p>
             <h2 id="step-title" ref={headingRef} tabIndex={-1}>You and your taxi</h2>
             <p>We keep this on this phone. It is how you get paid, and which taxi the meter belongs to.</p>
+            <label>
+              Full name
+              <input
+                value={driverForm.fullName}
+                onChange={(event) => setDriverForm({ ...driverForm, fullName: event.target.value })}
+                autoComplete="name"
+                placeholder="Ama Mensah"
+                maxLength={80}
+                data-testid="driver-fullname"
+              />
+              <span className="hint">{FULL_NAME_HINT}</span>
+            </label>
             <label>
               Phone number
               <input type="tel" inputMode="tel" autoComplete="tel" value={driverForm.phone} onChange={(event) => setDriverForm({ ...driverForm, phone: event.target.value })} placeholder="024 123 4567" data-testid="driver-phone" />
@@ -608,8 +689,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
           </section>
         ) : null}
 
-        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the watcher confirms the card credit." /> : null}
-        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
+        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Passkey setup was cancelled") ? "Passkey cancelled" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
   );

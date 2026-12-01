@@ -15,11 +15,13 @@
     "@kwanpass/clients": "workspace:*",
     "@openzeppelin/relayer-plugin-channels": "0.21.1",
     "@stellar/stellar-sdk": "17.4.0",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

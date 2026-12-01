@@ -250,6 +250,21 @@ describe("Horizon result codes", () => {
     expect(paymentFailureMessage({ transaction: "tx_bad_seq", operations: [] }, "r")).toBeNull();
     expect(paymentFailureMessage({ transaction: "tx_too_late", operations: [] }, "r")).toBeNull();
   });
+
+  it("parses GHS amounts to stroops for the float check", async () => {
+    const { amountToStroops } = await import("./stellar.js");
+    expect(amountToStroops("50.00")).toBe(500_000_000n);
+    expect(amountToStroops("0.50")).toBe(5_000_000n);
+    expect(amountToStroops("48")).toBe(480_000_000n);
+  });
+
+  it("names the remaining float when it cannot cover the top-up", async () => {
+    const { floatShortReason } = await import("./stellar.js");
+    expect(floatShortReason(0n)).toBe("Testnet liquidity is empty — wait for a refill.");
+    expect(floatShortReason(80_000_000n)).toBe(
+      "Only GHS 8.00 left in the Testnet float — try that or less, or wait for a refill.",
+    );
+  });
 });
 
 describe("crypto helpers", () => {
@@ -352,6 +367,26 @@ describe("SEP-24 interactive page", () => {
     const { PAGE_JS } = await import("./page-script.js");
     expect(() => new Function(PAGE_JS)).not.toThrow();
     expect(PAGE_JS).not.toContain("`");
+  });
+
+  it("locks a preset amount and does not repeat pay/get or network tiles", async () => {
+    const { server, base, token } = await boot();
+    try {
+      const html = await (await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`)).text();
+      expect(html).toContain('id="amount-fixed"');
+      expect(html).toContain('id="change-amt"');
+      expect(html).toContain('data-amount-locked="1"');
+      expect(html).toContain('id="amount-edit" hidden');
+      expect(html).toContain('id="provider"');
+      expect(html).not.toContain("You pay");
+      expect(html).not.toContain(">Fee<");
+      expect(html).not.toContain("You get");
+      expect(html).not.toContain(">Network</legend>");
+      expect(html).not.toContain('name="provider" type="radio"');
+      expect(html).not.toContain('name="provider" value="vod"');
+    } finally {
+      server.close();
+    }
   });
 
   it("a refresh during pending_anchor shows the timeline and the support reference", async () => {
@@ -467,6 +502,85 @@ describe("A-02: no charge before the destination can hold KGHS", () => {
   });
   it("charges as before when the trustline exists", async () => {
     const { server, post, charges } = await bootPay(async () => ({ ok: true }));
+    try {
+      const res = await post();
+      expect(res.status).toBe(200);
+      expect(charges).toEqual(["momo"]);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe("A-02b: no charge when the distribution float is short (KP-002)", () => {
+  async function bootFloat(floatReady: (amount: string) => Promise<{ ok: true } | { ok: false; reason: string }>) {
+    const { createAnchorServer } = await import("./server.js");
+    const charges: string[] = [];
+    const SECRET = "s".repeat(32);
+    const server = createAnchorServer({
+      ...deps({ status: "ongoing", amount: 0 }).d,
+      platform: {
+        getTransaction: async () => ({
+          id: "t1",
+          sep: "24",
+          kind: "deposit",
+          status: "incomplete",
+          destination_account: "GDESTINATIONACCOUNT0000000000000000000000000000000",
+          memo: "7372102",
+          memo_type: "id",
+        }),
+        rpc: async () => ({}),
+      } as never,
+      paystack: {
+        chargeMomo: async () => {
+          charges.push("momo");
+          return { status: true, message: "", data: { status: "pay_offline" } };
+        },
+      } as never,
+      canReceive: async () => ({ ok: true as const }),
+      floatReady,
+      publicUrl: "http://localhost",
+      interactiveJwtSecret: SECRET,
+      callbackSecret: SECRET,
+      sessionSecret: SECRET,
+      paystackSecret: "sk_test_x",
+      testMode: true,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    await fetch(`${base}/callbacks/customer`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${signJwt(SECRET, { aud: "callback_api" }, 60)}`, "content-type": "application/json" },
+      body: JSON.stringify({ type: "rider", memo: "7372102", mobile_number: "0240000000", id_number: "GHA-000000001-0" }),
+    });
+    const session = signJwt(SECRET, { sub: "t1", aud: "kwanpass-sep24-session" }, 60);
+    const post = () =>
+      fetch(`${base}/sep24/pay`, {
+        method: "POST",
+        body: JSON.stringify({ session, amount: "50.00", method: "momo", phone: "0551234987", email: "a@b.co" }),
+      });
+    return { server, post, charges };
+  }
+
+  it("refuses with 409 and does not call Paystack when float is empty", async () => {
+    const { server, post, charges } = await bootFloat(async () => ({
+      ok: false,
+      reason: "Testnet liquidity is empty — try a smaller amount or wait.",
+    }));
+    try {
+      const res = await post();
+      const body = await res.text();
+      expect(res.status).toBe(409);
+      expect(body).toMatch(/Testnet liquidity is empty/);
+      expect(body).toMatch(/Nothing was charged/);
+      expect(charges).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("charges when float covers the amount", async () => {
+    const { server, post, charges } = await bootFloat(async () => ({ ok: true }));
     try {
       const res = await post();
       expect(res.status).toBe(200);

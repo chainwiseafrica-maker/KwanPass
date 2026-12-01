@@ -400,4 +400,12 @@ describe("upstream errors", () => {
     expect(got.text).not.toContain(seed);
     expect(got.text).not.toContain("secret-upstream-detail");
   });
+
+  it("maps Auth ExistingValue to a cashier-safe tap message (KP-003)", async () => {
+    const got = await failUpstream(`HostError: Error(Auth, ExistingValue) ${seed}`);
+    expect(got.status).toBe(502);
+    expect(got.body.message).toBe("Tap could not be confirmed. Check the receipt or try again.");
+    expect(got.text).not.toContain("ExistingValue");
+    expect(got.text).not.toContain(seed);
+  });
 });

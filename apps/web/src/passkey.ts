@@ -54,12 +54,34 @@ export async function restorePasskeyWallet(clients: KwanpassClients): Promise<st
   }
 }
 
+/** Offer ES256 and RS256 so Bitwarden and other authenticators accept the create prompt. */
+function withPubKeyCredParams<T>(run: () => Promise<T>): Promise<T> {
+  const credentials = typeof navigator !== "undefined" ? navigator.credentials : undefined;
+  const original = credentials?.create?.bind(credentials);
+  if (!credentials || !original) return run();
+  credentials.create = ((options?: CredentialCreationOptions) => {
+    const publicKey = options?.publicKey;
+    if (publicKey) {
+      publicKey.pubKeyCredParams = [
+        { type: "public-key", alg: -7 },
+        { type: "public-key", alg: -257 },
+      ];
+    }
+    return original(options);
+  }) as CredentialsContainer["create"];
+  return run().finally(() => {
+    credentials.create = original;
+  });
+}
+
 export async function createPasskeyWallet(clients: KwanpassClients, name: string): Promise<{ contractId: string; hash?: string }> {
-  const kit = await loadKit(clients);
-  const created = await kit.createWallet("KwanPass", name, { autoSubmit: true, nickname: name });
-  const sent = created.submitResult;
-  if (sent && !sent.success) throw new Error(sent.error.message || "The wallet could not be created.");
-  return { contractId: created.contractId, hash: sent?.hash };
+  return withPubKeyCredParams(async () => {
+    const kit = await loadKit(clients);
+    const created = await kit.createWallet("KwanPass", name, { autoSubmit: true, nickname: name });
+    const sent = created.submitResult;
+    if (sent && !sent.success) throw new Error(sent.error.message || "The wallet could not be created.");
+    return { contractId: created.contractId, hash: sent?.hash };
+  });
 }
 
 export async function connectPasskeyWallet(clients: KwanpassClients): Promise<string> {

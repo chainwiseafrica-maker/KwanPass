@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BUS_SPLIT, TAXI_SPLIT, explorerTx, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
-import { formatMoneyShort } from "../display";
+import { formatMoneyShort, formatSplitParts } from "../display";
 
 type Leg = readonly [string, bigint];
 
@@ -60,6 +60,7 @@ export function SplitCard({
 }) {
   const reduce = useReducedMotion();
   const total = parts.reduce((sum, [, value]) => sum + value, 0n);
+  const shown = formatSplitParts(parts, amount);
   return (
     <motion.article
       className="split-glass"
@@ -73,13 +74,13 @@ export function SplitCard({
         <strong>{formatMoneyShort(amount)}</strong>
       </header>
       <ul>
-        {parts.map(([name, value]) => {
+        {parts.map(([name, value], index) => {
           const share = barPercent(value, total);
           return (
             <li key={name}>
               <span>{name}</span>
               <ShareBar share={share} />
-              <strong>{formatMoneyShort(value)}</strong>
+              <strong>{shown[index]?.text ?? formatMoneyShort(value)}</strong>
             </li>
           );
         })}
@@ -130,9 +131,20 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
       else sum.operator += parts[0][1];
       sum.union += parts[1][1];
       sum.platform += parts[2][1];
+      sum.fare += item.amount;
       return sum;
     },
-    { operator: 0n, driver: 0n, union: 0n, platform: 0n },
+    { operator: 0n, driver: 0n, union: 0n, platform: 0n, fare: 0n },
+  );
+  // Printed 2-dp totals must sum to the fares (remainder on operator).
+  const shownTotals = formatSplitParts(
+    [
+      ["Operator", totals.operator],
+      ["Driver", totals.driver],
+      ["Union", totals.union],
+      ["Platform", totals.platform],
+    ],
+    totals.fare,
   );
   const latest = cards[0];
 
@@ -144,11 +156,11 @@ export function SettlementBoard({ feed }: { feed: LedgerActivity[] }) {
           A 5.00 bus fare pays the operator, the union, and the platform. A taxi pays the driver in the same transaction. Taxis are charged in full and do not use the daily cap.
         </p>
       </div>
-      <div className="split-totals">
-        <article className="stat"><span>Operator</span><strong>{formatMoneyShort(totals.operator)}</strong></article>
-        <article className="stat"><span>Driver</span><strong>{formatMoneyShort(totals.driver)}</strong></article>
-        <article className="stat"><span>Union</span><strong>{formatMoneyShort(totals.union)}</strong></article>
-        <article className="stat"><span>Platform</span><strong>{formatMoneyShort(totals.platform)}</strong></article>
+      <div className="split-totals" data-testid="split-totals">
+        <article className="stat"><span>Operator</span><strong>{shownTotals[0]?.text ?? formatMoneyShort(totals.operator)}</strong></article>
+        <article className="stat"><span>Driver</span><strong>{shownTotals[1]?.text ?? formatMoneyShort(totals.driver)}</strong></article>
+        <article className="stat"><span>Union</span><strong>{shownTotals[2]?.text ?? formatMoneyShort(totals.union)}</strong></article>
+        <article className="stat"><span>Platform</span><strong>{shownTotals[3]?.text ?? formatMoneyShort(totals.platform)}</strong></article>
       </div>
       {latest?.hash ? (
         <p className="hint split-latest">

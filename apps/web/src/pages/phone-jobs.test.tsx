@@ -26,6 +26,8 @@ describe("phone jobs", () => {
     expect(page.indexOf("card-manual")).toBeLessThan(page.indexOf("tap-submit"));
     expect(page).toContain("data-testid=\"tap-submit\"");
     expect(page).toContain("enrol-slot");
+    expect(page).toContain('data-testid="present-typed-card"');
+    expect(page).toContain("Use this number");
     expect(page).not.toContain("demo");
     expect(page).not.toContain("Hand this key to an operator");
     const setup = html(<ValidatorPage />, "/validator/setup");

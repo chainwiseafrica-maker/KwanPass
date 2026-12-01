@@ -162,6 +162,18 @@ export function DriverPage() {
     setBad(null);
   }
 
+  function presentTypedCard() {
+    try {
+      const card = parseCardId(cardText.trim());
+      setCardText(card.toString());
+      setPresented(true);
+      setBad(null);
+    } catch {
+      setBad("Type the rider's card number, then Use this number.");
+      setPresented(false);
+    }
+  }
+
   function presentBrowserCard() {
     const own = (() => {
       try {
@@ -295,8 +307,17 @@ export function DriverPage() {
           <p className="hint">The fare comes off the card in full. The daily cap is for bus and train only.</p>
           <label>
             Card number
-            <input data-testid="pay-card" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
+            <input
+              data-testid="pay-card"
+              inputMode="numeric"
+              value={cardText}
+              onChange={(event) => { setCardText(event.target.value); setPresented(false); }}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); presentTypedCard(); } }}
+            />
           </label>
+          <button className="button secondary wide" type="button" data-testid="present-typed-card" onClick={presentTypedCard}>
+            Use this number
+          </button>
           <Scanner onResult={applyScan} />
           <button className="button secondary wide" disabled={!presented || idleMeter || running || busy} onClick={() => void requestApproval()}>Request rider approval</button>
           <p className="hint">Stop the meter and scan the rider's card. Ask the rider to open the approval request on their own phone before you charge.</p>

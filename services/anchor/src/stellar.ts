@@ -234,3 +234,58 @@ export function horizonReceivable(opts: { horizonUrl: string; asset: Asset }): (
     }
   };
 }
+
+const FLOAT_STROOPS = 10_000_000n;
+
+/** Parse GHS/KGHS to stroops without pulling clients into the anchor. */
+export function amountToStroops(amount: string): bigint {
+  const [whole, frac = ""] = amount.split(".");
+  return BigInt(whole || "0") * FLOAT_STROOPS + BigInt((frac + "0000000").slice(0, 7));
+}
+
+/** Rider-facing shortfall when the distribution float cannot cover the top-up. */
+export function floatShortReason(haveStroops: bigint): string {
+  if (haveStroops <= 0n) return "Testnet liquidity is empty — wait for a refill.";
+  const whole = haveStroops / FLOAT_STROOPS;
+  const frac = (haveStroops % FLOAT_STROOPS).toString().padStart(7, "0").slice(0, 2);
+  return `Only GHS ${whole}.${frac} left in the Testnet float — try that or less, or wait for a refill.`;
+}
+
+/**
+ * Does the distribution account hold enough KGHS for this top-up?
+ * Checked BEFORE Paystack/MoMo capture so an empty float never takes the customer's money.
+ */
+export function horizonFloatReady(opts: {
+  horizonUrl: string;
+  asset: Asset;
+  distributionAccount: string;
+}): (amount: string) => Promise<Receivable> {
+  const server = new Horizon.Server(opts.horizonUrl);
+  const distribution = opts.distributionAccount;
+  return async (amount) => {
+    if (!/^G[A-Z2-7]{55}$/.test(distribution)) {
+      return { ok: false, reason: floatShortReason(0n) };
+    }
+    const need = amountToStroops(amount);
+    if (need <= 0n) return { ok: false, reason: "Enter an amount greater than zero." };
+    try {
+      const loaded = await server.loadAccount(distribution);
+      const line = loaded.balances.find(
+        (b) =>
+          (b as { asset_code?: string; asset_issuer?: string }).asset_code === opts.asset.code &&
+          (b as { asset_issuer?: string }).asset_issuer === opts.asset.issuer,
+      ) as { balance?: string } | undefined;
+      const have = amountToStroops(line?.balance ?? "0");
+      if (have < need) {
+        return { ok: false, reason: floatShortReason(have) };
+      }
+      return { ok: true };
+    } catch (e) {
+      const status = (e as { response?: { status?: number } }).response?.status;
+      if (status === 404) {
+        return { ok: false, reason: floatShortReason(0n) };
+      }
+      throw e;
+    }
+  };
+}

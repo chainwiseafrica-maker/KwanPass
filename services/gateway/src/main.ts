@@ -1,9 +1,8 @@
 import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { rpc, Networks } from "@stellar/stellar-sdk";
+import { rpc, Networks, Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { KycDirectory, keypairAuthSigner, prepareSponsoredCall, signSponsoredCall, type Customer, type CustomerInput, type KycPersist } from "@kwanpass/clients";
-import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { channelsSubmitter } from "./channels.js";
 import { loadEnv, required } from "./env.js";
 import { rpcAccountBootstrap } from "./accounts.js";
@@ -30,52 +29,11 @@ const cfg = {
   settlement: required(env, "SETTLEMENT"),
   kghsSac: required(env, "KGHS_SAC"),
   smartAccountWasmHashes: (env.SMART_ACCOUNT_WASM_HASHES?.split(",") ?? SMART_ACCOUNT_WASM).map((s) => s.trim()),
-  // Optional lock-down of who the relay pays to end a taxi trip (comma-separated C… / G… addresses).
   taxiDrivers: (env.TAXI_DRIVERS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 };
 const submitter = channelsSubmitter(required(env, "CHANNELS_BASE_URL"), required(env, "CHANNELS_API_KEY"));
 const simSource = required(env, "SIM_SOURCE");
 const kghs = { code: env.KGHS_CODE ?? "KGHS", issuer: required(env, "KGHS_ISSUER") };
-
-let watcher: PoolWatcher | null = null;
-const gateway = createGateway({
-  creditReceipt: (hash) => watcher?.receiptForPayment(hash) ?? null,
-  rpcUrl,
-  networkPassphrase,
-  simSource,
-  fareEngine: cfg.fareEngine,
-  policy: policyFromConfig(cfg),
-  wasmOf: rpcWasmLookup(server),
-  submitter,
-  allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173").split(","),
-  adminSecret: env.ADMIN_SECRET,
-  cardProofSecret: env.CARD_PROOF_SECRET,
-  poolSecret: env.POOL_SECRET,
-  anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
-  kghs,
-  relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
-  // Render fronts services with Cloudflare: XFF reaching the app is "<client-supplied…>, <real client>, <Cloudflare edge>",
-  // so the real client is the 2nd entry from the right (measured on qns7: hops=1 keyed on a Cloudflare IP, 172.70.x.x).
-  trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 2),
-  deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
-  issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
-  issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
-  opsInviteCode: env.OPS_INVITE_CODE || undefined,
-  // Demo validator self-enrolment: needs DEMO_VALIDATOR_ENROL=1, DEMO_OPERATOR (G…) and a funder key
-  // (FUNDER_SECRET, else the pool key) that pays each device account's 2 XLM base reserve.
-  ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)
-    ? {
-        enrolmentEnabled: true,
-        demoOperator: env.DEMO_OPERATOR,
-        accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
-        enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
-        enrolPerDay: Number(env.ENROL_PER_DAY ?? 200),
-      }
-    : {}),
-  log,
-  kyc: fileKyc(env.KYC_STORE ?? path.resolve("data/kyc.json")),
-  kycSync: env.ANCHOR_BUSINESS_URL && env.CALLBACK_API_SECRET ? (input) => syncKyc(env.ANCHOR_BUSINESS_URL!, env.CALLBACK_API_SECRET!, input) : undefined,
-});
 
 function fileKyc(file: string): KycDirectory {
   const persist: KycPersist = {
@@ -92,6 +50,27 @@ function fileKyc(file: string): KycDirectory {
     },
   };
   return new KycDirectory(persist);
+}
+
+async function bootKyc(): Promise<KycDirectory> {
+  const dbUrl = env.KYC_DATABASE_URL || env.DATABASE_URL;
+  if (dbUrl) {
+    const { postgresKycPersist } = await import("./kyc-pg.js");
+    const persist = await postgresKycPersist(dbUrl);
+    const file = env.KYC_STORE ?? path.resolve("data/kyc.json");
+    if (persist.load().length === 0) {
+      try {
+        const fromFile = JSON.parse(readFileSync(file, "utf8")) as Customer[];
+        if (fromFile.length) persist.save(fromFile);
+      } catch {
+        // No file yet.
+      }
+    }
+    log("kyc_store", { backend: "postgres", rows: persist.load().length });
+    return new KycDirectory(persist);
+  }
+  log("kyc_store", { backend: "file", path: env.KYC_STORE ?? path.resolve("data/kyc.json") });
+  return fileKyc(env.KYC_STORE ?? path.resolve("data/kyc.json"));
 }
 
 /** Same HS256 shape the anchor callback verifier checks. The secret stays in the environment. */
@@ -112,37 +91,117 @@ async function syncKyc(base: string, secret: string, input: CustomerInput): Prom
   if (!res.ok) throw new Error(`anchor kyc ${res.status}`);
 }
 
-const port = Number(env.PORT ?? 8790);
-gateway.listen(port, env.HOST ?? "127.0.0.1", () => log("gateway_listening", { port }));
-
-if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
-  const pool = Keypair.fromSecret(env.POOL_SECRET);
-  watcher = new PoolWatcher({
-    horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
-    pool: pool.publicKey(),
-    assetCode: kghs.code,
-    assetIssuer: kghs.issuer,
-    statePath: env.WATCHER_STATE ?? path.resolve("data/pool-watcher.json"),
-    getTransaction: async (hash) => {
-      const tx = await server.getTransaction(hash);
-      return { status: tx.status };
+async function bootCardsRemote(): Promise<import("./cards.js").CardsRemotePersist | undefined> {
+  const dbUrl = env.KYC_DATABASE_URL || env.DATABASE_URL;
+  if (!dbUrl) return undefined;
+  const { loadCardsStoreFromPostgres, saveCardsStoreToPostgres } = await import("./cards-pg.js");
+  let cache = await loadCardsStoreFromPostgres(dbUrl);
+  log("cards_store", { backend: "postgres", owners: Object.keys(cache.byOwner).length });
+  let writeChain: Promise<void> = Promise.resolve();
+  return {
+    load: () => ({
+      byOwner: { ...cache.byOwner },
+      audit: cache.audit.slice(),
+    }),
+    save(store) {
+      cache = {
+        byOwner: { ...store.byOwner },
+        audit: store.audit.slice(),
+      };
+      writeChain = writeChain
+        .then(() => saveCardsStoreToPostgres(dbUrl, cache))
+        .catch((error) => {
+          console.error(JSON.stringify({ event: "cards_pg_save_failed", message: error instanceof Error ? error.message : "save failed" }));
+        });
     },
-    log,
-    async credit(payment, ref) {
-      const call = await prepareSponsoredCall({
-        rpcUrl,
-        networkPassphrase,
-        simSource,
-        contractId: cfg.fareEngine,
-        method: "top_up_ref",
-        args: topUpRefArgs(pool.publicKey(), payment, ref),
-        server,
-      });
-      const credited = call.retval ? Boolean(scValToNative(call.retval)) : false;
-      const auth = await signSponsoredCall(call, { [pool.publicKey()]: keypairAuthSigner(env.POOL_SECRET!, networkPassphrase) });
-      const res = await submitter.submit(call.func, auth);
-      return { hash: res.hash, credited };
-    },
-  });
-  watcher.start(Number(env.WATCH_INTERVAL_MS ?? 5000));
+  };
 }
+
+async function main(): Promise<void> {
+  const kyc = await bootKyc();
+  const issuedCardsRemote = await bootCardsRemote();
+  const kycDurable = Boolean(env.KYC_DATABASE_URL || env.DATABASE_URL);
+  let watcher: PoolWatcher | null = null;
+  const gateway = createGateway({
+    creditReceipt: (hash) => watcher?.receiptForPayment(hash) ?? null,
+    rpcUrl,
+    networkPassphrase,
+    simSource,
+    fareEngine: cfg.fareEngine,
+    policy: policyFromConfig(cfg),
+    wasmOf: rpcWasmLookup(server),
+    submitter,
+    allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173").split(","),
+    adminSecret: env.ADMIN_SECRET,
+    cardProofSecret: env.CARD_PROOF_SECRET,
+    poolSecret: env.POOL_SECRET,
+    anchorHomeDomain: env.ANCHOR_HOME_DOMAIN,
+    kghs,
+    relayPerMinute: Number(env.RELAY_PER_MINUTE ?? 30),
+    trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 2),
+    deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
+    issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
+    issuedCardsRemote,
+    issuePerHour: Number(env.ISSUE_PER_HOUR ?? 10),
+    opsInviteCode: env.OPS_INVITE_CODE || undefined,
+    enableDemoOps: env.ENABLE_DEMO_OPS === "1",
+    demoOpsPassphrase: env.DEMO_OPS_PASSPHRASE || undefined,
+    adminPublic: env.ADMIN_PUBLIC || (env.ADMIN_SECRET ? Keypair.fromSecret(env.ADMIN_SECRET).publicKey() : undefined),
+    // Enrol when DEMO_VALIDATOR_ENROL=1, or when Testnet demo ops is on (starter env cap).
+    ...((env.DEMO_VALIDATOR_ENROL === "1" || env.ENABLE_DEMO_OPS === "1")
+      && (env.DEMO_OPERATOR || env.OPERATOR)
+      && (env.FUNDER_SECRET || env.POOL_SECRET)
+      ? {
+          enrolmentEnabled: true,
+          demoOperator: env.DEMO_OPERATOR || env.OPERATOR!,
+          accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
+          enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
+          enrolPerDay: Number(env.ENROL_PER_DAY ?? 200),
+        }
+      : {}),
+    log,
+    kyc,
+    kycDurable,
+    kycSync: env.ANCHOR_BUSINESS_URL && env.CALLBACK_API_SECRET ? (input) => syncKyc(env.ANCHOR_BUSINESS_URL!, env.CALLBACK_API_SECRET!, input) : undefined,
+  });
+
+  const port = Number(env.PORT ?? 8790);
+  gateway.listen(port, env.HOST ?? "127.0.0.1", () => log("gateway_listening", { port }));
+
+  if (env.POOL_SECRET && env.WATCH_POOL !== "0") {
+    const pool = Keypair.fromSecret(env.POOL_SECRET);
+    watcher = new PoolWatcher({
+      horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+      pool: pool.publicKey(),
+      assetCode: kghs.code,
+      assetIssuer: kghs.issuer,
+      statePath: env.WATCHER_STATE ?? path.resolve("data/pool-watcher.json"),
+      getTransaction: async (hash) => {
+        const tx = await server.getTransaction(hash);
+        return { status: tx.status };
+      },
+      log,
+      async credit(payment, ref) {
+        const call = await prepareSponsoredCall({
+          rpcUrl,
+          networkPassphrase,
+          simSource,
+          contractId: cfg.fareEngine,
+          method: "top_up_ref",
+          args: topUpRefArgs(pool.publicKey(), payment, ref),
+          server,
+        });
+        const credited = call.retval ? Boolean(scValToNative(call.retval)) : false;
+        const auth = await signSponsoredCall(call, { [pool.publicKey()]: keypairAuthSigner(env.POOL_SECRET!, networkPassphrase) });
+        const res = await submitter.submit(call.func, auth);
+        return { hash: res.hash, credited };
+      },
+    });
+    watcher.start(Number(env.WATCH_INTERVAL_MS ?? 5000));
+  }
+}
+
+main().catch((error) => {
+  console.error(JSON.stringify({ event: "gateway_boot_failed", message: error instanceof Error ? error.message : String(error) }));
+  process.exit(1);
+});

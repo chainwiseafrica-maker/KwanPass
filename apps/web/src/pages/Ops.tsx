@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   MAX_HISTORY_DAYS,
@@ -22,10 +22,11 @@ import { useClients } from "../useClients";
 import { useSignIn } from "../signin";
 import { SignInPanel } from "./SignInPanel";
 import { Glyph, type GlyphKind } from "../ui";
-import { Banner, Shell, TxDetail, TxLink } from "./Shell";
+import { Banner, Shell, TxDetail } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 import { EarningsChart, type ChartCopy } from "./EarningsChart";
 import { newRowIds, rowId } from "../feed-diff";
+import { opsAdminGate } from "../gateway";
 
 export const revenueCopy: ChartCopy = {
   noun: ["paid fare", "paid fares"],
@@ -80,7 +81,7 @@ function label(event: LedgerActivity): string {
   if (event.name === "tap" && event.mode === 2) return "Train tap";
   if (event.name === "tap") return "Bus tap";
   if (event.name === "taxi") return "Taxi trip";
-  if (event.name === "settle") return event.instant ? "Instant payout" : "Operator accrual";
+  if (event.name === "settle") return event.instant ? "Instant payout" : "Operator share";
   if (event.name === "withdraw") return "Withdraw";
   return "Top up";
 }
@@ -99,6 +100,9 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
       readValidator(clients, accounts.validator).catch(() => null),
     ]).then(([cfg, rates, split, validator]) => {
       if (stop) return;
+      const remainder = split
+        ? Math.max(0, 10_000 - (split.operatorBps + split.driverBps + split.unionBps + split.platformBps))
+        : null;
       setRows([
         ["Bus fare", formatMoney(cfg.bus_fare)],
         ["Train fare", formatMoney(cfg.train_fare)],
@@ -108,7 +112,8 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
         ["Taxi base", formatMoney(rates.base)],
         ["Taxi per km", formatMoney(rates.perKm)],
         ["Taxi per waiting minute", formatMoney(rates.perMinWait)],
-        ["Split bps", split ? `${split.operatorBps} / ${split.driverBps} / ${split.unionBps} / ${split.platformBps}` : "Unread"],
+        ["Split in %", split ? `${(split.operatorBps / 100).toFixed(2)} / ${(split.driverBps / 100).toFixed(2)} / ${(split.unionBps / 100).toFixed(2)} / ${(split.platformBps / 100).toFixed(2)}` : "Unread"],
+        ["Remainder to operator", remainder !== null ? `${(remainder / 100).toFixed(2)}% (7.5% when 90 / 0 / 1 / 1.5)` : "Unread"],
         ["Validator", validator ? `${validator.active ? "Active" : "Inactive"} · ${validator.operator.slice(0, 4)}…${validator.operator.slice(-4)}` : "Unread"],
       ]);
     }).catch((reason: unknown) => {
@@ -139,6 +144,41 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
       ) : null}
     </section>
   );
+}
+
+function SystemAdminGate({
+  clients,
+  who,
+  children,
+}: {
+  clients: NonNullable<ReturnType<typeof useClients>["clients"]>;
+  who: string | null;
+  children: ReactNode;
+}) {
+  const [state, setState] = useState<"loading" | "ok" | "forbidden">("loading");
+  useEffect(() => {
+    let stop = false;
+    if (!who) {
+      setState("forbidden");
+      return;
+    }
+    setState("loading");
+    opsAdminGate(clients, who)
+      .then(() => { if (!stop) setState("ok"); })
+      .catch(() => { if (!stop) setState("forbidden"); });
+    return () => { stop = true; };
+  }, [clients, who]);
+  if (state === "loading") return <div className="skeleton-line" role="status" aria-busy="true" aria-label="Checking admin access" />;
+  if (state === "forbidden") {
+    return (
+      <section className="panel stack" data-testid="admin-only">
+        <Banner kind="bad">Admin access only</Banner>
+        <p className="hint">Sign in with the admin wallet to open system settings.</p>
+        <Link className="button secondary" to="/ops">Back to Today</Link>
+      </section>
+    );
+  }
+  return <>{children}</>;
 }
 
 function ContractLinks({ clients }: { clients: NonNullable<ReturnType<typeof useClients>["clients"]> }) {
@@ -279,7 +319,15 @@ export function OpsPage() {
         </div>
         <section className="panel stack" aria-label="Revenue this week">
           <h2>Last 7 days</h2>
-          <EarningsChart rows={week} copy={revenueCopy} />
+          <EarningsChart
+            rows={week}
+            copy={{
+              ...revenueCopy,
+              empty: summary.revenue > 0n
+                ? "Today's fares are in. The week chart is still catching up."
+                : revenueCopy.empty,
+            }}
+          />
         </section>
         {updated && owed > 0n ? <p><Link to="/ops/settlement">Money is still pending settlement.</Link></p> : null}
         <section className="panel stack ops-feed">
@@ -296,7 +344,7 @@ export function OpsPage() {
                     <button className="tx-open" type="button" onClick={() => setSelected(event)}>
                       <span className="tx-title">
                         {label(event)}
-                        {event.card !== undefined ? <span className="tx-card"> · card {event.card.toString()}</span> : null}
+                        {event.card !== undefined ? <span className="tx-card"> · card …{event.card.toString().slice(-4)}</span> : null}
                         {isNew ? <span className="badge new-badge">New</span> : null}
                       </span>
                       <span className="tx-meta">
@@ -305,7 +353,6 @@ export function OpsPage() {
                       </span>
                     </button>
                     <strong>{formatMoneyShort(event.amount)}</strong>
-                    <TxLink hash={event.txHash} />
                   </li>
                 );
               })}
@@ -315,13 +362,12 @@ export function OpsPage() {
                 <TxDetail
                   id="feed-title"
                   title={label(selected)}
-                  hash={selected.txHash}
                   rows={[
                     ["Amount", formatMoney(selected.amount)],
                     ["On Stellar", `${formatKghs(selected.amount)} (1 KGHS = GHS 1)`],
                     ["When", formatWhen(selected.at) || "Pending time"],
                     ["Transfer discount", selected.discounted ? "Applied" : "None"],
-                    ...(selected.card !== undefined ? [["Card", selected.card.toString()] as [string, string]] : []),
+                    ...(selected.card !== undefined ? [["Card", `…${selected.card.toString().slice(-4)}`] as [string, string]] : []),
                   ]}
                 />
               </Modal>
@@ -340,8 +386,23 @@ export function OpsPage() {
                 <tr><th scope="row">Driver</th><td className="num" data-testid="pending-driver">{figure(updated, bad, formatMoneyShort(pending.driver))}</td></tr>
                 <tr><th scope="row">Union</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.union))}</td></tr>
                 <tr><th scope="row">Platform</th><td className="num">{figure(updated, bad, formatMoneyShort(pending.platform))}</td></tr>
+                <tr>
+                  <th scope="row">Total pending</th>
+                  <td className="num" data-testid="pending-total">{figure(updated, bad, formatMoneyShort(owed))}</td>
+                </tr>
+                {updated && summary.revenue > 0n ? (
+                  <tr data-testid="settlement-remainder">
+                    <th scope="row">Fares today (for check)</th>
+                    <td className="num">{formatMoneyShort(summary.revenue)}</td>
+                  </tr>
+                ) : null}
               </tbody>
             </table>
+            {updated && owed > 0n && summary.revenue > 0n && owed !== summary.revenue ? (
+              <p className="hint" data-testid="settlement-remainder-note">
+                Pending ({formatMoneyShort(owed)}) and today&apos;s fares ({formatMoneyShort(summary.revenue)}) can differ when some fares already settled. Remainder stays with the operator share on-chain.
+              </p>
+            ) : null}
           </section>
           <SignInPanel auth={auth} title={auth.signer ? "Operator" : "Operator sign-in"} who="operator" passkeyName="KwanPass operator" allowWallet />
           {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="withdraw" /> : null}
@@ -366,9 +427,15 @@ export function OpsPage() {
           <div className="stack">
             <p className="env-pill">Testnet</p>
             <SignInPanel auth={auth} title="Admin sign-in" who="operator" passkeyName="KwanPass operator" allowWallet />
-            {clients ? <ContractLinks clients={clients} /> : <p className="hint" role="status">Reading the network.</p>}
-            {clients ? <AdminSettings clients={clients} /> : null}
-            {clients ? <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="settings" /> : null}
+            {clients ? (
+              <SystemAdminGate clients={clients} who={address}>
+                <ContractLinks clients={clients} />
+                <AdminSettings clients={clients} />
+                <OpsAdmin clients={clients} demo={address === null} address={address} onDone={() => void refresh()} focus="settings" />
+              </SystemAdminGate>
+            ) : (
+              <p className="hint" role="status">Reading the network.</p>
+            )}
           </div>
         ) : null}
       </div>

@@ -8,7 +8,7 @@ import { loadEnv, required } from "./env.js";
 import { Paystack } from "./paystack.js";
 import { PlatformClient } from "./platform.js";
 import { createAnchorServer } from "./server.js";
-import { horizonPayer, horizonReceivable } from "./stellar.js";
+import { horizonFloatReady, horizonPayer, horizonReceivable } from "./stellar.js";
 import { DepositStore } from "./store.js";
 
 const env = loadEnv();
@@ -62,6 +62,13 @@ const server = createAnchorServer({
     asset,
   }),
   canReceive: horizonReceivable({ horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org", asset }),
+  floatReady: env.DISTRIBUTION_ACCOUNT
+    ? horizonFloatReady({
+        horizonUrl: env.HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+        asset,
+        distributionAccount: env.DISTRIBUTION_ACCOUNT,
+      })
+    : undefined,
   withdrawEnabled,
   treasury,
   assetId: `stellar:KGHS:${issuer}`,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { decodeCardTag, presentationOf, type KwanpassClients } from "@kwanpass/clients";
+import { decodeCardTag, parseCardId, presentationOf, type KwanpassClients } from "@kwanpass/clients";
 import { loadOrCreateDeviceKey, type DeviceKey } from "../device-key";
 import { enrolValidator, validatorStatus, type ValidatorStatus } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
@@ -19,6 +19,7 @@ export function MeterSetup({ clients, onReady }: { clients: KwanpassClients | nu
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
+  const [cardText, setCardText] = useState("");
 
   useEffect(() => {
     if (!clients) return;
@@ -45,6 +46,8 @@ export function MeterSetup({ clients, onReady }: { clients: KwanpassClients | nu
   }, [clients, device]);
 
   const registered = Boolean(status?.ready);
+  // Until status loads, assume enrol is open so the Register control still paints in tests and first paint.
+  const enrolOpen = status ? Boolean(status.enrolmentOpen) : true;
 
   async function registerPhone() {
     if (!clients || !device) return;
@@ -60,6 +63,16 @@ export function MeterSetup({ clients, onReady }: { clients: KwanpassClients | nu
     }
   }
 
+  async function copyPhoneCode() {
+    if (!device) return;
+    try {
+      await navigator.clipboard.writeText(device.address);
+      setBad(null);
+    } catch {
+      setBad("Copy the phone code by hand and give it to an operator.");
+    }
+  }
+
   function acceptRead(text: string) {
     if (presentationOf(text)) {
       setChecked(true);
@@ -71,7 +84,23 @@ export function MeterSetup({ clients, onReady }: { clients: KwanpassClients | nu
       setChecked(true);
       setBad(null);
     } catch {
-      setBad("That is not a KwanPass card. Try the card again.");
+      try {
+        parseCardId(text.trim());
+        setChecked(true);
+        setBad(null);
+      } catch {
+        setBad("That is not a KwanPass card. Try the card again.");
+      }
+    }
+  }
+
+  function useTypedNumber() {
+    try {
+      parseCardId(cardText.trim());
+      setChecked(true);
+      setBad(null);
+    } catch {
+      setBad("Type a card number, then Use this number.");
     }
   }
 
@@ -95,17 +124,49 @@ export function MeterSetup({ clients, onReady }: { clients: KwanpassClients | nu
         <>
           <p>This phone becomes the meter. Register it, then read a card with the phone or the camera to confirm.</p>
           {device ? <p className="hint">Phone code <span translate="no">{shortAddress(device.address)}</span></p> : <p className="hint">Preparing this phone…</p>}
-          {!registered ? (
+          {!registered && enrolOpen ? (
             <button className="button xl wide" type="button" data-testid="register-meter" disabled={!clients || !device || busy} onClick={() => void registerPhone()}>
               {busy ? "Registering this phone…" : "Register this phone"}
             </button>
-          ) : nfcSupported() ? (
-            <button className="button xl wide" type="button" data-testid="read-card" onClick={() => void readNfc()}>
-              Read a card
-            </button>
-          ) : (
-            <Scanner onResult={acceptRead} variant="primary" />
-          )}
+          ) : null}
+          {!registered && status && !enrolOpen ? (
+            <>
+              <p className="banner warn" role="status">Public enrol is closed. Copy this phone code for an operator, or confirm a card number below to open the meter with your passkey.</p>
+              <button className="button secondary wide" type="button" data-testid="copy-meter-key" disabled={!device} onClick={() => void copyPhoneCode()}>
+                Copy phone code
+              </button>
+            </>
+          ) : null}
+          {registered || (status && !enrolOpen) ? (
+            <>
+              {registered && nfcSupported() ? (
+                <button className="button xl wide" type="button" data-testid="read-card" onClick={() => void readNfc()}>
+                  Read a card
+                </button>
+              ) : (
+                <Scanner onResult={acceptRead} variant="primary" />
+              )}
+              <label>
+                Card number
+                <input
+                  data-testid="meter-card-manual"
+                  inputMode="numeric"
+                  value={cardText}
+                  onChange={(event) => setCardText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      useTypedNumber();
+                    }
+                  }}
+                />
+              </label>
+              <button className="button secondary wide" type="button" data-testid="meter-use-number" onClick={useTypedNumber}>
+                Use this number
+              </button>
+              <p className="hint">No camera? Type any rider card number to confirm this phone can take fares.</p>
+            </>
+          ) : null}
         </>
       ) : (
         <>
