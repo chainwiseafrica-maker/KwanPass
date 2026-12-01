@@ -143,7 +143,7 @@ export function NfcTapPanel({ clients, mode, km, cardText, presented, onCard, re
       </p>
       {registered === "no" && device ? (
         <Banner kind="warn">
-          This phone is not registered yet. <Link to="/validator/setup">Register this phone</Link>, then the reader works.
+          This phone is not enrolled yet. <Link to="/validator/setup">Open phone setup</Link>, then the reader works.
         </Banner>
       ) : null}
       {nfcSupported() ? (
