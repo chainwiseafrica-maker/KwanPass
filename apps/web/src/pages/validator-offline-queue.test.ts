@@ -13,4 +13,11 @@ describe("validator browser-offline queue", () => {
     expect(src).toContain("Tick Work offline");
     expect(errors).toContain("Tick Work offline");
   });
+
+  it("never leaves a green Approved with an offline warning — queues instead", () => {
+    expect(src).toContain("enqueueDecided");
+    expect(src).toContain("Saved offline.");
+    expect(src).toContain('if (!navigator.onLine)');
+    expect(src).toContain('.filter((row) => row.state === "pending")');
+  });
 });

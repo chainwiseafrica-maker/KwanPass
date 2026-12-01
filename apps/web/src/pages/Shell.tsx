@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { explorerTx } from "@kwanpass/clients/network";
 
@@ -20,6 +20,10 @@ export function Shell({
   dense?: boolean;
 }) {
   const showCrumbs = crumbs ?? !dense;
+  useEffect(() => {
+    document.title = `${title} · KwanPass`;
+    return () => { document.title = "KwanPass"; };
+  }, [title]);
   return (
     <main
       id="content"

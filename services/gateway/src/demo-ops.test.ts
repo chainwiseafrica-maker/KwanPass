@@ -7,7 +7,7 @@ import { policyFromConfig } from "./policy.js";
 const C = () => StrKey.encodeContract(Buffer.from(Keypair.random().rawPublicKey()));
 
 describe("demo ops grant", () => {
-  it("is off unless ENABLE_DEMO_OPS, then grants only to a passkey wallet", async () => {
+  it("is off unless ENABLE_DEMO_OPS and passphrase, then grants only to a passkey wallet", async () => {
     const fareEngine = C();
     const baseDeps = {
       rpcUrl: "http://127.0.0.1:9",
@@ -35,24 +35,38 @@ describe("demo ops grant", () => {
     const closedRes = await fetch(`http://127.0.0.1:${closedPort}/api/ops/demo-grant`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ owner: C() }),
+      body: JSON.stringify({ owner: C(), passphrase: "x" }),
     });
     expect(closedRes.status).toBe(503);
     expect((await closedRes.json() as { error?: string }).error).toBe("NOT_CONFIGURED");
     closed.close();
 
-    const open = createGateway({ ...baseDeps, enableDemoOps: true });
+    const open = createGateway({ ...baseDeps, enableDemoOps: true, demoOpsPassphrase: "demo-pass" });
     await new Promise<void>((r) => open.listen(0, "127.0.0.1", r));
     const openPort = (open.address() as AddressInfo).port;
     const health = await (await fetch(`http://127.0.0.1:${openPort}/api/health`)).json() as { demoOps?: boolean };
     expect(health.demoOps).toBe(true);
+
+    const badPass = await fetch(`http://127.0.0.1:${openPort}/api/ops/demo-grant`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ owner: C(), passphrase: "wrong" }),
+    });
+    expect(badPass.status).toBe(403);
+    expect((await badPass.json() as { error?: string }).error).toBe("BAD_PASSPHRASE");
+
+    const admin = Keypair.fromSecret(baseDeps.adminSecret);
+    const gateOk = await fetch(`http://127.0.0.1:${openPort}/api/ops/admin-gate?who=${encodeURIComponent(admin.publicKey())}`);
+    expect(gateOk.status).toBe(200);
+    const gateBad = await fetch(`http://127.0.0.1:${openPort}/api/ops/admin-gate?who=${encodeURIComponent(C())}`);
+    expect(gateBad.status).toBe(403);
+
     const ok = await fetch(`http://127.0.0.1:${openPort}/api/ops/demo-grant`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ owner: C() }),
+      body: JSON.stringify({ owner: C(), passphrase: "demo-pass" }),
     });
     // prepareSponsoredCall hits a dead RPC in unit tests; accept NOT_A_WALLET or upstream after wasm check.
-    // With wasmOf returning approved hash, the call proceeds to RPC and fails — assert not BAD_CODE.
     expect([200, 502, 500]).toContain(ok.status);
     open.close();
   });

@@ -1,15 +1,13 @@
 import { Link } from "react-router-dom";
+import { Shell } from "./Shell";
 
 export function NotFoundPage() {
   return (
-    <main id="content" className="not-found">
-      <p className="eyebrow">404</p>
-      <h1>Page not found</h1>
-      <p className="lede">That address is not part of KwanPass.</p>
-      <div className="row">
-        <Link className="button" to="/">Back to home</Link>
-        <Link className="button secondary" to="/start">Get your card</Link>
+    <Shell role="Home" title="Missing page" lede="We could not find that page." crumbs={false}>
+      <div className="row" data-testid="not-found">
+        <Link className="button" to="/">Home</Link>
+        <Link className="button secondary" to="/card">Your card</Link>
       </div>
-    </main>
+    </Shell>
   );
 }

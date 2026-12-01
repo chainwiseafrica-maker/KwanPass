@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   ECONOMICS,
+  KYC_DEMO_LIMITS,
   MAX_HISTORY_DAYS,
   utcMidnightMs,
   encodeCardChallenge,
@@ -34,7 +35,10 @@ import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 import { useTopUp } from "../useTopUp";
 
-const amounts = ["10", "20", "50", "100"];
+/** B2-7b: chips come from the same per-top-up limit the server enforces. */
+const TOPUP_LIMIT = Number(KYC_DEMO_LIMITS.rider.topUpGhs);
+const TOPUP_CHIP_CANDIDATES = ["10", "20", "50", "100"];
+const amounts = TOPUP_CHIP_CANDIDATES.filter((value) => Number(value) <= TOPUP_LIMIT);
 const TOPUP_GHS_KEY = "kwanpass.topup.ghs";
 
 function initialTopUpGhs(params: URLSearchParams): string {
@@ -46,7 +50,7 @@ function initialTopUpGhs(params: URLSearchParams): string {
   } catch {
     // Private mode.
   }
-  return "10";
+  return amounts[0] ?? "10";
 }
 
 export function CommuterPage() {
@@ -310,6 +314,7 @@ export function CommuterPage() {
               name={holder}
               balance={balanceError ? "Unavailable" : balance === null ? null : formatHero(balance)}
               last4={card.toString()}
+              frozen={blocked}
               className={`${pressed ? "is-tapped is-flying" : ""}${celebrate ? " is-success" : ""}`}
             >
               <span key={pulse} className="ripple" aria-hidden="true" />
@@ -364,7 +369,7 @@ export function CommuterPage() {
             <h2>Top up</h2>
             {blocked ? (
               <p className="hint" data-testid="topup-frozen">
-                Top-up is off while this card is frozen. Ask an operator to unblock it from Operate, or report it lost.
+                Top-up is off while this card is frozen. Ask an operator to unblock it from the ops desk, or report it lost on Wallet.
               </p>
             ) : gate && gate.status !== "verified" ? (
               <p className="kyc-inline" data-testid="topup-kyc">{gate.message}</p>
@@ -374,27 +379,36 @@ export function CommuterPage() {
               </p>
             )}
             {!blocked ? (
+            <>
+            <p className="hint" data-testid="topup-limit">Up to GHS {TOPUP_LIMIT.toFixed(2)} at a time.</p>
             <div className="amounts" role="group" aria-label="Amount">
-              {amounts.map((amount) => (
-                <button
-                  key={amount}
-                  className="button secondary"
-                  type="button"
-                  aria-pressed={ghs === amount}
-                  onClick={() => {
-                    setGhs(amount);
-                    try {
-                      sessionStorage.setItem(TOPUP_GHS_KEY, amount);
-                    } catch {
-                      // Private mode.
-                    }
-                  }}
-                >
-                  <span>{amount}</span>
-                  <small>GHS</small>
-                </button>
-              ))}
+              {TOPUP_CHIP_CANDIDATES.map((amount) => {
+                const over = Number(amount) > TOPUP_LIMIT;
+                return (
+                  <button
+                    key={amount}
+                    className="button secondary"
+                    type="button"
+                    aria-pressed={ghs === amount}
+                    disabled={over}
+                    title={over ? `Above the GHS ${TOPUP_LIMIT.toFixed(2)} limit` : undefined}
+                    onClick={() => {
+                      if (over) return;
+                      setGhs(amount);
+                      try {
+                        sessionStorage.setItem(TOPUP_GHS_KEY, amount);
+                      } catch {
+                        // Private mode.
+                      }
+                    }}
+                  >
+                    <span>{amount}</span>
+                    <small>GHS</small>
+                  </button>
+                );
+              })}
             </div>
+            </>
             ) : null}
             {!blocked ? (
             <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || showTopUpWait || !gatewayEnabled(clients)} onClick={() => void topUp()}>

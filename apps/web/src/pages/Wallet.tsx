@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { decodeCardTag, explainError, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
+import { decodeCardTag, explainError, explorerTx, formatGhs, parseCardId, parseGhs } from "@kwanpass/clients";
 import { writeDemoCard } from "../demo-card";
-import { bindCard, gatewayEnabled } from "../gateway";
+import { bindCard, gatewayEnabled, issueCard, listWalletCards, noteCardFreeze, ownerUnfreezeCard, replaceLostCard, type WalletCardRow } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
 import { clearLocalRiderSession } from "../session";
@@ -48,6 +48,8 @@ export function WalletPage() {
   const [note, setNote] = useState<{ kind: "ok" | "bad" | "warn"; text: string; hash?: string } | null>(null);
   const [refund, setRefund] = useState("");
   const [recovery, setRecovery] = useState("");
+  const [walletCards, setWalletCards] = useState<WalletCardRow[]>([]);
+  const [replaceReceipt, setReplaceReceipt] = useState<{ newCard: string; hash: string } | null>(null);
   const nfcAbort = useRef<AbortController | null>(null);
 
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
@@ -152,6 +154,28 @@ export function WalletPage() {
       writeDemoCard(card.toString());
     }
   }, [clients, cardText]);
+
+  useEffect(() => {
+    if (!clients || !wallet) {
+      setWalletCards([]);
+      return;
+    }
+    let stop = false;
+    void listWalletCards(clients, wallet)
+      .then((res) => { if (!stop) setWalletCards(res.cards); })
+      .catch(() => { if (!stop) setWalletCards([]); });
+    return () => { stop = true; };
+  }, [clients, wallet, cardText, replaceReceipt]);
+
+  function selectCard(next: string) {
+    setCardText(next);
+    writeDemoCard(next);
+    try {
+      localStorage.setItem(CARD_KEY, next);
+    } catch {
+      // Private mode.
+    }
+  }
 
   async function run(label: string, action: () => Promise<{ text: string; hash?: string } | void>) {
     setBusy(label);
@@ -292,16 +316,94 @@ export function WalletPage() {
                 }
               })}
             />
-            <button className="button danger wide" type="button" data-testid="freeze-card" disabled={busy !== null || state?.blocked} onClick={() => clients && void run("freeze", async () => ({
-              text: "Card frozen. Nobody can ride on it now. Ops can refund the balance only to the recovery address you saved.",
-              hash: await freezeCard(clients, wallet!, card!),
-            }))}>
+            {walletCards.length > 0 ? (
+              <div className="stack" data-testid="card-switcher">
+                <p className="hint">Your cards (max 5)</p>
+                <div className="row wrap">
+                  {walletCards.map((row) => (
+                    <button
+                      key={row.card}
+                      type="button"
+                      className={`button ${cardText === row.card ? "" : "secondary"}`}
+                      aria-pressed={cardText === row.card}
+                      disabled={busy !== null || row.status === "replaced"}
+                      onClick={() => selectCard(row.card)}
+                    >
+                      ···{row.card.slice(-4)}{row.status === "replaced" ? " (replaced)" : row.frozen_by ? " (frozen)" : ""}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="button secondary wide"
+                  type="button"
+                  data-testid="add-card"
+                  disabled={busy !== null || walletCards.filter((row) => row.status !== "replaced").length >= 5}
+                  onClick={() => clients && void run("add-card", async () => {
+                    const res = await issueCard(clients, wallet!, true);
+                    selectCard(res.card);
+                    return { text: `New card ${res.card} is ready.`, hash: res.hash };
+                  })}
+                >
+                  {busy === "add-card" ? "Issuing…" : "Add another card"}
+                </button>
+              </div>
+            ) : null}
+            <button className="button danger wide" type="button" data-testid="freeze-card" disabled={busy !== null || state?.blocked} onClick={() => clients && void run("freeze", async () => {
+              const hash = await freezeCard(clients, wallet!, card!);
+              await noteCardFreeze(clients, wallet!, card!, "owner", "owner freeze").catch(() => undefined);
+              return {
+                text: "Card frozen. Nobody can ride on it now. You can unfreeze it here if you froze it yourself, or report it lost to replace it.",
+                hash,
+              };
+            })}>
               {busy === "freeze" ? "Confirm with your passkey…" : state?.blocked ? "Card is frozen" : "Freeze lost card"}
             </button>
             {state?.blocked ? (
-              <p className="hint" data-testid="withdraw-blocked">
-                A frozen card cannot move its balance. Only an operator can unblock it. Ops can also refund the whole balance to the recovery address you saved.
-              </p>
+              <>
+                <button
+                  className="button wide"
+                  type="button"
+                  data-testid="owner-unfreeze"
+                  disabled={busy !== null}
+                  onClick={() => clients && void run("unfreeze", async () => {
+                    const res = await ownerUnfreezeCard(clients, wallet!, card!);
+                    return { text: "Card unfrozen. You can ride and top up again.", hash: res.hash };
+                  })}
+                >
+                  {busy === "unfreeze" ? "Unfreezing…" : "Unfreeze my card"}
+                </button>
+                <button
+                  className="button danger wide"
+                  type="button"
+                  data-testid="replace-card"
+                  disabled={busy !== null}
+                  onClick={() => clients && void run("replace", async () => {
+                    const pool = clients.config.accounts.pool;
+                    await setRecoveryAddress(clients, wallet!, card!, pool);
+                    const blocked = Boolean((await clients.fare.card_blocked({ card: card! })).result);
+                    if (!blocked) await freezeCard(clients, wallet!, card!);
+                    await noteCardFreeze(clients, wallet!, card!, "owner", "lost — replace").catch(() => undefined);
+                    const res = await replaceLostCard(clients, wallet!, card!, "lost");
+                    selectCard(res.new_card);
+                    setReplaceReceipt({ newCard: res.new_card, hash: res.credit_hash || res.bind_hash });
+                    return {
+                      text: `Replaced. New card ${res.new_card}. Old card ${res.old_card} stays blocked. Moved GHS ${(Number(res.moved) / 10_000_000).toFixed(2)}.`,
+                      hash: res.credit_hash || res.bind_hash,
+                    };
+                  })}
+                >
+                  {busy === "replace" ? "Confirm with your passkey…" : "Report lost and replace"}
+                </button>
+                <p className="hint" data-testid="withdraw-blocked">
+                  A frozen card cannot move its balance itself. Unfreeze if you froze it, or replace it to move the balance onto a new card. An operator freeze for fraud can only be lifted by an operator.
+                </p>
+                {replaceReceipt ? (
+                  <p className="hint" data-testid="replace-receipt">
+                    New card {replaceReceipt.newCard}.{" "}
+                    <a href={explorerTx(replaceReceipt.hash)} target="_blank" rel="noreferrer">View on Stellar Expert</a>
+                  </p>
+                ) : null}
+              </>
             ) : (
               <>
                 <label>

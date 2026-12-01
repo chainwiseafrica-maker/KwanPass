@@ -19,25 +19,162 @@ export function randomVirtualCard(rand: () => number = Math.random): bigint {
   return 7_000_000n + BigInt(Math.floor(rand() * 1_000_000));
 }
 
-/** Remembers which wallet already got a virtual card, so one wallet gets one card. */
-export class IssuedCards {
-  private map: Record<string, string> = {};
-  constructor(private path?: string) {
-    if (!path) return;
-    try {
-      this.map = JSON.parse(readFileSync(path, "utf8")) as Record<string, string>;
-    } catch {
-      this.map = {};
+export const MAX_CARDS_PER_WALLET = 5;
+
+export type CardStatus = "active" | "replaced" | "blocked";
+export type FreezeBy = "owner" | "ops";
+
+/** Audit row for replace / freeze (B2-6). Survives gateway restarts when path is set. */
+export interface CardAudit {
+  card: string;
+  owner_wallet: string;
+  status: CardStatus;
+  replaced_by?: string;
+  reason?: string;
+  frozen_by?: FreezeBy | null;
+  at: string;
+}
+
+type StoreShape = {
+  /** owner → card ids (newest last). Legacy files used a single string. */
+  byOwner: Record<string, string[]>;
+  audit: CardAudit[];
+};
+
+function loadStore(path?: string): StoreShape {
+  if (!path) return { byOwner: {}, audit: [] };
+  try {
+    const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    // Legacy: { "CWALLET": "7000123" }
+    if (!raw.byOwner && !raw.audit) {
+      const byOwner: Record<string, string[]> = {};
+      for (const [owner, card] of Object.entries(raw)) {
+        if (typeof card === "string") byOwner[owner] = [card];
+      }
+      return { byOwner, audit: [] };
     }
+    const shaped = raw as Partial<StoreShape>;
+    const byOwner: Record<string, string[]> = {};
+    for (const [owner, cards] of Object.entries(shaped.byOwner ?? {})) {
+      byOwner[owner] = Array.isArray(cards) ? cards.map(String) : [String(cards)];
+    }
+    return { byOwner, audit: Array.isArray(shaped.audit) ? shaped.audit : [] };
+  } catch {
+    return { byOwner: {}, audit: [] };
   }
-  get(owner: string): bigint | null {
-    const card = this.map[owner];
-    return card ? BigInt(card) : null;
+}
+
+/**
+ * Remembers virtual cards per passkey wallet (up to MAX_CARDS_PER_WALLET) and
+ * an audit trail for freeze / replace (B2-6).
+ */
+export class IssuedCards {
+  private store: StoreShape;
+  constructor(private path?: string) {
+    this.store = loadStore(path);
   }
-  set(owner: string, card: bigint): void {
-    this.map[owner] = card.toString();
+
+  private persist(): void {
     if (!this.path) return;
     mkdirSync(dirname(this.path), { recursive: true });
-    writeFileSync(this.path, JSON.stringify(this.map, null, 1));
+    writeFileSync(this.path, JSON.stringify(this.store, null, 1));
+  }
+
+  /** Primary (newest active) card for a wallet, or null. */
+  get(owner: string): bigint | null {
+    const list = this.list(owner);
+    return list.length ? list[list.length - 1]! : null;
+  }
+
+  list(owner: string): bigint[] {
+    return (this.store.byOwner[owner] ?? []).map((c) => BigInt(c));
+  }
+
+  count(owner: string): number {
+    return this.list(owner).length;
+  }
+
+  set(owner: string, card: bigint): void {
+    const key = card.toString();
+    const current = this.store.byOwner[owner] ?? [];
+    if (!current.includes(key)) current.push(key);
+    this.store.byOwner[owner] = current;
+    this.upsertAudit({
+      card: key,
+      owner_wallet: owner,
+      status: "active",
+      at: new Date().toISOString(),
+    });
+    this.persist();
+  }
+
+  noteFreeze(card: bigint, owner: string, by: FreezeBy, reason?: string): CardAudit {
+    const row = this.upsertAudit({
+      card: card.toString(),
+      owner_wallet: owner,
+      status: "blocked",
+      frozen_by: by,
+      reason,
+      at: new Date().toISOString(),
+    });
+    this.persist();
+    return row;
+  }
+
+  noteUnfreeze(card: bigint, owner: string): CardAudit {
+    const row = this.upsertAudit({
+      card: card.toString(),
+      owner_wallet: owner,
+      status: "active",
+      frozen_by: null,
+      at: new Date().toISOString(),
+    });
+    this.persist();
+    return row;
+  }
+
+  noteReplace(oldCard: bigint, newCard: bigint, owner: string, reason: string): CardAudit {
+    const row = this.upsertAudit({
+      card: oldCard.toString(),
+      owner_wallet: owner,
+      status: "replaced",
+      replaced_by: newCard.toString(),
+      reason,
+      frozen_by: "owner",
+      at: new Date().toISOString(),
+    });
+    this.set(owner, newCard);
+    this.persist();
+    return row;
+  }
+
+  freezeBy(card: bigint): FreezeBy | null | undefined {
+    const row = this.auditFor(card);
+    return row?.frozen_by;
+  }
+
+  auditFor(card: bigint): CardAudit | undefined {
+    const key = card.toString();
+    for (let i = this.store.audit.length - 1; i >= 0; i -= 1) {
+      if (this.store.audit[i]!.card === key) return this.store.audit[i];
+    }
+    return undefined;
+  }
+
+  private upsertAudit(next: CardAudit): CardAudit {
+    const idx = this.store.audit.findIndex((row) => row.card === next.card);
+    if (idx >= 0) {
+      const prev = this.store.audit[idx]!;
+      const merged: CardAudit = {
+        ...prev,
+        ...next,
+        replaced_by: next.replaced_by ?? prev.replaced_by,
+        reason: next.reason ?? prev.reason,
+      };
+      this.store.audit[idx] = merged;
+      return merged;
+    }
+    this.store.audit.push(next);
+    return next;
   }
 }

@@ -37,7 +37,7 @@ describe("role chrome", () => {
     expect(staff).toContain('href="/ops"');
     expect(staff).toContain("Validate");
     expect(staff).toContain("Drive");
-    expect(staff).toContain("Operate");
+    expect(staff).toContain("Ops desk");
     expect(staff).toContain(">Testnet<");
     expect(staff).not.toContain("footer-groups");
     expect(staff).toContain('data-testid="env-pill"');
@@ -64,7 +64,7 @@ describe("role chrome", () => {
     expect(menu).toContain('href="/ops"');
     expect(menu).toContain("Drive a taxi");
     expect(menu).toContain("Charge bus or train");
-    expect(menu).toContain("Operate");
+    expect(menu).toContain("Ops desk");
     expect(menu).toContain("Fares");
     for (const path of ["/start?role=rider", "/start?role=driver", "/staff"]) {
       const page = html(path);

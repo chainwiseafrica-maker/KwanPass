@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { explainError, parseCardId, readValidator, type KwanpassClients } from "@kwanpass/clients";
-import { demoGrantOps, enrolOps, gatewayHealth } from "../gateway";
+import { demoGrantOps, enrolOps, gatewayHealth, noteCardFreeze } from "../gateway";
 import { hasOpsRole, opsRefund, opsSetCardBlocked, opsSetValidatorActive } from "../passkey";
 import { explainRefundError } from "../recovery";
 import { RefundButton } from "../recovery-field";
@@ -18,6 +18,7 @@ type Notice = { ok: boolean; text: string; hash?: string } | null;
 export function OpsDesk({ clients, address, onDone, preview = false }: { clients: KwanpassClients; address: string; onDone: () => void; preview?: boolean }) {
   const [role, setRole] = useState<boolean | null>(null);
   const [demoOps, setDemoOps] = useState(false);
+  const [demoPass, setDemoPass] = useState("");
   const [code, setCode] = useState("");
   const [cardText, setCardText] = useState("");
   const [cardBlocked, setCardBlocked] = useState<boolean | null>(null);
@@ -90,19 +91,31 @@ export function OpsDesk({ clients, address, onDone, preview = false }: { clients
         <div className="stack">
           <p data-testid="ops-no-role">Signed in (no ops role yet). The contract only accepts Fraud desk changes from a wallet the admin has approved.</p>
           {demoOps ? (
-            <button
-              className="button xl wide"
-              type="button"
-              data-testid="ops-demo-grant"
-              disabled={busy !== null}
-              onClick={() => void run("demo", async () => {
-                const res = await demoGrantOps(clients, address);
-                setRole(await hasOpsRole(clients, address));
-                return { ok: true, text: "Ops role granted on Testnet (demo).", hash: res.hash };
-              })}
-            >
-              {busy === "demo" ? "Granting the role…" : "Grant ops role to this wallet (demo)"}
-            </button>
+            <div className="stack">
+              <label>
+                Demo passphrase
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={demoPass}
+                  onChange={(event) => setDemoPass(event.target.value)}
+                  data-testid="ops-demo-pass"
+                />
+              </label>
+              <button
+                className="button xl wide"
+                type="button"
+                data-testid="ops-demo-grant"
+                disabled={busy !== null || demoPass.trim() === ""}
+                onClick={() => void run("demo", async () => {
+                  const res = await demoGrantOps(clients, address, demoPass.trim());
+                  setRole(await hasOpsRole(clients, address));
+                  return { ok: true, text: "Ops role granted on Testnet (demo).", hash: res.hash };
+                })}
+              >
+                {busy === "demo" ? "Granting the role…" : "Grant ops role to this wallet (demo)"}
+              </button>
+            </div>
           ) : null}
           <form className="stack" onSubmit={(event) => {
             event.preventDefault();
@@ -137,6 +150,7 @@ export function OpsDesk({ clients, address, onDone, preview = false }: { clients
             <div className="row">
               <button className="button danger grow" type="button" data-testid="desk-block" disabled={busy !== null || card === null || cardBlocked === true} onClick={() => void run("block", async () => {
                 const hash = await opsSetCardBlocked(clients, address, card!, true);
+                await noteCardFreeze(clients, address, card!, "ops", "fraud desk block").catch(() => undefined);
                 setCardBlocked(true);
                 return { ok: true, text: `Card ${card} blocked.`, hash };
               })}>

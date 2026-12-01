@@ -24,7 +24,6 @@ import {
   readMaxBatch,
   readSpentToday,
   statusLabel,
-  terminalTapNote,
   readBalance,
   submitTap,
   submitTapBatch,
@@ -227,7 +226,7 @@ export function ValidatorPage() {
       .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch, storedInflight]) => {
         if (cancelled) return;
         setSnapshot(storedSnapshot);
-        setOutbox(storedOutbox);
+        setOutbox(storedOutbox.filter((row) => row.state === "pending"));
         setLastSeq(storedSeq);
         setLastBatch(storedBatch);
         walletSeq.current = storedSeq === null && storedInflight === null ? null : { last: storedSeq ?? storedInflight!.seq, inflight: storedInflight };
@@ -358,15 +357,14 @@ export function ValidatorPage() {
     }
   }
 
-  async function queueTap(card: bigint, kilometres: number) {
-    if (!snapshot) throw new Error("Refresh the snapshot while online before going offline.");
-    const started = performance.now();
-    const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
-    const ms = Math.max(0, Math.round(performance.now() - started));
-    if (!outcome.queued) {
-      setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
-      return;
-    }
+  async function enqueueDecided(
+    card: bigint,
+    kilometres: number,
+    charged: bigint,
+    discounted: boolean,
+    nextSnapshot: OfflineSnapshot,
+    ms?: number,
+  ) {
     const seq = nextClientSeq(walletSeq.current?.last ?? lastSeq);
     walletSeq.current = { last: seq, inflight: walletSeq.current?.inflight ?? null };
     const item: OutboxRecord = {
@@ -376,23 +374,37 @@ export function ValidatorPage() {
       km: kilometres,
       state: "pending",
       status: TAP_STATUS.Ok,
-      charged: outcome.charged,
-      discounted: outcome.discounted,
+      charged,
+      discounted,
     };
-    const nextOutbox = [...outbox, item];
+    const nextOutbox = [...outbox.filter((row) => row.state === "pending"), item];
+    const waiting = nextOutbox.length;
     setLastSeq(seq);
-    setSnapshot(outcome.snapshot);
+    setSnapshot(nextSnapshot);
     setOutbox(nextOutbox);
     setReceipt({
       ok: true,
       queued: true,
-      charged: outcome.charged.toString(),
-      discounted: outcome.discounted,
-      capped: outcome.charged === 0n,
-      capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
+      charged: charged.toString(),
+      discounted,
+      capped: charged === 0n,
+      capRemaining: (nextSnapshot.rules.dailyCap - nextSnapshot.cards[card.toString()].spent).toString(),
       ms,
+      error: `Saved offline. ${waiting} waiting to send.`,
     });
-    await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(outcome.snapshot), saveOutbox(nextOutbox)]);
+    await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(nextSnapshot), saveOutbox(nextOutbox)]);
+  }
+
+  async function queueTap(card: bigint, kilometres: number) {
+    if (!snapshot) throw new Error("Refresh the snapshot while online before going offline.");
+    const started = performance.now();
+    const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
+    const ms = Math.max(0, Math.round(performance.now() - started));
+    if (!outcome.queued) {
+      setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
+      return;
+    }
+    await enqueueDecided(card, kilometres, outcome.charged, outcome.discounted, outcome.snapshot, ms);
   }
 
   function looksOffline(error: unknown): boolean {
@@ -417,13 +429,12 @@ export function ValidatorPage() {
       }
       if (useDevice) {
         if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this phone is still getting ready.");
-        // R10-I: paint Approved/settling in the same gesture, even before the local snapshot path.
-        setReceipt({
-          ok: true,
-          charged: (mode === 1 ? busFare : trainFare).toString(),
-          discounted: false,
-          settling: true,
-        });
+        // Re-check the browser flag at click time — DevTools Offline can lag React state by a tick.
+        if (!navigator.onLine) {
+          setBrowserOnline(false);
+          await queueTap(card, kilometres);
+          return;
+        }
         // R5-1/R5-4: only trust a fresh snapshot for an accept. Local low-balance falls through to the relay.
         const fresh = snapshotStillFresh(snapshot);
         const cached = fresh ? snapshot?.cards[card.toString()] : undefined;
@@ -441,6 +452,7 @@ export function ValidatorPage() {
               ms,
               settling: true,
             };
+            // Paint Approved only after local accept, then settle on Testnet in the background.
             setReceipt(local);
             setSnapshot(outcome.snapshot);
             void saveSnapshot(outcome.snapshot);
@@ -470,10 +482,17 @@ export function ValidatorPage() {
                 setSnapshot(null);
                 return;
               }
+              // B2-1: never leave a green Approved with an offline warning — queue instead.
+              if (looksOffline(error)) {
+                setBrowserOnline(false);
+                setRelayUnreachable(true);
+                await enqueueDecided(card, kilometres, outcome.charged, outcome.discounted, outcome.snapshot, ms);
+                return;
+              }
               setReceipt({
-                ...local,
-                settling: false,
+                ok: false,
                 error: presentCapError(explainError(error, "fare")),
+                ms,
               });
             }
             return;
@@ -611,7 +630,7 @@ export function ValidatorPage() {
         const sent = await sendBatch(rows);
         lastHash = sent.hash;
         chargedCount += sent.results.filter((row) => row.status === TAP_STATUS.Ok).length;
-        current = applyBatchResults(current, sent.results, sent.hash);
+        current = applyBatchResults(current, sent.results, sent.hash).filter((row) => row.state === "pending");
         submitted.push(...rows);
         setOutbox(current);
         await saveOutbox(current);
@@ -833,16 +852,16 @@ export function ValidatorPage() {
         )}
         {receipt ? (
           <SheetFrame open={sheet} onClose={() => setSheet(false)} labelledBy="receipt-title">
-            <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "ok queued" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
-              <div className={`stamp ${receipt.ok ? "ok" : "bad"}`} aria-hidden="true">
-                {receipt.ok ? (
+            <article className={`receipt tap-result ${receipt.ok ? (receipt.queued ? "queued warn" : "ok") : isCapMessage(receipt.error) ? "capped" : "bad"}`} data-testid="receipt">
+              <div className={`stamp ${receipt.ok ? (receipt.queued ? "warn" : "ok") : "bad"}`} aria-hidden="true">
+                {receipt.ok && !receipt.queued ? (
                   <svg className="check-svg" viewBox="0 0 72 72">
                     <circle cx="36" cy="36" r="28" />
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
-                ) : "!"}
+                ) : receipt.queued ? "…" : "!"}
               </div>
-              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Queued") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : receipt.settling || !receipt.txHash ? "Approved" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
+              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Saved offline") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : receipt.settling || !receipt.txHash ? "Approved" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
               {receipt.ok ? (
                 <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
               ) : null}
@@ -896,18 +915,18 @@ export function ValidatorPage() {
             <p className="hint">Bus and train fares stay the same. The distance is only stored on the tap.</p>
             <section className="stack" aria-labelledby="waiting-title">
               <h2 id="waiting-title">Waiting taps</h2>
-              {outbox.length === 0 ? (
+              {pending.length === 0 ? (
                 <div className="empty">
                   <p>No taps waiting on this phone.</p>
                   <p className="hint">Offline taps stay here, then send together when the network is back.</p>
                 </div>
               ) : null}
               <ul className="history" data-testid="outbox-list">
-                {outbox.map((item) => (
+                {pending.map((item) => (
                   <li key={item.clientSeq.toString()}>
                     <span>#{item.clientSeq.toString()} · card {item.card.toString()} · {item.mode === 2 ? "Train" : "Bus"}</span>
-                    <strong>{item.state === "pending" ? "Pending" : statusLabel(item.status ?? TAP_STATUS.Ok)}</strong>
-                    <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}{item.status !== undefined && terminalTapNote(item.status) ? ` · ${terminalTapNote(item.status)}` : ""}</span>
+                    <strong>Pending</strong>
+                    <span className="hint">{formatMoney(item.charged ?? 0n)}{item.discounted ? " · discount" : ""}</span>
                   </li>
                 ))}
               </ul>

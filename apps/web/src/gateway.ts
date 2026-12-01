@@ -53,11 +53,52 @@ export function relayEndpoint(clients: KwanpassClients): string {
   return `${base(clients)}/api/relay`;
 }
 
-/** A virtual Testnet card, bound on-chain to a new rider's passkey wallet. One per wallet. */
-export function issueCard(clients: KwanpassClients, owner: string) {
-  return call<{ hash?: string; card: string; owner: string; reused?: boolean }>(`${base(clients)}/api/cards/issue`, {
+/** A virtual Testnet card, bound on-chain to a new rider's passkey wallet (up to 5). */
+export function issueCard(clients: KwanpassClients, owner: string, forceNew = false) {
+  return call<{ hash?: string; card: string; owner: string; reused?: boolean; cards?: string[] }>(`${base(clients)}/api/cards/issue`, {
     method: "POST",
-    body: JSON.stringify({ owner }),
+    body: JSON.stringify({ owner, forceNew: forceNew || undefined }),
+  });
+}
+
+export type WalletCardRow = {
+  card: string;
+  status: string;
+  replaced_by: string | null;
+  frozen_by: string | null;
+  reason: string | null;
+  at: string | null;
+};
+
+export function listWalletCards(clients: KwanpassClients, owner: string) {
+  return call<{ owner: string; cards: WalletCardRow[] }>(`${base(clients)}/api/cards/list?owner=${encodeURIComponent(owner)}`);
+}
+
+export function noteCardFreeze(clients: KwanpassClients, owner: string, card: bigint, by: "owner" | "ops", reason?: string) {
+  return call(`${base(clients)}/api/cards/note-freeze`, {
+    method: "POST",
+    body: JSON.stringify({ owner, card: card.toString(), by, reason }),
+  });
+}
+
+export function ownerUnfreezeCard(clients: KwanpassClients, owner: string, card: bigint) {
+  return call<{ hash: string; card: string; status: string }>(`${base(clients)}/api/cards/owner-unfreeze`, {
+    method: "POST",
+    body: JSON.stringify({ owner, card: card.toString() }),
+  });
+}
+
+export function replaceLostCard(clients: KwanpassClients, owner: string, card: bigint, reason = "lost") {
+  return call<{
+    old_card: string;
+    new_card: string;
+    moved: string;
+    bind_hash: string;
+    refund_hash: string | null;
+    credit_hash: string | null;
+  }>(`${base(clients)}/api/cards/replace`, {
+    method: "POST",
+    body: JSON.stringify({ owner, card: card.toString(), reason }),
   });
 }
 
@@ -69,12 +110,17 @@ export function enrolOps(clients: KwanpassClients, owner: string, code: string) 
   });
 }
 
-/** Testnet demo grant when the gateway has ENABLE_DEMO_OPS=1 (R10-K). */
-export function demoGrantOps(clients: KwanpassClients, owner: string) {
+/** Testnet demo grant when the gateway has ENABLE_DEMO_OPS=1 (R10-K / B2-4). */
+export function demoGrantOps(clients: KwanpassClients, owner: string, passphrase?: string) {
   return call<{ hash: string; owner: string; demo?: boolean }>(`${base(clients)}/api/ops/demo-grant`, {
     method: "POST",
-    body: JSON.stringify({ owner }),
+    body: JSON.stringify({ owner, passphrase: passphrase || undefined }),
   });
+}
+
+/** B2-4: /ops/system may load only when this address is the configured admin. */
+export function opsAdminGate(clients: KwanpassClients, who: string) {
+  return call<{ admin: boolean; who: string }>(`${base(clients)}/api/ops/admin-gate?who=${encodeURIComponent(who)}`);
 }
 
 export function gatewayHealth(clients: KwanpassClients) {

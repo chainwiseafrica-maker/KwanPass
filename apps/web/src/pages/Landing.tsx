@@ -64,7 +64,7 @@ export function LandingPage() {
     {
       key: "ops",
       to: "/ops",
-      label: "Operate",
+      label: "Ops desk",
       copy: "See the day, settle fares, and stop a lost card.",
       testId: "menu-ops",
     },

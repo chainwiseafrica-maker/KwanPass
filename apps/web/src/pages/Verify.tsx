@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs, normalizeGhanaMobile } from "@kwanpass/clients";
 import { readDemoCard } from "../demo-card";
+import { gatewayHealth } from "../gateway";
 import { riderRecord, submitKyc, type KycSave } from "../kyc-client";
 import { loadOnboarding, markIdentitySubmitted } from "../onboarding";
 import { PHONE_HINT } from "../profile";
+import { useClients } from "../useClients";
 import { Banner, Shell } from "./Shell";
 
 function nextPath(params: URLSearchParams, fallback: string): string {
@@ -27,6 +29,7 @@ function Saved({ result, photo = false }: { result: KycSave; photo?: boolean }) 
 /** Light check for a rider, the first time they add money. */
 export function VerifyRiderPage() {
   const [params] = useSearchParams();
+  const { clients } = useClients();
   const next = nextPath(params, "/card");
   const onboard = loadOnboarding();
   const card = params.get("card") || onboard.card || readDemoCard();
@@ -36,6 +39,16 @@ export function VerifyRiderPage() {
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
+  const [demoOps, setDemoOps] = useState(false);
+
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    gatewayHealth(clients)
+      .then((h) => { if (!stop) setDemoOps(Boolean(h.demoOps)); })
+      .catch(() => { if (!stop) setDemoOps(false); });
+    return () => { stop = true; };
+  }, [clients]);
 
   function fillDemo() {
     setPhone(onboard.phone || "0240000000");
@@ -90,9 +103,11 @@ export function VerifyRiderPage() {
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
           <p className="hint">Test mode only. No photo. {GHANA_CARD_REJECT} is refused if you want to see a failed check.</p>
-          <button className="link-button" type="button" data-testid="kyc-fill-demo" onClick={fillDemo}>
-            Fill testnet demo details
-          </button>
+          {demoOps ? (
+            <button className="link-button" type="button" data-testid="kyc-fill-demo" onClick={fillDemo}>
+              Fill testnet demo details
+            </button>
+          ) : null}
           <label>
             Mobile number
             <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="kyc-phone" />

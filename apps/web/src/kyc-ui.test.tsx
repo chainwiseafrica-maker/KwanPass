@@ -31,8 +31,7 @@ describe("KYC screens", () => {
     const markup = html(<VerifyRiderPage />, "/verify/rider");
     expect(markup).toContain("Check your number");
     expect(markup).toContain("first time you add money");
-    expect(markup).toContain('data-testid="kyc-fill-demo"');
-    expect(markup).toContain("Fill testnet demo details");
+    expect(markup).not.toContain('data-testid="kyc-fill-demo"');
     expect(markup).toContain("+233 is fine");
     expect(markup).toContain("Check and continue");
     expect(markup).not.toContain("photo_id");

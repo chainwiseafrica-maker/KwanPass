@@ -10,8 +10,9 @@ describe("unknown routes", () => {
         <NotFoundPage />
       </MemoryRouter>,
     );
-    expect(html).toContain("Page not found");
+    expect(html).toContain("We could not find that page");
     expect(html).toContain('href="/"');
+    expect(html).toContain('href="/card"');
   });
 });
 

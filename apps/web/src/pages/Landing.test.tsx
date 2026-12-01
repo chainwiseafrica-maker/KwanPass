@@ -61,7 +61,7 @@ describe("Landing", () => {
     expect(open).toContain("More on KwanPass");
     expect(open).toContain("Drive a taxi");
     expect(open).toContain("Charge bus or train");
-    expect(open).toContain("Operate");
+    expect(open).toContain("Ops desk");
     expect(open).toContain('data-testid="menu-fares"');
     expect(open).toContain('data-testid="cta-driver"');
     const chargeAt = open.indexOf('data-testid="menu-validator"');

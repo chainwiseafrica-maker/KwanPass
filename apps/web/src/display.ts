@@ -12,9 +12,9 @@ export function formatHero(stroops: bigint): string {
   return `${negative ? "-" : ""}${whole.toString()}.${frac}`;
 }
 
-/** Consumer amount. The ledger asset is counted in Ghana cedis. */
+/** Consumer amount. Always two decimals (B2-7a). Exact stroops stay in the data. */
 export function formatMoney(stroops: bigint): string {
-  return `GHS ${formatGhs(stroops)}`;
+  return `GHS ${formatHero(stroops)}`;
 }
 
 /** On-chain unit. Only the wallet page, top-up confirmations and transaction details show it; everywhere else says GHS. */
