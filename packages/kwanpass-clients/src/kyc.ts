@@ -80,14 +80,23 @@ export type Review =
       kycStatus: KycStatus;
     };
 
-const PHONE = /^0\d{9}$/;
+const LOCAL_MOBILE = /^0[235]\d{8}$/;
 const CARD = /^GHA-\d{9}-\d$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NAME = /^[\p{L}][\p{L} '\-]{0,39}$/u;
 const PHOTO_KEEP = "Keep the photo on this phone. We do not take a copy.";
 
+/** Local `0XXXXXXXXX`, `+233…`, or `233…` → 10-digit Ghana mobile (02/03/05), or null. */
+export function normalizeGhanaMobile(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  let local = digits;
+  if (digits.startsWith("233") && digits.length === 12) local = `0${digits.slice(3)}`;
+  else if (digits.startsWith("00233") && digits.length === 14) local = `0${digits.slice(5)}`;
+  return LOCAL_MOBILE.test(local) ? local : null;
+}
+
 const RIDER_FIELDS: Record<string, Sep12Field> = {
-  mobile_number: { type: "string", description: "Mobile number, 10 digits starting with 0" },
+  mobile_number: { type: "string", description: "Ghana mobile number, 0XX… or +233…" },
   id_number: { type: "string", description: "Ghana Card number, like GHA-000000001-0" },
 };
 
@@ -266,13 +275,19 @@ export function decidePut(existing: Customer | null, input: CustomerInput, now: 
 }
 
 function putRider(existing: Customer | null, input: CustomerInput, id: string): { httpStatus: number; customer: Customer | null; body: Sep12Body } {
-  const phone = input.mobile_number ?? existing?.phone ?? "";
+  const phone = normalizeGhanaMobile(input.mobile_number ?? existing?.phone ?? "");
   const card = (input.id_number ?? existing?.idNumber ?? "").toUpperCase();
-  const fields: Record<string, Sep12Field> = {};
-  if (!PHONE.test(phone)) fields.mobile_number = RIDER_FIELDS.mobile_number;
-  if (!card) fields.id_number = RIDER_FIELDS.id_number;
-  if (Object.keys(fields).length) {
-    return { httpStatus: 400, customer: null, body: { status: "NEEDS_INFO", fields, message: "Add your mobile number and Ghana Card number." } };
+  if (!phone || !card) {
+    const fields: Record<string, Sep12Field> = {};
+    if (!phone) fields.mobile_number = RIDER_FIELDS.mobile_number;
+    if (!card) fields.id_number = RIDER_FIELDS.id_number;
+    const message =
+      !phone && !card
+        ? "Add your mobile number and Ghana Card number."
+        : !phone
+          ? "Enter a Ghana mobile number, like 055 123 4987 or +233 55 123 4987."
+          : "Add your Ghana Card number.";
+    return { httpStatus: 400, customer: null, body: { status: "NEEDS_INFO", fields, message } };
   }
   if (!CARD.test(card)) {
     return { httpStatus: 400, customer: null, body: { status: "NEEDS_INFO", fields: { id_number: RIDER_FIELDS.id_number }, message: "Enter a Ghana Card number like GHA-000000001-0." } };

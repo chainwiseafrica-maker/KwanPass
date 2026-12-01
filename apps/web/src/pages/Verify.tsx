@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs } from "@kwanpass/clients";
+import { GHANA_CARD_OK, GHANA_CARD_REJECT, KYC_DEMO_LIMITS, formatDemoGhs, normalizeGhanaMobile } from "@kwanpass/clients";
 import { readDemoCard } from "../demo-card";
 import { riderRecord, submitKyc, type KycSave } from "../kyc-client";
 import { loadOnboarding, markIdentitySubmitted } from "../onboarding";
+import { PHONE_HINT } from "../profile";
 import { Banner, Shell } from "./Shell";
 
 function nextPath(params: URLSearchParams, fallback: string): string {
@@ -37,9 +38,14 @@ export function VerifyRiderPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setBad(null);
-    const result = await submitKyc({ type: "rider", memo: card, mobile_number: phone.trim(), id_number: ghanaCard.trim() });
+    const localPhone = normalizeGhanaMobile(phone);
+    if (!localPhone) {
+      setBad("Enter a Ghana mobile number, like 055 123 4987 or +233 55 123 4987.");
+      return;
+    }
+    setBusy(true);
+    const result = await submitKyc({ type: "rider", memo: card, mobile_number: localPhone, id_number: ghanaCard.trim() });
     setBusy(false);
     if (result.customer?.status === "ACCEPTED") {
       setSaved(result);
@@ -62,6 +68,7 @@ export function VerifyRiderPage() {
           <label>
             Mobile number
             <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="kyc-phone" />
+            <span className="hint">{PHONE_HINT} +233 is fine.</span>
           </label>
           <label>
             Ghana Card number

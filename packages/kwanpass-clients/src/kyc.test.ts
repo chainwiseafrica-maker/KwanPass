@@ -6,6 +6,7 @@ import {
   decidePut,
   driverSubmitFields,
   limitSentence,
+  normalizeGhanaMobile,
   reviewCashOut,
   reviewDriverOnline,
   reviewDriverPayout,
@@ -28,6 +29,29 @@ describe("demo limits", () => {
     expect(KYC_DEMO_LIMITS.notice).toMatch(/not Bank of Ghana/i);
     expect(KYC_DEMO_LIMITS.rider.topUpGhs).toBe("50.00");
     expect(KYC_DEMO_LIMITS.riderPlus.topUpGhs).toBe("1000.00");
+  });
+});
+
+describe("Ghana mobile numbers", () => {
+  it("normalizes local and +233 forms and rejects non-Ghana numbers", () => {
+    expect(normalizeGhanaMobile("0240000000")).toBe("0240000000");
+    expect(normalizeGhanaMobile("024 000 0000")).toBe("0240000000");
+    expect(normalizeGhanaMobile("+233240000000")).toBe("0240000000");
+    expect(normalizeGhanaMobile("+233 55 700 0000")).toBe("0557000000");
+    expect(normalizeGhanaMobile("233557000000")).toBe("0557000000");
+    expect(normalizeGhanaMobile("+15551234567")).toBeNull();
+    expect(normalizeGhanaMobile("12345")).toBeNull();
+    expect(normalizeGhanaMobile("")).toBeNull();
+  });
+
+  it("accepts +233 on the rider check and stores the local form", () => {
+    const ok = decidePut(null, { type: "rider", memo: "42", mobile_number: "+233557000000", id_number: GHANA_CARD_OK }, NOW, "c-intl");
+    expect(ok.httpStatus).toBe(200);
+    expect(ok.customer?.status).toBe("ACCEPTED");
+    expect(ok.customer?.phone).toBe("0557000000");
+    const bad = decidePut(null, { type: "rider", memo: "42", mobile_number: "+15551234567", id_number: GHANA_CARD_OK }, NOW, "c-us");
+    expect(bad.httpStatus).toBe(400);
+    expect(bad.body.message).toMatch(/Ghana mobile/i);
   });
 });
 

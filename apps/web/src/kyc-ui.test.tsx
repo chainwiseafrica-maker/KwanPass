@@ -21,6 +21,7 @@ describe("KYC screens", () => {
     expect(markup).toContain("first time you add money");
     expect(markup).toContain(`value="0240000000"`);
     expect(markup).toContain(`value="${GHANA_CARD_OK}"`);
+    expect(markup).toContain("+233 is fine");
     expect(markup).toContain("Check and continue");
     expect(markup).not.toContain("photo_id");
     expect(primaryCount(markup)).toBe(1);
