@@ -28,8 +28,9 @@ export function VerifyRiderPage() {
   const [params] = useSearchParams();
   const next = nextPath(params, "/card");
   const card = params.get("card") || loadOnboarding().card || readDemoCard();
-  const [phone, setPhone] = useState("");
-  const [ghanaCard, setGhanaCard] = useState("");
+  // Demo defaults so a pitch tap is Check and continue, not copy-paste from the hint.
+  const [phone, setPhone] = useState("0240000000");
+  const [ghanaCard, setGhanaCard] = useState(GHANA_CARD_OK);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
@@ -57,14 +58,14 @@ export function VerifyRiderPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          <p className="hint">Test mode only. No photo. {GHANA_CARD_OK} passes. {GHANA_CARD_REJECT} is refused, so you can see a failed check.</p>
+          <p className="hint">Test mode only. No photo. Fields start with the passing demo values. {GHANA_CARD_REJECT} is refused if you want to see a failed check.</p>
           <label>
             Mobile number
-            <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="0240000000" data-testid="kyc-phone" />
+            <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="kyc-phone" />
           </label>
           <label>
             Ghana Card number
-            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} placeholder={GHANA_CARD_OK} data-testid="kyc-ghana-card" />
+            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} data-testid="kyc-ghana-card" />
           </label>
           {bad ? <p className="field-error" role="alert">{bad}</p> : null}
           <button className="button xl wide" type="submit" disabled={busy} data-testid="kyc-submit">{busy ? "Checking…" : "Check and continue"}</button>
@@ -142,7 +143,7 @@ export function VerifyDriverPage() {
   const [params] = useSearchParams();
   const next = nextPath(params, "/driver");
   const account = params.get("account") ?? "";
-  const [ghanaCard, setGhanaCard] = useState("");
+  const [ghanaCard, setGhanaCard] = useState(GHANA_CARD_OK);
   const [cardPhoto, setCardPhoto] = useState(false);
   const [licencePhoto, setLicencePhoto] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
@@ -182,10 +183,10 @@ export function VerifyDriverPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          <p className="hint">Test mode. {GHANA_CARD_OK} passes. {GHANA_CARD_REJECT} is refused. The photos are not sent anywhere.</p>
+          <p className="hint">Test mode. Ghana Card starts with the passing demo value. {GHANA_CARD_REJECT} is refused. The photos are not sent anywhere.</p>
           <label>
             Ghana Card number
-            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} placeholder={GHANA_CARD_OK} data-testid="kyc-ghana-card" />
+            <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={ghanaCard} onChange={(event) => setGhanaCard(event.target.value)} data-testid="kyc-ghana-card" />
           </label>
           <label>
             Photo of your Ghana Card

@@ -19,11 +19,17 @@ describe("KYC screens", () => {
     const markup = html(<VerifyRiderPage />, "/verify/rider");
     expect(markup).toContain("Check your number");
     expect(markup).toContain("first time you add money");
-    expect(markup).toContain(GHANA_CARD_OK);
+    expect(markup).toContain(`value="0240000000"`);
+    expect(markup).toContain(`value="${GHANA_CARD_OK}"`);
     expect(markup).toContain("Check and continue");
     expect(markup).not.toContain("photo_id");
     expect(primaryCount(markup)).toBe(1);
     expect(markup).not.toContain("validator");
+  });
+
+  it("prefills the driver Ghana Card with the passing demo value", () => {
+    const markup = html(<VerifyDriverPage />, "/verify/driver?account=CDRIVER");
+    expect(markup).toContain(`value="${GHANA_CARD_OK}"`);
   });
 
   it("keeps the higher limit optional", () => {
