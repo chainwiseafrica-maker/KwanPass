@@ -17,7 +17,20 @@ describe("card top-up status banners", () => {
     expect(src).toContain('title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}');
     expect(src).toContain("wakeMessage.crediting");
     expect(src).toContain("wakeMessage.payment");
-    expect(src).toContain("{!pending ? <TestPaymentNote /> : null}");
+    expect(src).toContain("{!pending && !topup.error ? <TestPaymentNote /> : null}");
     expect(src).not.toContain('<WakeNotice show={paymentSlow}');
+  });
+
+  it("surfaces a refused top-up with Try again instead of hanging on Waiting", () => {
+    const card = readFileSync(resolve(process.cwd(), "src/pages/Commuter.tsx"), "utf8");
+    const hook = readFileSync(resolve(process.cwd(), "src/useTopUp.ts"), "utf8");
+    const pageJs = readFileSync(resolve(process.cwd(), "../../services/anchor/src/page-script.ts"), "utf8");
+    expect(pageJs).toContain('state:"failed"');
+    expect(hook).toContain("kwanpass:sep24");
+    expect(hook).toMatch(/data\.state\s*===\s*"failed"/);
+    expect(card).toContain('data-testid="topup-retry"');
+    expect(card).toContain("topup.error");
+    expect(card).toMatch(/\{pending \? \([\s\S]*topup-dismiss/);
+    expect(card).not.toContain("{pending && paymentSlow ? (");
   });
 });

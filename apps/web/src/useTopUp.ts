@@ -80,6 +80,23 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     };
   }, [clients, key, pending]);
 
+  useEffect(() => {
+    if (!key) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; state?: string; message?: string } | null;
+      if (!data || data.type !== "kwanpass:sep24") return;
+      if (data.state === "failed") {
+        clearPendingTopUp(key);
+        setSession(null);
+        setCreditWait(0);
+        setStage("paying");
+        setError(typeof data.message === "string" && data.message.trim() ? data.message : "The payment did not go through.");
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [key]);
+
   function dismiss() {
     if (!key) return;
     clearPendingTopUp(key);

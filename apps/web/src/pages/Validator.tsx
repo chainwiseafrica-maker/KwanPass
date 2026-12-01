@@ -199,13 +199,20 @@ export function ValidatorPage() {
 
   useEffect(() => {
     // R5-2: networkOffline vs workOffline stay separate. Coming back online clears only the network flag.
+    // Some browsers (and DevTools Offline) miss the event or leave navigator.onLine stale until a poll.
+    const sync = () => setBrowserOnline(navigator.onLine);
     const on = () => setBrowserOnline(true);
     const off = () => setBrowserOnline(false);
+    sync();
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    document.addEventListener("visibilitychange", sync);
+    const timer = window.setInterval(sync, 1000);
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
+      document.removeEventListener("visibilitychange", sync);
+      window.clearInterval(timer);
     };
   }, []);
 

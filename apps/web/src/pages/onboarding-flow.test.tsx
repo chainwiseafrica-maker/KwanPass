@@ -83,12 +83,21 @@ describe("onboarding screens", () => {
 
   it("starts the driver path from /driver and keeps a way back", () => {
     const html = page("/driver", <App />);
-    expect(html).toContain("Full name");
     expect(html).toContain("Not a driver? Go back");
     expect(html).toContain("Create passkey");
+    expect(html).toContain("I already have a passkey");
     expect(html).toContain('data-testid="step-passkey"');
     expect(html).not.toContain("Driver sign-in");
     expect(html).not.toMatch(BANNED);
+  });
+
+  it("does not ask a signed-in rider to create a passkey again on /driver", () => {
+    seed({ role: "rider", wallet: "CAMA", holder: "Ama Tester", card: "7092083", cardSeen: true, skippedTopUp: true });
+    const html = page("/driver", <App />);
+    expect(html).toContain("You and your taxi");
+    expect(html).toContain('data-testid="driver-fullname"');
+    expect(html).not.toContain("Create your passkey");
+    expect(html).not.toContain('data-testid="step-passkey"');
   });
 
   it("collects the driver and the taxi on one screen", () => {
@@ -100,6 +109,7 @@ describe("onboarding screens", () => {
     expect(html).toContain("Taxi permit");
     expect(html).toContain("GR 1234-21");
     expect(html).toContain("TP-10482");
+    expect(html).toContain('data-testid="driver-fullname"');
     expect(html).toContain("Not a driver? Go back");
     expect(html).not.toMatch(BANNED);
   });

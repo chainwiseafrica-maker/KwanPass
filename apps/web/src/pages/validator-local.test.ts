@@ -21,4 +21,11 @@ describe("validator local-first and offline latch", () => {
     expect(src).toContain('window.addEventListener("offline"');
     expect(src).not.toContain("setOfflineToggle(true)");
   });
+
+  it("re-reads navigator.onLine on a timer and when the tab becomes visible", () => {
+    expect(src).toContain("navigator.onLine");
+    expect(src).toContain('visibilitychange');
+    expect(src).toContain("setInterval");
+    expect(src).toContain("setBrowserOnline(navigator.onLine)");
+  });
 });

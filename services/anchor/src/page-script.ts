@@ -79,7 +79,7 @@ function validateEmail(){
 }
 
 function live(t){$("live").textContent=t}
-function formError(t){var b=$("formerr");if(!t){b.hidden=true;return}b.querySelector("span").textContent=t;b.hidden=false}
+function formError(t){var b=$("formerr");if(!t){b.hidden=true;return}b.querySelector("span").textContent=t;b.hidden=false;if(/Nothing was charged/i.test(t)){try{window.opener&&window.opener.postMessage({type:"kwanpass:sep24",state:"failed",message:t},"*")}catch(e){}}}
 function setBusy(b){paying=b;var g=$("go");g.disabled=b;g.setAttribute("aria-busy",b?"true":"false");$("go-ico").hidden=b;$("go-spin").toggleAttribute("hidden",!b);if(b)$("go-label").textContent="Requesting payment…";else refreshPayLabel()}
 
 async function post(path,body){
@@ -152,6 +152,7 @@ function fail(msg){
   $("failed").hidden=false;$("fail-msg").textContent=msg;
   var cur=document.querySelector('[data-s="active"]');if(cur)cur.setAttribute("data-s","error");
   $("failed-h").focus();live("The payment did not go through. "+msg);
+  try{window.opener&&window.opener.postMessage({type:"kwanpass:sep24",state:"failed",message:msg},"*")}catch(e){}
 }
 async function poll(){
   progressUI(true);showRecap();

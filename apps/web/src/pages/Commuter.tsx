@@ -237,6 +237,10 @@ export function CommuterPage() {
     setBad(null);
   }
 
+  function retryTopUp() {
+    dismissTopUp();
+  }
+
   const trips = useMemo(
     () => [...history, ...past].filter((entry) => entry.kind !== "withdraw").sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     [history, past],
@@ -359,8 +363,8 @@ export function CommuterPage() {
                     : "Waiting for payment…"
                   : `Add GHS ${ghs}`}
             </button>
-            {!pending ? <TestPaymentNote /> : null}
-            {pending ? (
+            {!pending && !topup.error ? <TestPaymentNote /> : null}
+            {pending && !topup.error ? (
               <PendingTx
                 title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}
                 text={
@@ -374,14 +378,19 @@ export function CommuterPage() {
                 }
               />
             ) : null}
-            {pending && topup.pending ? (
+            {pending && topup.pending && !topup.error ? (
               <a href={topup.pending.url} target="_blank" rel="noreferrer">Reopen the payment window</a>
             ) : null}
-            {pending && paymentSlow ? (
+            {pending ? (
               <button className="link-button" type="button" data-testid="topup-dismiss" onClick={dismissTopUp}>
                 {topup.stage === "crediting" || topup.creditWait > 0
                   ? "Balance already updated? Clear this wait"
                   : "Cancel this wait"}
+              </button>
+            ) : null}
+            {topup.error ? (
+              <button className="button secondary wide" type="button" data-testid="topup-retry" onClick={retryTopUp}>
+                Try again
               </button>
             ) : null}
           </section>
