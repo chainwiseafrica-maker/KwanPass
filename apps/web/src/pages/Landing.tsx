@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { explorerContract } from "@kwanpass/clients/network";
 import { readDemoCard } from "../demo-card";
+import { formatMoney } from "../display";
+import { loadFareTable, publishedFares, type FareTable } from "../fare-table";
 import { driverDone, loadOnboarding, riderDone } from "../onboarding";
 import { PassFace } from "../PassFace";
 import { SHOWCASE } from "../pass";
+import { useClients } from "../useClients";
 import { FaresOverlay } from "./Fares";
 import { HomeMenuDrawer, type HomeMenuItem } from "./HomeMenu";
 import { HowItWorksOverlay } from "./HowItWorks";
 
 export function LandingPage() {
+  const { clients } = useClients();
   const state = loadOnboarding();
   const riderReady = riderDone(state) || Boolean(readDemoCard().trim());
   const driverReady = driverDone(state);
@@ -18,6 +23,16 @@ export function LandingPage() {
   const faresOpen = search.get("fares") === "1";
   const menuOpen = search.get("menu") === "1";
   const [howOpen, setHowOpen] = useState(false);
+  const [fares, setFares] = useState<FareTable>(() => publishedFares());
+
+  useEffect(() => {
+    if (!clients) return;
+    let stop = false;
+    void loadFareTable(clients)
+      .then((table) => { if (!stop) setFares(table); })
+      .catch(() => undefined);
+    return () => { stop = true; };
+  }, [clients]);
 
   useEffect(() => {
     if (faresOpen || menuOpen) setHowOpen(false);
@@ -111,11 +126,56 @@ export function LandingPage() {
                 balance={card.balance}
                 last4={card.last4}
                 className={card.tier === "platinum" ? "pass-fan-front" : `pass-fan-${card.tier}`}
-              />
+              >
+                <span className="pass-example">Example</span>
+              </PassFace>
             ))}
           </div>
         </div>
       </section>
+
+      <section className="panel stack landing-below" data-testid="landing-fares" aria-labelledby="landing-fares-title">
+        <h2 id="landing-fares-title">Fares and daily cap</h2>
+        <p className="hint">Live from the Testnet fare table. KGHS is the Ghana cedi token (1 KGHS = GHS 1).</p>
+        <table className="data-table">
+          <tbody>
+            <tr><th scope="row">Bus</th><td>{formatMoney(fares.bus)}</td></tr>
+            <tr><th scope="row">Train</th><td>{formatMoney(fares.train)}</td></tr>
+            <tr><th scope="row">Train after bus</th><td>{formatMoney(fares.trainAfterBus)}</td></tr>
+            <tr><th scope="row">Daily cap</th><td>{formatMoney(fares.cap)}</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="panel stack landing-below" data-testid="landing-steps" aria-labelledby="landing-steps-title">
+        <h2 id="landing-steps-title">Three steps</h2>
+        <ol className="landing-steps">
+          <li><strong>Get a card</strong> — create a passkey wallet and receive a card number.</li>
+          <li><strong>Add money</strong> — top up with mobile money or a card (Paystack test mode).</li>
+          <li><strong>Tap and go</strong> — bus, train, or taxi from the same balance.</li>
+        </ol>
+      </section>
+
+      <section className="panel stack landing-below" data-testid="landing-stellar" aria-labelledby="landing-stellar-title">
+        <h2 id="landing-stellar-title">Built on Stellar</h2>
+        <p className="hint">The fare pool, taxi meter, and settlement split are contracts on Stellar Testnet.</p>
+        {clients ? (
+          <ul className="contract-list">
+            <li><a href={explorerContract(clients.config.contracts.fareEngine)}>Fare engine</a></li>
+            <li><a href={explorerContract(clients.config.contracts.taxiTariff)}>Taxi tariff</a></li>
+            <li><a href={explorerContract(clients.config.contracts.settlement)}>Settlement</a></li>
+          </ul>
+        ) : (
+          <p className="hint">Reading the network…</p>
+        )}
+      </section>
+
+      <footer className="landing-footer" data-testid="landing-footer">
+        <a href="mailto:support@kwanpass.app">support@kwanpass.app</a>
+        <Link to="/terms">Terms</Link>
+        <Link to="/privacy">Privacy</Link>
+      </footer>
+
       <HowItWorksOverlay open={howOpen} onClose={() => setHowOpen(false)} startHref={startHref} />
       <HomeMenuDrawer open={menuOpen && !faresOpen} onClose={closeMenu} items={menuItems} />
       <FaresOverlay open={faresOpen} onClose={closeFares} />

@@ -67,7 +67,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Orca Batch 2 (1 Dec 2026) in progress on `feat/render-deploy`. Code: B2-1 offline queue (no false Approved), B2-3 Postgres KYC (`KYC_DATABASE_URL`), B2-4 `/api/ops/admin-gate` + `DEMO_OPS_PASSPHRASE` on demo-grant, B2-6 gateway replace/multi-card/owner-unfreeze (no FareEngine upgrade), B2-7 polish (2-decimal GHS, top-up chips from limit, frozen face, titles, 404, Ops desk wording). Live Render still needs env: `ENABLE_DEMO_OPS=1`, `DEMO_OPS_PASSPHRASE`, `KYC_DATABASE_URL` (or `DATABASE_URL`). Browser Verify of B2-1…B2-8 is not done until after this push redeploys. Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`).
+Retest corrections (1 Dec 2026): B2-6 UI was gated on an empty post-redeploy card ledger — Wallet now always shows switcher / Add another / Report lost and replace; card ledger persists in Postgres with KYC. Offline queue auto-resumes after reload (manual Send already worked). Landing sections under the hero added. Render gateway env set: `DEMO_OPS_PASSPHRASE`, `KYC_DATABASE_URL` (anchor Postgres). Batch 3 prompt file not found in Downloads — paste path when ready. Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`).
 
 Lead-gated onto `feat/render-deploy` (1 Dec 2026) for the live demo: merge `6ca37c5` of platform-readiness (docs 03, pitch 05, Playwright 04, wallet/card 09, validator enrol honesty). Push triggers qns7 redeploy.
 

@@ -107,6 +107,8 @@ export function ValidatorPage() {
   const [replayLines, setReplayLines] = useState<string[]>([]);
   const wasOffline = useRef(false);
   const syncing = useRef(false);
+  const outboxRef = useRef<OutboxRecord[]>([]);
+  const workOfflineRef = useRef(false);
   const [sheet, setSheet] = useState(false);
   const [present, setPresent] = useState<"tap" | "scan" | "type">("type");
   const [sound, setSound] = useState(soundOn);
@@ -157,6 +159,8 @@ export function ValidatorPage() {
   const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
   const effectiveOffline = workOffline || !browserOnline || relayUnreachable;
   const pending = outbox.filter((item) => item.state === "pending");
+  outboxRef.current = outbox;
+  workOfflineRef.current = workOffline;
 
   function snapshotStillFresh(snap: OfflineSnapshot | null): boolean {
     if (!snap?.fetchedAt) return false;
@@ -225,11 +229,18 @@ export function ValidatorPage() {
     Promise.all([loadSnapshot(), loadOutbox(), loadLastSeq(validatorKey), loadLastBatch(), loadInflightSeq(validatorKey)])
       .then(([storedSnapshot, storedOutbox, storedSeq, storedBatch, storedInflight]) => {
         if (cancelled) return;
+        const pendingRows = storedOutbox.filter((row) => row.state === "pending");
         setSnapshot(storedSnapshot);
-        setOutbox(storedOutbox.filter((row) => row.state === "pending"));
+        setOutbox(pendingRows);
         setLastSeq(storedSeq);
         setLastBatch(storedBatch);
         walletSeq.current = storedSeq === null && storedInflight === null ? null : { last: storedSeq ?? storedInflight!.seq, inflight: storedInflight };
+        // After a reload, resume waiting taps once the phone is online again (tester: Send worked, auto-resume did not).
+        if (navigator.onLine && !workOfflineRef.current && pendingRows.length > 0) {
+          window.setTimeout(() => {
+            if (!cancelled) void syncBatch();
+          }, 500);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -606,8 +617,8 @@ export function ValidatorPage() {
   }
 
   async function syncBatch() {
-    if (syncing.current || effectiveOffline) return;
-    const waiting = outbox.filter((item) => item.state === "pending").sort((a, b) => (a.clientSeq < b.clientSeq ? -1 : 1));
+    if (syncing.current || workOfflineRef.current || !navigator.onLine) return;
+    const waiting = outboxRef.current.filter((item) => item.state === "pending").sort((a, b) => (a.clientSeq < b.clientSeq ? -1 : 1));
     if (waiting.length === 0) return;
     syncing.current = true;
     setBusy(true);
@@ -615,7 +626,7 @@ export function ValidatorPage() {
     setSyncNote(null);
     setReplayLines([]);
     try {
-      let current = outbox;
+      let current = outboxRef.current;
       const submitted: ReplayRow[] = [];
       let lastHash = "";
       let chargedCount = 0;

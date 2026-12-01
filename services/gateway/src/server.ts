@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { Keypair, nativeToScVal, scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
 import { KycDirectory, keypairAuthSigner, parseCardId, parseGhs, parseCustomerBody, prepareSponsoredCall, reviewTopUp, sep12Get, signSponsoredCall, type CustomerInput, type KycRole } from "@kwanpass/clients";
 import { z } from "zod";
-import { IssuedCards, MAX_CARDS_PER_WALLET, randomVirtualCard, verifyCardProof, type FreezeBy } from "./cards.js";
+import { IssuedCards, MAX_CARDS_PER_WALLET, randomVirtualCard, verifyCardProof, type CardsRemotePersist, type FreezeBy } from "./cards.js";
 import { topUpRefArgs } from "./watcher.js";
 import type { Submitter } from "./channels.js";
 import type { AccountBootstrap } from "./accounts.js";
@@ -41,6 +41,8 @@ export interface GatewayDeps {
   deployPerDay?: number;
   /** Where issued virtual cards are remembered (one per wallet). */
   issuedCardsPath?: string;
+  /** Optional durable store (Postgres) so multi-card / replace survive redeploys. */
+  issuedCardsRemote?: CardsRemotePersist;
   /** Virtual cards per IP per hour. */
   issuePerHour?: number;
   /**
@@ -185,7 +187,7 @@ export function createGateway(deps: GatewayDeps): Server {
   const perMinute = deps.relayPerMinute ?? 30;
   const hits = new Map<string, number[]>();
   const origins = new Set(deps.allowedOrigins);
-  const issued = new IssuedCards(deps.issuedCardsPath);
+  const issued = new IssuedCards(deps.issuedCardsPath, deps.issuedCardsRemote);
   const issueHits = new Map<string, number[]>();
   const deployHits = new Map<string, number[]>();
   function deployLimited(ip: string): boolean {
@@ -397,6 +399,18 @@ export function createGateway(deps: GatewayDeps): Server {
     if (req.method === "GET" && url.pathname === "/api/cards/list") {
       const owner = (url.searchParams.get("owner") ?? "").trim();
       if (!StrKey.isValidContract(owner)) throw new HttpError(400, "owner must be a passkey wallet (C… address)", "BAD_OWNER");
+      const seed = (url.searchParams.get("card") ?? "").trim();
+      if (seed) {
+        try {
+          const card = parseCardId(seed);
+          const onChain = await readFare("owner_of", [nativeToScVal(card, { type: "u64" })]);
+          if (onChain === owner && !issued.list(owner).map(String).includes(card.toString())) {
+            issued.set(owner, card);
+          }
+        } catch {
+          // Ignore a bad seed; list what we already know.
+        }
+      }
       const cards = issued.list(owner).map((card) => {
         const audit = issued.auditFor(card);
         return {

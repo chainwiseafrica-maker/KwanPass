@@ -20,4 +20,10 @@ describe("validator browser-offline queue", () => {
     expect(src).toContain('if (!navigator.onLine)');
     expect(src).toContain('.filter((row) => row.state === "pending")');
   });
+
+  it("auto-resumes the waiting queue after a reload when the phone is online", () => {
+    expect(src).toContain("After a reload, resume waiting taps");
+    expect(src).toContain("pendingRows.length > 0");
+    expect(src).toContain("void syncBatch()");
+  });
 });

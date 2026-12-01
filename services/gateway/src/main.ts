@@ -91,8 +91,35 @@ async function syncKyc(base: string, secret: string, input: CustomerInput): Prom
   if (!res.ok) throw new Error(`anchor kyc ${res.status}`);
 }
 
+async function bootCardsRemote(): Promise<import("./cards.js").CardsRemotePersist | undefined> {
+  const dbUrl = env.KYC_DATABASE_URL || env.DATABASE_URL;
+  if (!dbUrl) return undefined;
+  const { loadCardsStoreFromPostgres, saveCardsStoreToPostgres } = await import("./cards-pg.js");
+  let cache = await loadCardsStoreFromPostgres(dbUrl);
+  log("cards_store", { backend: "postgres", owners: Object.keys(cache.byOwner).length });
+  let writeChain: Promise<void> = Promise.resolve();
+  return {
+    load: () => ({
+      byOwner: { ...cache.byOwner },
+      audit: cache.audit.slice(),
+    }),
+    save(store) {
+      cache = {
+        byOwner: { ...store.byOwner },
+        audit: store.audit.slice(),
+      };
+      writeChain = writeChain
+        .then(() => saveCardsStoreToPostgres(dbUrl, cache))
+        .catch((error) => {
+          console.error(JSON.stringify({ event: "cards_pg_save_failed", message: error instanceof Error ? error.message : "save failed" }));
+        });
+    },
+  };
+}
+
 async function main(): Promise<void> {
   const kyc = await bootKyc();
+  const issuedCardsRemote = await bootCardsRemote();
   let watcher: PoolWatcher | null = null;
   const gateway = createGateway({
     creditReceipt: (hash) => watcher?.receiptForPayment(hash) ?? null,
@@ -113,6 +140,7 @@ async function main(): Promise<void> {
     trustProxyHops: Number(env.TRUST_PROXY_HOPS ?? 2),
     deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
     issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
+    issuedCardsRemote,
     issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
     opsInviteCode: env.OPS_INVITE_CODE || undefined,
     enableDemoOps: env.ENABLE_DEMO_OPS === "1",

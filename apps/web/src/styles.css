@@ -1380,6 +1380,33 @@ body:has(.sheet-scrim) { overflow: hidden; }
   backdrop-filter: none;
 }
 .site-home .page { min-height: 0; overflow: hidden; }
+.pass-example {
+  position: absolute;
+  left: 1rem;
+  bottom: 2.4rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.landing-below {
+  max-width: 42rem;
+  margin: 1.5rem auto;
+}
+.landing-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.landing-footer {
+  max-width: 42rem;
+  margin: 2rem auto 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
 .landing-stage {
   height: 100%;
   min-height: 0;

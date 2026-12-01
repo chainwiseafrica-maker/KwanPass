@@ -161,9 +161,22 @@ export function WalletPage() {
       return;
     }
     let stop = false;
-    void listWalletCards(clients, wallet)
-      .then((res) => { if (!stop) setWalletCards(res.cards); })
-      .catch(() => { if (!stop) setWalletCards([]); });
+    void listWalletCards(clients, wallet, cardText || undefined)
+      .then((res) => {
+        if (stop) return;
+        const rows = res.cards.slice();
+        // Always surface the card currently on this phone, even if the gateway ledger was empty after a redeploy.
+        if (cardText && !rows.some((row) => row.card === cardText)) {
+          rows.push({ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
+        }
+        setWalletCards(rows);
+      })
+      .catch(() => {
+        if (stop) return;
+        setWalletCards(cardText
+          ? [{ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
+          : []);
+      });
     return () => { stop = true; };
   }, [clients, wallet, cardText, replaceReceipt]);
 
@@ -316,38 +329,67 @@ export function WalletPage() {
                 }
               })}
             />
-            {walletCards.length > 0 ? (
-              <div className="stack" data-testid="card-switcher">
-                <p className="hint">Your cards (max 5)</p>
-                <div className="row wrap">
-                  {walletCards.map((row) => (
-                    <button
-                      key={row.card}
-                      type="button"
-                      className={`button ${cardText === row.card ? "" : "secondary"}`}
-                      aria-pressed={cardText === row.card}
-                      disabled={busy !== null || row.status === "replaced"}
-                      onClick={() => selectCard(row.card)}
-                    >
-                      ···{row.card.slice(-4)}{row.status === "replaced" ? " (replaced)" : row.frozen_by ? " (frozen)" : ""}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  className="button secondary wide"
-                  type="button"
-                  data-testid="add-card"
-                  disabled={busy !== null || walletCards.filter((row) => row.status !== "replaced").length >= 5}
-                  onClick={() => clients && void run("add-card", async () => {
-                    const res = await issueCard(clients, wallet!, true);
-                    selectCard(res.card);
-                    return { text: `New card ${res.card} is ready.`, hash: res.hash };
-                  })}
-                >
-                  {busy === "add-card" ? "Issuing…" : "Add another card"}
-                </button>
+            <div className="stack" data-testid="card-switcher">
+              <p className="hint">Your cards (max 5)</p>
+              <div className="row wrap">
+                {(walletCards.length ? walletCards : cardText
+                  ? [{ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
+                  : []
+                ).map((row) => (
+                  <button
+                    key={row.card}
+                    type="button"
+                    className={`button ${cardText === row.card ? "" : "secondary"}`}
+                    aria-pressed={cardText === row.card}
+                    disabled={busy !== null || row.status === "replaced"}
+                    onClick={() => selectCard(row.card)}
+                  >
+                    ···{row.card.slice(-4)}{row.status === "replaced" ? " (replaced)" : (row.frozen_by || (state?.blocked && row.card === cardText)) ? " (frozen)" : ""}
+                  </button>
+                ))}
               </div>
-            ) : null}
+              <button
+                className="button secondary wide"
+                type="button"
+                data-testid="add-card"
+                disabled={busy !== null || walletCards.filter((row) => row.status !== "replaced").length >= 5}
+                onClick={() => clients && void run("add-card", async () => {
+                  const res = await issueCard(clients, wallet!, true);
+                  selectCard(res.card);
+                  return { text: `New card ${res.card} is ready.`, hash: res.hash };
+                })}
+              >
+                {busy === "add-card" ? "Issuing…" : "Add another card"}
+              </button>
+              <button
+                className="button danger wide"
+                type="button"
+                data-testid="replace-card"
+                disabled={busy !== null}
+                onClick={() => clients && void run("replace", async () => {
+                  const pool = clients.config.accounts.pool;
+                  await setRecoveryAddress(clients, wallet!, card!, pool);
+                  const blocked = Boolean((await clients.fare.card_blocked({ card: card! })).result);
+                  if (!blocked) await freezeCard(clients, wallet!, card!);
+                  await noteCardFreeze(clients, wallet!, card!, "owner", "lost — replace").catch(() => undefined);
+                  const res = await replaceLostCard(clients, wallet!, card!, "lost");
+                  selectCard(res.new_card);
+                  setReplaceReceipt({ newCard: res.new_card, hash: res.credit_hash || res.bind_hash });
+                  return {
+                    text: `Replaced. New card ${res.new_card}. Old card ${res.old_card} stays blocked. Moved GHS ${(Number(res.moved) / 10_000_000).toFixed(2)}.`,
+                    hash: res.credit_hash || res.bind_hash,
+                  };
+                })}
+              >
+                {busy === "replace" ? "Confirm with your passkey…" : "Report lost and replace"}
+              </button>
+              {replaceReceipt ? (
+                <p className="hint" data-testid="replace-receipt">
+                  New card {replaceReceipt.newCard}.{" "}
+                  <a href={explorerTx(replaceReceipt.hash)} target="_blank" rel="noreferrer">View on Stellar Expert</a>
+                </p>
+              ) : null}
+            </div>
             <button className="button danger wide" type="button" data-testid="freeze-card" disabled={busy !== null || state?.blocked} onClick={() => clients && void run("freeze", async () => {
               const hash = await freezeCard(clients, wallet!, card!);
               await noteCardFreeze(clients, wallet!, card!, "owner", "owner freeze").catch(() => undefined);
@@ -372,37 +414,9 @@ export function WalletPage() {
                 >
                   {busy === "unfreeze" ? "Unfreezing…" : "Unfreeze my card"}
                 </button>
-                <button
-                  className="button danger wide"
-                  type="button"
-                  data-testid="replace-card"
-                  disabled={busy !== null}
-                  onClick={() => clients && void run("replace", async () => {
-                    const pool = clients.config.accounts.pool;
-                    await setRecoveryAddress(clients, wallet!, card!, pool);
-                    const blocked = Boolean((await clients.fare.card_blocked({ card: card! })).result);
-                    if (!blocked) await freezeCard(clients, wallet!, card!);
-                    await noteCardFreeze(clients, wallet!, card!, "owner", "lost — replace").catch(() => undefined);
-                    const res = await replaceLostCard(clients, wallet!, card!, "lost");
-                    selectCard(res.new_card);
-                    setReplaceReceipt({ newCard: res.new_card, hash: res.credit_hash || res.bind_hash });
-                    return {
-                      text: `Replaced. New card ${res.new_card}. Old card ${res.old_card} stays blocked. Moved GHS ${(Number(res.moved) / 10_000_000).toFixed(2)}.`,
-                      hash: res.credit_hash || res.bind_hash,
-                    };
-                  })}
-                >
-                  {busy === "replace" ? "Confirm with your passkey…" : "Report lost and replace"}
-                </button>
                 <p className="hint" data-testid="withdraw-blocked">
                   A frozen card cannot move its balance itself. Unfreeze if you froze it, or replace it to move the balance onto a new card. An operator freeze for fraud can only be lifted by an operator.
                 </p>
-                {replaceReceipt ? (
-                  <p className="hint" data-testid="replace-receipt">
-                    New card {replaceReceipt.newCard}.{" "}
-                    <a href={explorerTx(replaceReceipt.hash)} target="_blank" rel="noreferrer">View on Stellar Expert</a>
-                  </p>
-                ) : null}
               </>
             ) : (
               <>

@@ -46,6 +46,10 @@ describe("Landing", () => {
     expect(page).not.toContain("path-card");
     expect(page).not.toContain("FAQ");
     expect(page.indexOf("Accra transit, on Stellar")).toBeLessThan(page.indexOf("hero-brand"));
+    expect(page).toContain('data-testid="landing-fares"');
+    expect(page).toContain('data-testid="landing-steps"');
+    expect(page).toContain('data-testid="landing-stellar"');
+    expect(page).toContain("Example");
   });
 
   it("opens a side menu with fares, driver, validator, and ops", () => {

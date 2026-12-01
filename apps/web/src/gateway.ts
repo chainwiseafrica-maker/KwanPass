@@ -70,8 +70,10 @@ export type WalletCardRow = {
   at: string | null;
 };
 
-export function listWalletCards(clients: KwanpassClients, owner: string) {
-  return call<{ owner: string; cards: WalletCardRow[] }>(`${base(clients)}/api/cards/list?owner=${encodeURIComponent(owner)}`);
+export function listWalletCards(clients: KwanpassClients, owner: string, seedCard?: string) {
+  const q = new URLSearchParams({ owner });
+  if (seedCard) q.set("card", seedCard);
+  return call<{ owner: string; cards: WalletCardRow[] }>(`${base(clients)}/api/cards/list?${q.toString()}`);
 }
 
 export function noteCardFreeze(clients: KwanpassClients, owner: string, card: bigint, by: "owner" | "ops", reason?: string) {

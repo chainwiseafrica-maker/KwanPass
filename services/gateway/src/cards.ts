@@ -35,10 +35,17 @@ export interface CardAudit {
   at: string;
 }
 
-type StoreShape = {
+export type CardsStoreShape = {
   /** owner → card ids (newest last). Legacy files used a single string. */
   byOwner: Record<string, string[]>;
   audit: CardAudit[];
+};
+
+type StoreShape = CardsStoreShape;
+
+export type CardsRemotePersist = {
+  load: () => StoreShape;
+  save: (store: StoreShape) => void;
 };
 
 function loadStore(path?: string): StoreShape {
@@ -70,14 +77,29 @@ function loadStore(path?: string): StoreShape {
  */
 export class IssuedCards {
   private store: StoreShape;
-  constructor(private path?: string) {
-    this.store = loadStore(path);
+  constructor(private path?: string, private remote?: CardsRemotePersist) {
+    this.store = remote?.load() ?? loadStore(path);
+    // Seed file from remote (or the reverse) so a cold disk still has a local copy.
+    if (remote && path) {
+      try {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(this.store, null, 1));
+      } catch {
+        // Disk may be read-only; remote is the source of truth.
+      }
+    }
   }
 
   private persist(): void {
-    if (!this.path) return;
-    mkdirSync(dirname(this.path), { recursive: true });
-    writeFileSync(this.path, JSON.stringify(this.store, null, 1));
+    if (this.path) {
+      try {
+        mkdirSync(dirname(this.path), { recursive: true });
+        writeFileSync(this.path, JSON.stringify(this.store, null, 1));
+      } catch {
+        // Fall through to remote.
+      }
+    }
+    this.remote?.save(this.store);
   }
 
   /** Primary (newest active) card for a wallet, or null. */
