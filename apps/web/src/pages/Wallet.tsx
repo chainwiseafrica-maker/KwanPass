@@ -69,6 +69,29 @@ export function WalletPage() {
     return () => { stop = true; };
   }, [clients, ready]);
 
+  // R5-6: a leftover card from another rider must not stick after this wallet signs in.
+  useEffect(() => {
+    if (!clients || !wallet || card === null) return;
+    let stop = false;
+    void clients.fare.owner_of({ card })
+      .then((row) => {
+        if (stop) return;
+        const owner = row.result ?? null;
+        if (owner && owner !== wallet) {
+          setCardText("");
+          setState(null);
+          setProof("");
+          try {
+            localStorage.removeItem(CARD_KEY);
+          } catch {
+            // Private mode.
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => { stop = true; };
+  }, [clients, wallet, card]);
+
   async function signOutDevice() {
     if (clients) await disconnectPasskeyWallet(clients).catch(() => undefined);
     clearLocalRiderSession();
@@ -76,6 +99,26 @@ export function WalletPage() {
     setCardText("");
     setState(null);
     setProof("");
+  }
+
+  async function signInExisting() {
+    if (!clients) return;
+    clearLocalRiderSession();
+    setCardText("");
+    setState(null);
+    setProof("");
+    setWallet(await connectPasskeyWallet(clients));
+  }
+
+  async function signInCreate() {
+    if (!clients) return;
+    clearLocalRiderSession();
+    setCardText("");
+    setState(null);
+    setProof("");
+    const made = await createPasskeyWallet(clients, "KwanPass rider");
+    setWallet(made.contractId);
+    return { text: "Wallet created with your passkey.", hash: made.hash };
   }
 
   async function refresh() {
@@ -168,16 +211,10 @@ export function WalletPage() {
         ) : (
           <>
             {!passkeySupported() ? <Banner kind="warn">This browser does not support passkeys.</Banner> : null}
-            <button className="button xl wide" type="button" data-testid="create-wallet" disabled={!ready || busy !== null} onClick={() => clients && void run("create", async () => {
-              const made = await createPasskeyWallet(clients, "KwanPass rider");
-              setWallet(made.contractId);
-              return { text: "Wallet created with your passkey.", hash: made.hash };
-            })}>
+            <button className="button xl wide" type="button" data-testid="create-wallet" disabled={!ready || busy !== null} onClick={() => void run("create", () => signInCreate())}>
               {busy === "create" ? "Creating…" : "Create a passkey"}
             </button>
-            <button className="button secondary wide" type="button" disabled={!ready || busy !== null} onClick={() => clients && void run("connect", async () => {
-              setWallet(await connectPasskeyWallet(clients));
-            })}>
+            <button className="button secondary wide" type="button" disabled={!ready || busy !== null} onClick={() => void run("connect", async () => { await signInExisting(); })}>
               I already have a passkey
             </button>
           </>

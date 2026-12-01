@@ -10,11 +10,15 @@ describe("validator local-first and offline latch", () => {
     expect(src).toContain("decideOfflineTap(snapshot!");
     expect(src).toContain('data-testid="offline-ms"');
     expect(src).toContain('data-testid="settling-note"');
-    expect(src).toContain("Accepted on this phone — settling on Testnet");
+    expect(src).toContain("Approved, settling on Testnet");
+    expect(src).toContain("Card not found. Check the number.");
+    expect(src).toContain("snapshotStillFresh");
   });
 
-  it("latches Work offline when the browser goes offline", () => {
-    expect(src).toContain("setOfflineToggle(true)");
+  it("keeps Work offline separate from the browser network flag", () => {
+    expect(src).toContain("setWorkOffline");
+    expect(src).toContain('window.addEventListener("online"');
     expect(src).toContain('window.addEventListener("offline"');
+    expect(src).not.toContain("setOfflineToggle(true)");
   });
 });

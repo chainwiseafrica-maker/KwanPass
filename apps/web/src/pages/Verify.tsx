@@ -173,6 +173,29 @@ export function VerifyLimitPage() {
   );
 }
 
+async function acceptDriverPhoto(file: File | undefined): Promise<string | null> {
+  if (!file) return "Add a clear photo. It stays on this phone.";
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return "Use a JPEG, PNG, or WebP photo.";
+  if (file.size < 20_000) return "That photo is too small. Use a clearer shot (at least 20 KB).";
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const node = new Image();
+      node.onload = () => resolve(node);
+      node.onerror = () => reject(new Error("unreadable"));
+      node.src = url;
+    });
+    if (image.naturalWidth < 300 || image.naturalHeight < 300) {
+      return "That photo is too small. Use at least 300×300 pixels.";
+    }
+  } catch {
+    return "That photo could not be read. Try another file.";
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return null;
+}
+
 /** Full check before a driver goes online or takes a payout. Photos stay on the phone. */
 export function VerifyDriverPage() {
   const [params] = useSearchParams();
@@ -184,6 +207,19 @@ export function VerifyDriverPage() {
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
+
+  async function onPhoto(kind: "card" | "licence", file: File | undefined) {
+    const reason = await acceptDriverPhoto(file);
+    if (reason) {
+      setBad(reason);
+      if (kind === "card") setCardPhoto(false);
+      else setLicencePhoto(false);
+      return;
+    }
+    setBad(null);
+    if (kind === "card") setCardPhoto(true);
+    else setLicencePhoto(true);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -225,11 +261,11 @@ export function VerifyDriverPage() {
           </label>
           <label>
             Photo of your Ghana Card
-            <input type="file" accept="image/*" capture="environment" data-testid="kyc-card-photo" onChange={(event) => setCardPhoto(Boolean(event.target.files?.[0]))} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-testid="kyc-card-photo" onChange={(event) => void onPhoto("card", event.target.files?.[0])} />
           </label>
           <label>
             Photo of your driver's licence
-            <input type="file" accept="image/*" capture="environment" data-testid="kyc-licence-photo" onChange={(event) => setLicencePhoto(Boolean(event.target.files?.[0]))} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-testid="kyc-licence-photo" onChange={(event) => void onPhoto("licence", event.target.files?.[0])} />
           </label>
           <p className="hint">Both photos stay on this phone. This demo does not store them.</p>
           {bad ? <p className="field-error" role="alert">{bad}</p> : null}

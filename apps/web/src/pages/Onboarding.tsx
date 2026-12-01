@@ -62,9 +62,10 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   const [state, setState] = useState<Onboarding>(() => {
     const loaded = loadOnboarding();
     if (change) return loaded;
-    const role = loaded.role ?? initialRole ?? roleFromQuery(params.get("role"));
-    if (role && role !== loaded.role) {
-      const next = { ...loaded, role };
+    // R5-7: /driver/* and ?role=driver must switch into the driver flow even if this phone was a rider.
+    const requested = initialRole ?? roleFromQuery(params.get("role"));
+    if (requested && requested !== loaded.role) {
+      const next = { ...loaded, role: requested };
       saveOnboarding(next);
       return next;
     }

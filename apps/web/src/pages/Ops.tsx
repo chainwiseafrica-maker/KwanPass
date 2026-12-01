@@ -22,7 +22,7 @@ import { useClients } from "../useClients";
 import { useSignIn } from "../signin";
 import { SignInPanel } from "./SignInPanel";
 import { Glyph, type GlyphKind } from "../ui";
-import { Banner, Shell, TxDetail, TxLink } from "./Shell";
+import { Banner, Shell, TxDetail } from "./Shell";
 import { OpsAdmin } from "./OpsAdmin";
 import { EarningsChart, type ChartCopy } from "./EarningsChart";
 import { newRowIds, rowId } from "../feed-diff";
@@ -296,7 +296,7 @@ export function OpsPage() {
                     <button className="tx-open" type="button" onClick={() => setSelected(event)}>
                       <span className="tx-title">
                         {label(event)}
-                        {event.card !== undefined ? <span className="tx-card"> · card {event.card.toString()}</span> : null}
+                        {event.card !== undefined ? <span className="tx-card"> · card …{event.card.toString().slice(-4)}</span> : null}
                         {isNew ? <span className="badge new-badge">New</span> : null}
                       </span>
                       <span className="tx-meta">
@@ -305,7 +305,6 @@ export function OpsPage() {
                       </span>
                     </button>
                     <strong>{formatMoneyShort(event.amount)}</strong>
-                    <TxLink hash={event.txHash} />
                   </li>
                 );
               })}
@@ -315,13 +314,12 @@ export function OpsPage() {
                 <TxDetail
                   id="feed-title"
                   title={label(selected)}
-                  hash={selected.txHash}
                   rows={[
                     ["Amount", formatMoney(selected.amount)],
                     ["On Stellar", `${formatKghs(selected.amount)} (1 KGHS = GHS 1)`],
                     ["When", formatWhen(selected.at) || "Pending time"],
                     ["Transfer discount", selected.discounted ? "Applied" : "None"],
-                    ...(selected.card !== undefined ? [["Card", selected.card.toString()] as [string, string]] : []),
+                    ...(selected.card !== undefined ? [["Card", `…${selected.card.toString().slice(-4)}`] as [string, string]] : []),
                   ]}
                 />
               </Modal>
