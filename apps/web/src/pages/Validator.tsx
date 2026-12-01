@@ -390,6 +390,12 @@ export function ValidatorPage() {
     await Promise.all([saveLastSeq(validatorKey, seq), saveSnapshot(outcome.snapshot), saveOutbox(nextOutbox)]);
   }
 
+  function looksOffline(error: unknown): boolean {
+    if (!navigator.onLine) return true;
+    const text = error instanceof Error ? error.message : String(error);
+    return /Failed to fetch|ERR_CONNECTION|network|ECONNRESET|timed out|Account not found:\s*G|offline|unreachable|Queue the tap|Tick Work offline/i.test(text);
+  }
+
   async function tap() {
     setBusy(true);
     setReceipt(null);
@@ -399,7 +405,8 @@ export function ValidatorPage() {
       writeDemoCard(card.toString());
       const kilometres = Number(km);
       if (!Number.isInteger(kilometres) || kilometres < 0) throw new Error("Enter kilometres as a whole number.");
-      if (effectiveOffline) {
+      if (effectiveOffline || !navigator.onLine) {
+        if (!navigator.onLine) setBrowserOnline(false);
         await queueTap(card, kilometres);
         return;
       }
@@ -520,10 +527,35 @@ export function ValidatorPage() {
           capRemaining: capRemaining(history).toString(),
           txHash: sent.hash,
         });
-      } else {
+        } else {
         throw new Error("Connect a wallet, or sign with this phone.");
       }
     } catch (error) {
+      const card = (() => {
+        try {
+          return parseCardId(cardText);
+        } catch {
+          return null;
+        }
+      })();
+      const kilometres = Number(km);
+      if (card !== null && Number.isInteger(kilometres) && kilometres >= 0 && looksOffline(error)) {
+        setBrowserOnline(false);
+        if (snapshot) {
+          try {
+            await queueTap(card, kilometres);
+            return;
+          } catch (queueError) {
+            setReceipt({ ok: false, error: presentCapError(explainError(queueError, "fare")) });
+            return;
+          }
+        }
+        setReceipt({
+          ok: false,
+          error: "This browser is offline. Tick Work offline to queue taps after you save a snapshot online, or go online and try again.",
+        });
+        return;
+      }
       setReceipt({ ok: false, error: presentCapError(explainError(error, "fare")) });
     } finally {
       setBusy(false);
@@ -841,8 +873,8 @@ export function ValidatorPage() {
             </label>
             <p className="hint">
               {browserOnline
-                ? "Tick this to queue taps on this phone. They send together when you untick it and the network is back."
-                : "This browser has no network. Taps queue here until it is back."}
+                ? "Tick Work offline to queue taps on this phone. They send together when you untick it and the network is back."
+                : "This browser has no network. Taps queue here until it is back. If Charge still shows, tick Work offline."}
             </p>
             <label>
               Kilometres

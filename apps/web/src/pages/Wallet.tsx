@@ -61,16 +61,22 @@ export function WalletPage() {
   useEffect(() => {
     if (!clients || !ready) return;
     let stop = false;
-    setSessionProbe(true);
-    const giveUp = window.setTimeout(() => { if (!stop) setSessionProbe(false); }, 2500);
+    // Defer the status line so a fast restore never flashes "Opening your passkey…".
+    const show = window.setTimeout(() => { if (!stop) setSessionProbe(true); }, 250);
+    const giveUp = window.setTimeout(() => { if (!stop) setSessionProbe(false); }, 1200);
     void restorePasskeyWallet(clients)
       .then((address) => { if (!stop) setWallet(address); })
       .catch(() => undefined)
       .finally(() => {
+        window.clearTimeout(show);
         window.clearTimeout(giveUp);
         if (!stop) setSessionProbe(false);
       });
-    return () => { stop = true; window.clearTimeout(giveUp); };
+    return () => {
+      stop = true;
+      window.clearTimeout(show);
+      window.clearTimeout(giveUp);
+    };
   }, [clients, ready]);
 
   // R5-6: a leftover card from another rider must not stick after this wallet signs in.

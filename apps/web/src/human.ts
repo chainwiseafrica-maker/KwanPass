@@ -5,6 +5,7 @@ export type NoticeKind = "rejected" | "wallet-missing" | "wrong-network" | "pass
 /** Turn a thrown wallet or passkey error into a sentence a rider can act on. */
 export function classifyError(error: unknown): { kind: NoticeKind; title: string; text: string } {
   const raw = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
   if (/invalid domain|127\.0\.0\.1|localhost is/i.test(raw)) {
     return {
       kind: "passkey",
@@ -12,11 +13,15 @@ export function classifyError(error: unknown): { kind: NoticeKind; title: string
       text: "This browser will not create a passkey for a raw address. Open KwanPass in Chrome, Safari, or Edge on the public site, then try again. Nothing was created.",
     };
   }
-  if (/notallowederror|not allowed|abort|cancel|dismiss|timed out|user denied/i.test(raw)) {
+  if (
+    name === "NotAllowedError"
+    || name === "AbortError"
+    || /notallowederror|not allowed|abort|cancel|dismiss|timed out|user denied|pubkeycredparams/i.test(raw)
+  ) {
     return {
       kind: "rejected",
-      title: "Signature cancelled",
-      text: "The prompt was closed. Nothing was charged and nothing was created.",
+      title: "Passkey cancelled",
+      text: "Passkey setup was cancelled. You can try again.",
     };
   }
   if (/not installed|no wallet|wallet missing|freighter/i.test(raw)) {

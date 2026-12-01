@@ -40,4 +40,12 @@ describe("card top-up status banners", () => {
     expect(src).toContain("card_blocked");
     expect(src).toContain('blocked ? "Frozen" : "Ready to tap"');
   });
+
+  it("hides the low-balance banner while the card is frozen and keeps the chosen top-up amount", () => {
+    const src = readFileSync(resolve(process.cwd(), "src/pages/Commuter.tsx"), "utf8");
+    expect(src).toContain("!blocked && balance !== null && balance < ECONOMICS.busFare");
+    expect(src).toMatch(/kwanpass\.topup\.ghs|sessionStorage/);
+    expect(src).toContain('params.get("amount")');
+  });
 });
+

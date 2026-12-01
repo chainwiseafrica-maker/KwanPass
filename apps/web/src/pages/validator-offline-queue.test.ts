@@ -1,0 +1,16 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** Browser offline / relay unreachable must queue when a snapshot exists. */
+describe("validator browser-offline queue", () => {
+  const src = readFileSync(resolve(process.cwd(), "src/pages/Validator.tsx"), "utf8");
+  const errors = readFileSync(resolve(process.cwd(), "../../packages/kwanpass-clients/src/errors.ts"), "utf8");
+
+  it("queues on network failure and names Work offline when there is no snapshot", () => {
+    expect(src).toContain("await queueTap(card, kilometres)");
+    expect(src).toContain("looksOffline");
+    expect(src).toContain("Tick Work offline");
+    expect(errors).toContain("Tick Work offline");
+  });
+});

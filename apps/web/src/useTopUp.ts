@@ -127,7 +127,7 @@ export function useTopUp(clients: KwanpassClients | null, card: string | null) {
     starting.current = true;
     setBusy(true);
     setCompleted(null);
-    const popup = window.open("about:blank", "kwanpass-topup", "popup=yes,width=520,height=780");
+    const popup = window.open("about:blank", "kwanpass-topup", "popup=yes,width=560,height=900");
     try {
       const result = await startTopUp(clients, BigInt(card), amount);
       const next = { ...result, card, amount };

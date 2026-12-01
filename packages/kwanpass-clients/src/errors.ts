@@ -58,7 +58,7 @@ export function explainError(error: unknown, scope: ErrorScope = "payment"): str
     return "Tap could not be confirmed. Check the receipt or try again.";
   }
   if (/Account not found:\s*G[A-Z0-9]+/i.test(raw)) {
-    return "This phone is offline or the relay is unreachable. Queue the tap, or go online and try again.";
+    return "This phone is offline or the relay is unreachable. Tick Work offline to queue taps, or go online and try again.";
   }
   for (const [name, human] of Object.entries(HUMAN)) {
     if (raw.includes(name)) return human;

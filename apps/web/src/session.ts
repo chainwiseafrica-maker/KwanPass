@@ -17,7 +17,7 @@ export function clearLocalRiderSession(): void {
     const doomed: string[] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(PENDING_TOPUP_PREFIX)) doomed.push(key);
+      if (key && (key.startsWith(PENDING_TOPUP_PREFIX) || key.startsWith(`${ONBOARDING_KEY}:`))) doomed.push(key);
     }
     for (const key of doomed) localStorage.removeItem(key);
   } catch {

@@ -1,7 +1,12 @@
 import { Component, useEffect, useId, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 
-/** R5-7: camera failures must not crash the page. */
-class CameraBoundary extends Component<{ children: ReactNode; onError: (message: string) => void }, { failed: boolean }> {
+const NO_CAMERA = "No camera found. Type the card number instead.";
+
+/** Keeps a camera crash inside the scanner so the page ErrorBoundary never paints. */
+class ScannerBoundary extends Component<
+  { children: ReactNode; onError: (message: string) => void },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError(): { failed: boolean } {
@@ -9,7 +14,7 @@ class CameraBoundary extends Component<{ children: ReactNode; onError: (message:
   }
 
   componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    this.props.onError("No camera found. Type the card number instead.");
+    this.props.onError(NO_CAMERA);
   }
 
   render(): ReactNode {
@@ -18,9 +23,19 @@ class CameraBoundary extends Component<{ children: ReactNode; onError: (message:
   }
 }
 
-export function Scanner({ onResult, variant = "secondary" }: { onResult: (value: string) => void; variant?: "primary" | "secondary" }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function ScannerInner({
+  onResult,
+  variant,
+  open,
+  setOpen,
+  setError,
+}: {
+  onResult: (value: string) => void;
+  variant: "primary" | "secondary";
+  open: boolean;
+  setOpen: (value: boolean | ((current: boolean) => boolean)) => void;
+  setError: (value: string | null) => void;
+}) {
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
   const regionId = `qr-region-${useId().replace(/:/g, "")}`;
@@ -38,14 +53,14 @@ export function Scanner({ onResult, variant = "secondary" }: { onResult: (value:
       void (async () => {
         try {
           if (!navigator.mediaDevices?.getUserMedia) {
-            fail("No camera found. Type the card number instead.");
+            fail(NO_CAMERA);
             return;
           }
           const { Html5Qrcode } = await import("html5-qrcode");
           if (handle.stopped) return;
           const host = document.getElementById(regionId);
           if (!host) {
-            fail("No camera found. Type the card number instead.");
+            fail(NO_CAMERA);
             return;
           }
           const scanner = new Html5Qrcode(regionId, false);
@@ -64,7 +79,7 @@ export function Scanner({ onResult, variant = "secondary" }: { onResult: (value:
           );
           if (handle.stopped) scanner.stop().catch(() => undefined);
         } catch {
-          fail("No camera found. Type the card number instead.");
+          fail(NO_CAMERA);
         }
       })();
     }, 0);
@@ -73,16 +88,50 @@ export function Scanner({ onResult, variant = "secondary" }: { onResult: (value:
       window.clearTimeout(boot);
       handle.scanner?.stop().catch(() => undefined);
     };
-  }, [open, regionId]);
+  }, [open, regionId, setError, setOpen]);
+
+  return (
+    <>
+      <button
+        className={variant === "primary" ? "button xl wide" : "button secondary wide"}
+        type="button"
+        onClick={() => {
+          setError(null);
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          if (!navigator.mediaDevices?.getUserMedia) {
+            setError(NO_CAMERA);
+            return;
+          }
+          setOpen(true);
+        }}
+      >
+        {open ? "Close camera" : "Scan card QR"}
+      </button>
+      {open ? <div id={regionId} /> : null}
+    </>
+  );
+}
+
+export function Scanner({ onResult, variant = "secondary" }: { onResult: (value: string) => void; variant?: "primary" | "secondary" }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [gate, setGate] = useState(0);
 
   return (
     <div className="stack">
-      <button className={variant === "primary" ? "button xl wide" : "button secondary wide"} type="button" onClick={() => { setError(null); setOpen((value) => !value); }}>
-        {open ? "Close camera" : "Scan card QR"}
-      </button>
-      <CameraBoundary onError={(message) => { setError(message); setOpen(false); }}>
-        {open ? <div id={regionId} /> : null}
-      </CameraBoundary>
+      <ScannerBoundary
+        key={gate}
+        onError={(message) => {
+          setError(message);
+          setOpen(false);
+          setGate((value) => value + 1);
+        }}
+      >
+        <ScannerInner onResult={onResult} variant={variant} open={open} setOpen={setOpen} setError={setError} />
+      </ScannerBoundary>
       {error ? <p className="banner bad" role="alert">{error}</p> : null}
     </div>
   );

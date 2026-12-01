@@ -15,7 +15,7 @@ export const PAGE_CSS = String.raw`
 --font:"Archivo Variable","Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 var(--font);-webkit-font-smoothing:antialiased;min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 var(--font);-webkit-font-smoothing:antialiased;min-height:100%;overflow:auto}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 svg.i{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -24,21 +24,21 @@ svg.i{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .skip{position:absolute;left:12px;top:8px;z-index:9;transform:translateY(-160%);background:var(--kente);color:var(--ink);padding:8px 16px;border-radius:var(--r-sm);font-weight:800;text-decoration:none}
 .skip:focus{transform:none}
-.weave{height:8px;background:var(--weave)}
-main{max-width:440px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom,0px))}
-@media (min-width:600px){body{padding:32px 0}.shell{max-width:440px;margin:0 auto;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-2);background:var(--bg);border:1px solid var(--line)}}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
+.weave{height:6px;background:var(--weave)}
+main{max-width:440px;margin:0 auto;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px))}
+@media (min-width:600px){body{padding:16px 0}.shell{max-width:440px;margin:0 auto;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-2);background:var(--bg);border:1px solid var(--line)}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 10px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em;font-size:1.125rem}
 .brand svg{width:32px;height:32px;border-radius:9px}
 .badge{display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid #e7cf7a;border-radius:999px;padding:4px 12px 4px 10px;font-size:.8125rem;font-weight:700;line-height:1.3}
-.pass{position:relative;overflow:hidden;background:var(--forest-deep);color:#fbf6e6;border-radius:var(--r-lg);padding:20px 20px 28px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 18px 40px -16px rgba(13,59,42,.55)}
-.pass::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--weave)}
+.pass{position:relative;overflow:hidden;background:var(--forest-deep);color:#fbf6e6;border-radius:var(--r-lg);padding:16px 18px 22px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 18px 40px -16px rgba(13,59,42,.55)}
+.pass::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--weave)}
 .pass .eyebrow{display:flex;align-items:center;gap:8px;margin:0;font-size:.8125rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#cfe3d8}
-.pass h1{margin:6px 0 2px;font-size:1.875rem;line-height:1.15;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.pass h1 span{display:block;font-size:.9375rem;font-weight:600;letter-spacing:0;color:#cfe3d8}
-.pass p.sub{margin:6px 0 0;font-size:.9375rem;color:#e7efe9}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;margin-top:16px;box-shadow:var(--shadow-2)}
-fieldset{border:0;margin:0 0 20px;padding:0;min-width:0}
+.pass h1{margin:4px 0 2px;font-size:1.625rem;line-height:1.15;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pass h1 span{display:block;font-size:.875rem;font-weight:600;letter-spacing:0;color:#cfe3d8}
+.pass p.sub{margin:4px 0 0;font-size:.875rem;color:#e7efe9}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;margin-top:12px;box-shadow:var(--shadow-2)}
+fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
 legend,.lbl{display:block;padding:0;margin:0 0 8px;font-weight:700;font-size:.9375rem}
 .opt{font-weight:500;color:var(--muted)}
 .amt-fixed{margin:0;padding:14px 16px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--card);font-size:1rem;line-height:1.45}

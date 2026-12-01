@@ -35,10 +35,24 @@ import { PendingTx } from "./StatePanel";
 import { useTopUp } from "../useTopUp";
 
 const amounts = ["10", "20", "50", "100"];
+const TOPUP_GHS_KEY = "kwanpass.topup.ghs";
+
+function initialTopUpGhs(params: URLSearchParams): string {
+  const fromUrl = params.get("amount");
+  if (fromUrl && amounts.includes(fromUrl)) return fromUrl;
+  try {
+    const saved = sessionStorage.getItem(TOPUP_GHS_KEY);
+    if (saved && amounts.includes(saved)) return saved;
+  } catch {
+    // Private mode.
+  }
+  return "50";
+}
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [card, setCard] = useState<bigint | null>(() => {
     try {
       const text = readDemoCard() || localStorage.getItem("kwanpass.wallet.card") || "";
@@ -63,7 +77,7 @@ export function CommuterPage() {
   const [pulse, setPulse] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
   const [qr, setQr] = useState("");
-  const [ghs, setGhs] = useState("50");
+  const [ghs, setGhs] = useState(() => initialTopUpGhs(params));
   const [message, setMessage] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
@@ -251,7 +265,6 @@ export function CommuterPage() {
     [history, past],
   );
   const tripsView = useLocation().pathname.endsWith("/trips");
-  const [params] = useSearchParams();
   const tier = parseCardTier(params.get("tier"));
   const holder = loadOnboarding().holder?.trim() || "KwanPass rider";
   const gate = card === null ? null : requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
@@ -324,12 +337,12 @@ export function CommuterPage() {
               This card is frozen. Taps are refused. An operator can unblock it from Operate.
             </p>
           ) : null}
-          {balance !== null && balance < ECONOMICS.busFare ? (
+          {!blocked && balance !== null && balance < ECONOMICS.busFare ? (
             <p className="banner bad low-balance" role="alert" data-testid="low-balance">
               <span className="toast-mark" aria-hidden="true">!</span>
               <span>Not enough for a bus fare ({formatMoney(ECONOMICS.busFare)}). <a href="#top-up">Top up to ride.</a></span>
             </p>
-          ) : balance !== null && balance < ECONOMICS.trainFare * 2n ? (
+          ) : !blocked && balance !== null && balance < ECONOMICS.trainFare * 2n ? (
             <p className="banner warn low-balance" role="status" data-testid="low-balance">
               <span className="toast-mark" aria-hidden="true">i</span>
               <span>Balance is low: about {(balance / ECONOMICS.busFare).toString()} bus {balance / ECONOMICS.busFare === 1n ? "ride" : "rides"} left. <a href="#top-up">Top up</a></span>
@@ -358,7 +371,20 @@ export function CommuterPage() {
             )}
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
-                <button key={amount} className="button secondary" type="button" aria-pressed={ghs === amount} onClick={() => setGhs(amount)}>
+                <button
+                  key={amount}
+                  className="button secondary"
+                  type="button"
+                  aria-pressed={ghs === amount}
+                  onClick={() => {
+                    setGhs(amount);
+                    try {
+                      sessionStorage.setItem(TOPUP_GHS_KEY, amount);
+                    } catch {
+                      // Private mode.
+                    }
+                  }}
+                >
                   <span>{amount}</span>
                   <small>GHS</small>
                 </button>

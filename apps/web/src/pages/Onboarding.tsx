@@ -53,14 +53,23 @@ function roleFromQuery(value: string | null): AccountRole | undefined {
  * First run. One passkey for both roles. A rider gets a card and adds money.
  * A driver records the taxi, submits the identity check, and sets this phone up as the meter.
  */
-export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: AccountRole; onAdvanced?: () => void }) {
+export function OnboardingPage({
+  initialRole,
+  onAdvanced,
+  accountWallet,
+}: {
+  initialRole?: AccountRole;
+  onAdvanced?: () => void;
+  /** When set, load only this passkey's setup so another account cannot inherit the name. */
+  accountWallet?: string | null;
+}) {
   const { clients, error: configError } = useClients();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const change = params.get("change") === "1";
   const intent = params.get("intent");
   const [state, setState] = useState<Onboarding>(() => {
-    const loaded = loadOnboarding();
+    const loaded = accountWallet ? loadOnboarding(accountWallet) : loadOnboarding();
     if (change) return loaded;
     // R5-7: /driver/* and ?role=driver must switch into the driver flow even if this phone was a rider.
     const requested = initialRole ?? roleFromQuery(params.get("role"));
@@ -123,19 +132,37 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
   }, [state.role, state.identitySubmitted, driverCheck.status]);
 
   useEffect(() => {
-    if (!clients || state.wallet || !ready) return;
+    if (!clients || !ready) return;
     let cancelled = false;
     void import("../passkey")
       .then(({ restorePasskeyWallet }) => restorePasskeyWallet(clients))
       .then((wallet) => {
         if (cancelled || !wallet) return;
-        update({ wallet });
+        if (state.wallet === wallet) return;
+        const saved = loadOnboarding(wallet);
+        if (saved.wallet === wallet && (saved.driver || saved.holder || saved.meterReady || saved.card)) {
+          setState(saved);
+          saveOnboarding(saved);
+          onAdvanced?.();
+          return;
+        }
+        // New or different passkey: keep the role, clear the previous person's details.
+        const next: Onboarding = {
+          role: state.role ?? (driving ? "driver" : undefined),
+          wallet,
+        };
+        setState(next);
+        saveOnboarding(next);
+        setName("");
+        setPhone("");
+        setDriverForm({ fullName: "", phone: "", momo: "", vehicle: "", permit: "" });
+        onAdvanced?.();
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [clients, ready, state.wallet]);
+  }, [clients, ready, state.wallet, state.role, driving]);
 
   useEffect(() => {
     if (lastStep.current !== null && lastStep.current !== step) headingRef.current?.focus();
@@ -662,7 +689,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
           </section>
         ) : null}
 
-        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
+        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Passkey setup was cancelled") || bad.includes("Nothing was charged") ? "Passkey cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
   );

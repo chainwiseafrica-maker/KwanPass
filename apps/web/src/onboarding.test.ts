@@ -98,4 +98,13 @@ describe("onboarding storage", () => {
     expect(stepFor(loadOnboarding())).toBe("done");
     expect(driverDone(loadOnboarding())).toBe(true);
   });
+
+  it("keeps driver setup per signed-in wallet so another passkey does not inherit the name", () => {
+    saveOnboarding({ role: "driver", wallet: "CESI", holder: "Esi Fresh", driver: { ...driver, fullName: "Esi Fresh" }, identitySubmitted: true, meterReady: true });
+    expect(driverDone(loadOnboarding("CESI"))).toBe(true);
+    expect(loadOnboarding("CESI").holder).toBe("Esi Fresh");
+    expect(loadOnboarding("CNEW")).toEqual({ wallet: "CNEW" });
+    expect(driverDone(loadOnboarding("CNEW"))).toBe(false);
+  });
 });
+
