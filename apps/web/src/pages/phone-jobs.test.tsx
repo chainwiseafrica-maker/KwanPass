@@ -27,9 +27,9 @@ describe("phone jobs", () => {
     expect(page).toContain("data-testid=\"tap-submit\"");
     expect(page).toContain("enrol-slot");
     expect(page).not.toContain("demo");
-    expect(page).not.toContain("Set up this phone");
+    expect(page).not.toContain("Hand this key to an operator");
     const setup = html(<ValidatorPage />, "/validator/setup");
-    expect(setup).toContain("Set up this phone");
+    expect(setup).toContain("Phone setup");
     expect(setup).not.toContain("Charge tap");
   });
 

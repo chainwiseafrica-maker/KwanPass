@@ -1,5 +1,7 @@
 # KwanPass: 4-day build plan to Dec 1 (Stellar Buildathon 2026, Ghana)
 
+> Schedule snapshot from 28 Nov 2026. Keep §5 cut-lines and §7 checklist. §6 below matches the code after the removed entry points. The full original text is in `docs/archive/PLAN-2026-11-28.md`.
+
 Written 28 Nov 2026, 00:20 Africa/Accra (GMT). Owner: dr-winner. Working copy: `/workspace/kwanpass`, branch `feat/v2-real-stack`, which is local and has **not** been pushed.
 
 Inputs: the existing repo `dr-winner/KwanPass` (fork of `chainwiseafrica-maker/KwanPass`, `main` at `8303419`), the live site https://kwanpass-web-rpq9.onrender.com, the repo's own `docs/AUDIT-2026-11.md`, and Maxwell Afriyie Sarfo's *Build Guide: SikaTrail & KwanPass on Stellar* (Parts 1–2, 4, 5).
@@ -30,8 +32,8 @@ Directive: everything should actually work on Stellar Testnet, with nothing fake
 | Contract tests | 38 pass (fare 20, settlement 11, taxi 7) | re-run on the box tonight |
 | TS bindings (Step 7) | Generated | `packages/kwanpass-clients/generated/*` |
 | PWA: commuter / validator / driver / ops (Steps 22–24) | Real UI, reads chain | Vite + React 19, routes `/commuter /validator /driver /ops`, offline outbox in IndexedDB |
-| Top-up API (Step 21) | Partial | `services/api`: HMAC webhooks, idempotency keys, SQLite ledger. **The "MoMo/card" step is its own `/sandbox` page, not a PSP**, which then calls the real `top_up` |
-| SEP-24 client | Code exists, switched off | `services/api/src/sep24.ts`; live health reports `sep24:false` |
+| Top-up API (Step 21) | Replaced | `services/gateway` pool watcher + `top_up_ref`; SEP-24 deposit via `services/anchor` and Paystack test mode |
+| SEP-24 client | Live on qns7 | `services/anchor` with Paystack test mode; gateway health reports `sep24:true` |
 | Hosting | Render (web, API, signer) | `render.yaml` |
 | Security posture | Good basics | CSP, HSTS, CORS allow-list, admin routes return 403, no keys in the bundle (verified, see §1.4) |
 
@@ -162,7 +164,7 @@ If you're solo, run W1 → W3 → W2 (Paystack only) → W4, and use the cut-lin
 | Time | W1 Chain | W2 Payments | W3 Field | W4 Rider/Ops/Pitch |
 |---|---|---|---|---|
 | 08–10 | Review and merge `feat/v2-real-stack` into a PR (owner approves). Bump SDK to 30.0.0 | **Sign up:** Paystack (test keys), MTN MoMo developer (Collections + Disbursements keys), generate the Channels testnet key | Buy or locate NFC stickers (NTAG215/424) + 1 Android phone with Chrome | Smart Account Kit spike: create a wallet on a phone through `/api/relay` |
-| 10–14 | Redeploy **canonical v2** with the owner's identities (`testnet-setup.sh`), re-run `demo-onchain.sh`, update README/TESTNET ids | `docker compose` Anchor Platform quick-run on a VM or laptop; add KGHS to `assets.yaml` and the toml; Stellar Demo Wallet SEP-24 deposit works with the reference server | Web NFC read/write PoC (`NDEFReader.scan()` / `write()`), format `kp1:<card>:<hmac>` | `/api/relay` proxy in `services/api` (Channels client, allow-listed contract + function names, rate limit) |
+| 10–14 | Redeploy **canonical v2** with the owner's identities (`testnet-setup.sh`), re-run `demo-onchain.sh`, update README/TESTNET ids | `docker compose` Anchor Platform quick-run on a VM or laptop; add KGHS to `assets.yaml` and the toml; Stellar Demo Wallet SEP-24 deposit works with the reference server | Web NFC read/write PoC (`NDEFReader.scan()` / `write()`), format `kp1:<card>:<hmac>` | `/api/relay` proxy in `services/gateway` (Channels client, allow-listed contract + function names, rate limit) |
 | 14–19 | Regenerate bindings; event indexer service (getEvents → SQLite, UTC-day totals) | Replace the reference server with the KwanPass business server: SEP-24 interactive page → Paystack charge → webhook → mark the anchor tx complete → KGHS to pool with memo | Device key: generate in the browser, register via ops admin (`register_validator`), sign auth entries, submit via relay | Fix audit P1s #3, #5, #6 |
 | **EOD gate** | v2 canonical live | Anchor issues KGHS on a Paystack test payment | NFC tap reads card id on a phone | Passkey wallet created on testnet |
 
@@ -196,33 +198,33 @@ If you're solo, run W1 → W3 → W2 (Paystack only) → W4, and use the cut-lin
 
 ---
 
-## 6. Key interfaces (v2, as implemented on `feat/v2-real-stack`)
+## 6. Key interfaces (current)
+
+The removed FareEngine entry points are gone. Callers use `top_up_ref`, `tap_seq`, and `tap_batch`. Original §6 text: `docs/archive/PLAN-2026-11-28.md`.
 
 ```rust
-// FareEngine (existing + new)
-fn top_up(admin_or_relayer: Address, card: u64, amount: i128);                       // existing
-fn top_up_ref(payer: Address, card: u64, amount: i128, payment_ref: BytesN<32>) -> bool; // NEW, idempotent
-fn tap(validator: Address, card: u64, mode: u32, km: u32) -> i128;                    // existing
-fn tap_seq(validator: Address, card: u64, mode: u32, km: u32, client_seq: u64) -> TapResult; // NEW
-fn tap_batch(validator: Address, taps: Vec<TapItem>) -> Vec<TapResult>;               // existing
-fn bind_card(admin: Address, card: u64, owner: Address);                              // NEW
-fn owner_of(card: u64) -> Option<Address>;                                            // NEW
-fn owner_block_card(owner: Address, card: u64);                                       // NEW (only admin unblocks)
-fn owner_withdraw(owner: Address, card: u64, to: Address, amount: i128);              // NEW (works on blocked cards)
-fn upgrade(admin: Address, new_wasm_hash: BytesN<32>);                                // NEW
-fn debit_for_taxi(caller_contract: Address, card: u64, amount: i128);                 // existing, TaxiTariff only
-// TaxiTariff: quote, get_tariff, set_tariff, set_operator, pay_trip, + upgrade (NEW)
-// Settlement: set_split, settle_instant, record_operator_accrual, withdraw, withdraw_amount, pending, + upgrade (NEW)
+// FareEngine
+fn top_up_ref(payer: Address, card: u64, amount: i128, payment_ref: BytesN<32>) -> bool;
+fn tap_seq(validator: Address, card: u64, mode: u32, km: u32, client_seq: u64) -> TapResult;
+fn tap_batch(validator: Address, taps: Vec<TapItem>) -> Vec<TapResult>; // stops at 37
+fn bind_card(admin: Address, card: u64, owner: Address);
+fn owner_of(card: u64) -> Option<Address>;
+fn owner_block_card(owner: Address, card: u64);
+fn owner_withdraw(owner: Address, card: u64, to: Address, amount: i128);
+fn owner_set_recovery(owner: Address, card: u64, recovery: Address);
+fn ops_refund(ops_or_admin: Address, card: u64);
+fn upgrade(admin: Address, new_wasm_hash: BytesN<32>); // admin-only
+fn debit_for_taxi(caller_contract: Address, card: u64, amount: i128); // TaxiTariff only
+// TaxiTariff: quote, pay_trip, authorize_tap / bind_tap grant, + upgrade (admin-only)
+// Settlement: set_split, settle_instant, record_operator_accrual, withdraw, withdraw_amount, pending, + upgrade
 ```
 
-Data keys added: `Owner(card)`, `PayRef(BytesN<32>)`. Error added: `NotOwner = 12`. Events added: `CardBound`, `CardWithdraw`.
-
-Repo layout (existing; additions marked +):
+Repo layout:
 ```
-contracts/{fare_engine,taxi_tariff,settlement}   apps/web (PWA: commuter, validator, driver, ops)
-packages/kwanpass-clients                        services/api (+ relay.ts, + paystack.ts, + watcher.ts, + indexer.ts)
-+ services/anchor (Anchor Platform config: assets.yaml, stellar.toml, docker-compose override, business server)
-scripts/ (testnet-setup, demo-onchain, refill, bump-ttl)   docs/ (+ STAGING-V2.md, + this PLAN.md)
+contracts/{fare_engine,taxi_tariff,settlement}   apps/web (passkey PWA)
+packages/kwanpass-clients                        services/gateway (relay, issue, watcher)
+services/anchor (SEP-24 + Paystack test mode)
+scripts/ (testnet-setup, demo-onchain, refill, bump-ttl)   docs/
 ```
 
 ---

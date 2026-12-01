@@ -130,13 +130,13 @@ export function WalletPage() {
   const mine = Boolean(wallet && state?.owner === wallet);
 
   return (
-    <Shell role="Wallet" title="Your KwanPass wallet" lede="A passkey signs you in. The wallet owns the card. The card is what you tap. KwanPass covers the Testnet fee.">
+    <Shell role="Wallet" title="Your KwanPass wallet" lede="Signs you in and owns the card. Not for tapping or top-up.">
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
       {clients && !ready ? <Banner kind="warn">A passkey needs the KwanPass service. This network config does not have one.</Banner> : null}
 
       <section className="panel stack" aria-labelledby="wallet-title">
         <h2 id="wallet-title">Passkey</h2>
-        <p className="hint">This signs you in on this phone. It is not the card.</p>
+        <p className="hint">This signs you in on this phone and proves you own the card. It is not the number you tap.</p>
         {wallet ? (
           <>
             <p data-testid="wallet-address">
@@ -167,7 +167,13 @@ export function WalletPage() {
 
       <section className="panel stack" aria-labelledby="card-title">
         <h2 id="card-title">Card</h2>
-        <p className="hint">This is the number you tap. It is not the passkey. Add money from the card page.</p>
+        <p className="hint">This is the number you tap. Balance and top-up live on the card page.</p>
+        {card === null ? (
+          <section className="stack empty empty-next" data-testid="wallet-no-card">
+            <p>No card linked on this phone yet. Get a card first, then come back to link it to this passkey.</p>
+            <Link className="button secondary wide" to="/start">Get your card</Link>
+          </section>
+        ) : null}
         <label>
           Card number
           <input inputMode="numeric" value={cardText} onChange={(e) => setCardText(e.target.value.trim())} data-testid="wallet-card" />
@@ -255,8 +261,8 @@ export function WalletPage() {
         ) : null}
       </section>
 
-      <p className="hint">Add money on your card. That is the only top-up.</p>
-      <Link className={wallet && !(card !== null && !mine) ? "button wide" : "button secondary wide"} to="/card#top-up">Top up your card</Link>
+      <p className="hint">Top-up and tap stay on the card page. This page is for ownership, freeze, and recovery.</p>
+      <Link className={wallet && !(card !== null && !mine) ? "button wide" : "button secondary wide"} to="/card#top-up">Open your card</Link>
 
       {note ? (
         <Banner kind={note.kind}>

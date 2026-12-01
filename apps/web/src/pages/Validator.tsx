@@ -506,14 +506,18 @@ export function ValidatorPage() {
 
   const chargeReady = presented && !busy && !(needsRegistration && !effectiveOffline);
   const fareNow = mode === 1 ? busFare : trainFare;
+  const enrolOpen = Boolean(devStatus?.enrolmentOpen);
+  const enrolClosed = needsRegistration && !enrolOpen;
 
   return (
     <Shell
       crumbs={false}
       role="Validator"
-      title={setup ? "Set up this phone" : mode === 1 ? "Bus tap" : "Train tap"}
+      title={setup ? "Phone setup" : mode === 1 ? "Bus tap" : "Train tap"}
       lede={setup
-        ? "Register this phone once. After that it can charge bus and train fares."
+        ? (enrolOpen
+          ? "Enrol this phone once so it can sign bus and train taps."
+          : "Public enrol is closed on this deployment. An operator must add this phone key.")
         : "Charge a bus or train fare. If the signal drops, this phone holds the tap until the network is back."}
       actions={
         <button className="icon-button" type="button" aria-pressed={sound} aria-label={sound ? "Turn tap sound off" : "Turn tap sound on"} onClick={toggleSound}>
@@ -532,15 +536,17 @@ export function ValidatorPage() {
         </div>
         {setup ? (
           <section className="panel stack" aria-labelledby="reg-title" data-testid="register-panel">
-            <h2 id="reg-title">Set up this phone</h2>
+            <h2 id="reg-title">{enrolOpen ? "Enrol this phone" : "Hand this key to an operator"}</h2>
             <p>
               {!devStatus
                 ? "Checking whether this phone can charge taps."
                 : devStatus.registered && !devStatus.active
                   ? "An operator switched this phone off. Ask them to turn it back on from Cards."
-                  : devStatus.registered
-                    ? "This phone is registered, but it is not ready to sign taps yet."
-                    : "Register this phone once. After that it can charge taps."}
+                  : devStatus.ready
+                    ? "This phone is enrolled and can charge taps."
+                    : enrolOpen
+                      ? "One enrol on Testnet. After that, Charge tap works on the bus screen."
+                      : "Copying the key is not enrol. Charge tap stays off until an operator registers this address."}
             </p>
             <p className="hint">
               Phone key{" "}
@@ -548,21 +554,21 @@ export function ValidatorPage() {
             </p>
             {devStatus?.enrolmentOpen && !(devStatus.registered && !devStatus.active) ? (
               <button className="button xl wide" type="button" data-testid="register-phone" disabled={enrolBusy} onClick={() => void registerPhone()}>
-                {enrolBusy ? "Registering this phone…" : "Register this phone"}
+                {enrolBusy ? "Enrolling this phone…" : "Enrol this phone"}
               </button>
             ) : (
               <button
-                className="button secondary wide"
+                className="button xl wide"
                 type="button"
                 data-testid="copy-device"
                 onClick={() => {
                   if (device) void navigator.clipboard?.writeText(device.address).then(() => setCopied(true)).catch(() => undefined);
                 }}
               >
-                {copied ? "Copied. Send it to an operator" : "Copy the phone key for an operator"}
+                {copied ? "Copied — send that key to an operator" : "Copy the phone key"}
               </button>
             )}
-            {enrolBusy ? <p className="banner ok" role="status">Registering on Stellar Testnet. This takes about 10 seconds.</p> : null}
+            {enrolBusy ? <p className="banner ok" role="status">Enrolling on Stellar Testnet. This takes about 10 seconds.</p> : null}
             {enrolError ? <p className="banner bad" role="alert">{enrolError}</p> : null}
             <Link className="button secondary wide" to="/validator">Back to the tap screen</Link>
           </section>
@@ -572,7 +578,14 @@ export function ValidatorPage() {
               {devStatus === null ? (
                 <span className="skeleton-line" />
               ) : needsRegistration ? (
-                <Link className="button wide" to="/validator/setup">Register this phone</Link>
+                enrolOpen ? (
+                  <Link className="button wide" to="/validator/setup" data-testid="open-enrol">Enrol this phone</Link>
+                ) : (
+                  <Banner kind="warn">
+                    This phone is not enrolled, and public enrol is closed.{" "}
+                    <Link to="/validator/setup">Copy the phone key</Link> and send it to an operator.
+                  </Banner>
+                )
               ) : (
                 <span className="hint">This phone can charge.</span>
               )}
@@ -615,7 +628,9 @@ export function ValidatorPage() {
             <div className="action-bar">
               <p className="charge-note" id="charge-note">
                 {needsRegistration && !effectiveOffline
-                  ? "Register this phone once before charging."
+                  ? (enrolClosed
+                    ? "Charge tap stays off until an operator enrols this phone."
+                    : "Enrol this phone once before charging.")
                   : presented
                     ? `Ready to charge ${formatMoney(fareNow)}.`
                     : "Tap the card, scan its code, or use the card on this phone."}
