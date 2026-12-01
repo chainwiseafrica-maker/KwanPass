@@ -7,7 +7,8 @@ on:
 
 jobs:
   contracts:
-    runs-on: ubuntu-latest
+    # Pin: ubuntu-latest moved to 26.04; keep CI on a known LTS.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -40,7 +41,7 @@ jobs:
           PY
 
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -60,7 +61,8 @@ jobs:
         run: pnpm check
 
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 has no ubuntu26.04 deps; ubuntu-latest broke Chromium install.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
