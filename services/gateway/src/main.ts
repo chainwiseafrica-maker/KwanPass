@@ -147,10 +147,13 @@ async function main(): Promise<void> {
     enableDemoOps: env.ENABLE_DEMO_OPS === "1",
     demoOpsPassphrase: env.DEMO_OPS_PASSPHRASE || undefined,
     adminPublic: env.ADMIN_PUBLIC || (env.ADMIN_SECRET ? Keypair.fromSecret(env.ADMIN_SECRET).publicKey() : undefined),
-    ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)
+    // Enrol when DEMO_VALIDATOR_ENROL=1, or when Testnet demo ops is on (starter env cap).
+    ...((env.DEMO_VALIDATOR_ENROL === "1" || env.ENABLE_DEMO_OPS === "1")
+      && (env.DEMO_OPERATOR || env.OPERATOR)
+      && (env.FUNDER_SECRET || env.POOL_SECRET)
       ? {
           enrolmentEnabled: true,
-          demoOperator: env.DEMO_OPERATOR,
+          demoOperator: env.DEMO_OPERATOR || env.OPERATOR!,
           accounts: rpcAccountBootstrap({ rpcUrl, networkPassphrase, funderSecret: (env.FUNDER_SECRET || env.POOL_SECRET)!, startingXlm: env.DEVICE_START_XLM ?? "2" }),
           enrolPerHour: Number(env.ENROL_PER_HOUR ?? 10),
           enrolPerDay: Number(env.ENROL_PER_DAY ?? 200),

@@ -67,6 +67,8 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
+Orca Batch 4 live verify (1 Dec 2026): gateway starter env restored (20-var cap); ENABLE_DEMO_OPS also opens validator enrol so B4-4 can sync. Next: push, wait gateway, browser B4-1…B4-5.
+
 Orca Batch 4 (1 Dec 2026): KYC keyed to rider wallet (all cards inherit Checked); card issue/replace rate limit per wallet (≥10/hr) with plain-language wait; wallet card list stable + skeleton + newest-first; Synced N taps toast 5s. `pnpm check` green. Next: live browser verify B4-1…B4-5 on qns7 after Render redeploy.
 
 Retest corrections (1 Dec 2026): B2-6 UI was gated on an empty post-redeploy card ledger — Wallet now always shows switcher / Add another / Report lost and replace; card ledger persists in Postgres with KYC. Offline queue auto-resumes after reload (manual Send already worked). Landing sections under the hero added. Render gateway env set: `DEMO_OPS_PASSPHRASE`, `KYC_DATABASE_URL` (anchor Postgres). Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`).
