@@ -33,7 +33,7 @@ describe("role chrome", () => {
     expect(chromeFor("/staff")).toBe("public");
     const staff = html("/staff");
     expect(staff).toContain('href="/validator"');
-    expect(staff).toContain('href="/driver"');
+    expect(staff).toContain('href="/driver/meter"');
     expect(staff).toContain('href="/ops"');
     expect(staff).toContain("Validate");
     expect(staff).toContain("Drive");

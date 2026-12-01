@@ -51,6 +51,15 @@ function mapFor(scope: ErrorScope): Record<number, string> {
 export function explainError(error: unknown, scope: ErrorScope = "payment"): string {
   const raw = error instanceof Error ? error.message : String(error);
   if (/Error\(Auth, InvalidAction\)/.test(raw)) return "This phone's device account isn't set up on Stellar yet. Use Register this phone on the Validate page.";
+  if (/Error\(Auth,\s*ExistingValue\)/.test(raw) || /Tap could not be confirmed/.test(raw)) {
+    return "Tap could not be confirmed. Check the receipt or try again.";
+  }
+  if (/Failed to fetch|ERR_CONNECTION|network|ECONNRESET|timed out/i.test(raw) && scope === "fare") {
+    return "Tap could not be confirmed. Check the receipt or try again.";
+  }
+  if (/Account not found:\s*G[A-Z0-9]+/i.test(raw)) {
+    return "This phone is offline or the relay is unreachable. Queue the tap, or go online and try again.";
+  }
   for (const [name, human] of Object.entries(HUMAN)) {
     if (raw.includes(name)) return human;
   }

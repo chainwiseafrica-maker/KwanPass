@@ -291,7 +291,7 @@ services:
         value: geolocation=(self), microphone=(), camera=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://kwanpass-gateway-qns7.onrender.com https://kwanpass-anchor-biz-qns7.onrender.com https://*.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://testnet.mercurydata.app; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     envVars:
       - key: NODE_VERSION
         value: "22"

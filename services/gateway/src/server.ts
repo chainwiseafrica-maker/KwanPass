@@ -132,9 +132,12 @@ async function readJson(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
 
 const UPSTREAM_FIXED = "Upstream request failed.";
 const UPSTREAM_TOKEN = /Error\((Contract|Auth|Context), [#A-Za-z0-9]+\)/;
+const TAP_UNCONFIRMED = "Tap could not be confirmed. Check the receipt or try again.";
 
 /** Fixed 502 text, or only the first whitelisted host token from the upstream message. */
-function publicUpstreamMessage(raw: string): string {
+export function publicUpstreamMessage(raw: string): string {
+  // Auth ExistingValue is a retry/auth footprint clash — never print the raw host token to a cashier.
+  if (/Error\(Auth,\s*ExistingValue\)/.test(raw)) return TAP_UNCONFIRMED;
   return raw.match(UPSTREAM_TOKEN)?.[0] ?? UPSTREAM_FIXED;
 }
 

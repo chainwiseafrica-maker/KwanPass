@@ -34,7 +34,7 @@ import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 import { useTopUp } from "../useTopUp";
 
-const amounts = ["20", "50", "100"];
+const amounts = ["10", "20", "50", "100"];
 
 export function CommuterPage() {
   const { clients, error: configError } = useClients();
@@ -203,19 +203,22 @@ export function CommuterPage() {
   }, [topup.credit, clients, card]);
 
   useEffect(() => {
-    if (topup.error) setBad(topup.error);
+    if (topup.error) {
+      setBad(topup.error);
+      setMessage(null);
+    }
   }, [topup.error]);
 
   useEffect(() => {
-    if (!pending) {
+    if (!pending || topup.error) {
       return;
     }
     if (topup.stage === "crediting") {
-      setMessage("Payment received. Waiting for the watcher to confirm the card credit.");
+      setMessage("Paystack is done. Waiting for the watcher to confirm the card credit.");
     } else if (topup.stage === "anchor") {
-      setMessage("Payment received. The anchor is sending KGHS to the pool.");
+      setMessage("The anchor is sending KGHS to the pool.");
     }
-  }, [pending, topup.stage]);
+  }, [pending, topup.stage, topup.error]);
 
   async function topUp() {
     if (!clients || card === null) return;
@@ -417,7 +420,7 @@ export function CommuterPage() {
               </article>
             </SheetFrame>
           ) : null}
-          {!confirmed && message ? <Banner kind="ok">{message}</Banner> : null}
+          {!confirmed && message && !bad ? <Banner kind="ok">{message}</Banner> : null}
           {bad ? <Banner kind="bad">{bad}</Banner> : null}
           <RecentActivity trips={trips} ready={historyReady} />
         </div>

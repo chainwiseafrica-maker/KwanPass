@@ -10,6 +10,8 @@ describe("contract errors and daily spend", () => {
     expect(explainError("Error(Contract, #9)", "fare")).toMatch(/registered validator/);
     expect(explainError("Error(Contract, #10)", "fare")).toMatch(/switched off/);
     expect(explainError("Signed auth entry validation failed: HostError: Error(Auth, InvalidAction)", "fare")).toMatch(/device account/);
+    expect(explainError("Error(Auth, ExistingValue)", "fare")).toMatch(/could not be confirmed/);
+    expect(explainError(new Error("Failed to fetch"), "fare")).toMatch(/could not be confirmed/);
   });
 
   it("sums today's bus and train charges and leaves taxi out of the cap", () => {

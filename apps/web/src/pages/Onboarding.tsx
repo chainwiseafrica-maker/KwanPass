@@ -43,7 +43,7 @@ import { TestPaymentNote } from "./TestPayment";
 import { PendingTx, StatePanel } from "./StatePanel";
 import { MeterSetup } from "./MeterSetup";
 
-const AMOUNTS = ["20", "50", "100"];
+const AMOUNTS = ["10", "20", "50", "100"];
 
 function roleFromQuery(value: string | null): AccountRole | undefined {
   return value === "rider" || value === "driver" ? value : undefined;

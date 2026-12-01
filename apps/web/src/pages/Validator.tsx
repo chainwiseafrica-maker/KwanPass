@@ -72,6 +72,7 @@ interface Receipt {
   duplicate?: boolean;
   capped?: boolean;
   queued?: boolean;
+  settling?: boolean;
   ms?: number;
 }
 
@@ -189,8 +190,13 @@ export function ValidatorPage() {
   }, [useDevice, device, clients]);
 
   useEffect(() => {
+    // Latch Work offline when the browser reports offline. Cached shells can
+    // fire a spurious "online" while DevTools Offline is still on (KP-005).
     const on = () => setBrowserOnline(true);
-    const off = () => setBrowserOnline(false);
+    const off = () => {
+      setBrowserOnline(false);
+      setOfflineToggle(true);
+    };
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     return () => {
@@ -260,6 +266,25 @@ export function ValidatorPage() {
     setCardText(own);
     setPresented(true);
     setReceipt(null);
+  }
+
+  /** Type-number path: a digit card id becomes the presented card (does not overwrite with this phone's card). */
+  function presentTypedCard() {
+    const raw = cardText.trim();
+    if (!/^\d+$/.test(raw)) {
+      setPresented(false);
+      setReceipt({ ok: false, error: "Enter the card number using digits only." });
+      return;
+    }
+    try {
+      const card = parseCardId(raw);
+      setCardText(card.toString());
+      setPresented(true);
+      setReceipt(null);
+    } catch {
+      setPresented(false);
+      setReceipt({ ok: false, error: "That card number is not valid." });
+    }
   }
 
   function cardList(): bigint[] {
@@ -358,7 +383,7 @@ export function ValidatorPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      if (!presented) throw new Error("Tap the card, scan its code, or use the card on this phone. A typed number is not charged.");
+      if (!presented) throw new Error("Tap the card, scan its code, Use this number, or use the card on this phone.");
       const card = parseCardId(cardText);
       writeDemoCard(card.toString());
       const kilometres = Number(km);
@@ -369,16 +394,87 @@ export function ValidatorPage() {
       }
       if (useDevice) {
         if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this phone is still getting ready.");
-        const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
-        // Read the contract's own counter: the event index can lag a few seconds behind the ledger.
-        const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
-        setReceipt({
-          ok: true,
-          charged: sent.charged.toString(),
-          discounted: sent.discounted,
-          capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
-          txHash: sent.hash,
-        });
+        // KP-013: decide from the local snapshot first (<300 ms), then settle on Testnet.
+        const cached = snapshot?.cards[card.toString()];
+        if (cached) {
+          const started = performance.now();
+          const outcome = decideOfflineTap(snapshot!, card, mode, kilometres);
+          const ms = Math.max(0, Math.round(performance.now() - started));
+          if (!outcome.ok || !outcome.queued) {
+            setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
+            return;
+          }
+          setSnapshot(outcome.snapshot);
+          await saveSnapshot(outcome.snapshot);
+          const local: Receipt = {
+            ok: true,
+            charged: outcome.charged.toString(),
+            discounted: outcome.discounted,
+            capped: outcome.charged === 0n,
+            capRemaining: (outcome.snapshot.rules.dailyCap - outcome.snapshot.cards[card.toString()].spent).toString(),
+            ms,
+            settling: true,
+          };
+          setReceipt(local);
+          const before = await readBalance(clients, card).catch(() => null);
+          try {
+            const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
+            const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+            setReceipt({
+              ...local,
+              settling: false,
+              charged: sent.charged.toString(),
+              discounted: sent.discounted,
+              capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+              txHash: sent.hash,
+            });
+          } catch (error) {
+            const after = before === null ? null : await readBalance(clients, card).catch(() => null);
+            if (before !== null && after !== null && after < before) {
+              const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+              setReceipt({
+                ...local,
+                settling: false,
+                charged: (before - after).toString(),
+                capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+              });
+              return;
+            }
+            setReceipt({
+              ...local,
+              settling: false,
+              error: presentCapError(explainError(error, "fare")),
+            });
+          }
+          return;
+        }
+        const before = await readBalance(clients, card).catch(() => null);
+        try {
+          const sent = await deviceTap(clients, device, card, mode, kilometres, nextDeviceSeq());
+          // Read the contract's own counter: the event index can lag a few seconds behind the ledger.
+          const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+          setReceipt({
+            ok: true,
+            charged: sent.charged.toString(),
+            discounted: sent.discounted,
+            capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+            txHash: sent.hash,
+          });
+        } catch (error) {
+          // KP-004: a dropped relay can still land the debit. Recover from the balance drop.
+          const after = before === null ? null : await readBalance(clients, card).catch(() => null);
+          if (before !== null && after !== null && after < before) {
+            const [cfg, spentNow] = await Promise.all([readCfg(clients), readSpentToday(clients, card)]);
+            setReceipt({
+              ok: true,
+              charged: (before - after).toString(),
+              discounted: false,
+              capRemaining: (cfg.daily_cap > spentNow ? cfg.daily_cap - spentNow : 0n).toString(),
+            });
+            return;
+          }
+          throw error;
+        }
       } else if (clients && address) {
         const signer = walletSigner(address, TESTNET_PASSPHRASE);
         const begun = beginWalletTap(walletSeq.current, card);
@@ -610,8 +706,17 @@ export function ValidatorPage() {
               <>
                 <label>
                   Card number
-                  <input data-testid="card-manual" inputMode="numeric" value={cardText} onChange={(event) => { setCardText(event.target.value); setPresented(false); }} />
+                  <input
+                    data-testid="card-manual"
+                    inputMode="numeric"
+                    value={cardText}
+                    onChange={(event) => { setCardText(event.target.value); setPresented(false); }}
+                    onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); presentTypedCard(); } }}
+                  />
                 </label>
+                <button className="button wide" type="button" data-testid="present-typed-card" onClick={presentTypedCard}>
+                  Use this number
+                </button>
                 <button className="button secondary wide" type="button" data-testid="present-browser-card" onClick={presentBrowserCard}>
                   Use the card on this phone
                 </button>
@@ -633,7 +738,9 @@ export function ValidatorPage() {
                     : "Enrol this phone once before charging.")
                   : presented
                     ? `Ready to charge ${formatMoney(fareNow)}.`
-                    : "Tap the card, scan its code, or use the card on this phone."}
+                    : present === "type"
+                      ? "Type a card number, then Use this number."
+                      : "Tap the card, scan its code, or use the card on this phone."}
               </p>
               <button
                 className={`button xl wide charge-go${busy ? " is-sending" : ""}${chargeReady ? " is-ready" : " is-waiting"}`}
@@ -665,7 +772,7 @@ export function ValidatorPage() {
                   </svg>
                 ) : "!"}
               </div>
-              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Queued") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
+              <h2 id="receipt-title">{receipt.ok ? (receipt.queued ? (receipt.capped ? "Free ride queued" : "Queued") : receipt.duplicate ? "Already charged" : receipt.capped ? "Free ride" : receipt.settling || !receipt.txHash ? "Accepted on this phone" : "Fare charged") : isCapMessage(receipt.error) ? "Daily cap reached" : "Tap rejected"}</h2>
               {receipt.ok ? (
                 <p className="tap-fare" aria-hidden="true">{formatMoney(BigInt(receipt.charged ?? "0"))}</p>
               ) : null}
@@ -688,6 +795,8 @@ export function ValidatorPage() {
               ) : (
                 <Banner kind={isCapMessage(receipt.error) ? "warn" : "bad"}>{receipt.error}</Banner>
               )}
+              {receipt.settling ? <p className="hint" data-testid="settling-note">Accepted on this phone — settling on Testnet…</p> : null}
+              {receipt.ok && receipt.error && !receipt.settling ? <Banner kind="warn">{receipt.error}</Banner> : null}
               {receipt.queued ? <p className="hint">Held on this phone until the signal is back. The fare was priced here.</p> : null}
               {receipt.txHash ? <TxLink hash={receipt.txHash} /> : null}
             </article>

@@ -21,6 +21,8 @@ export interface AnchorServerDeps extends DepositDeps {
   explorerBase?: string;
   /** Checked before any money is requested from the rider. Unset = no check (tests). */
   canReceive?: (account: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Checked before Paystack/MoMo capture. Unset = no float check (unit tests without Horizon). */
+  floatReady?: (amount: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Badge label for the Stellar network, e.g. "Testnet". Leave unset on mainnet. */
   networkLabel?: string;
   /** Set only when a Paystack test key and the issuer seed are both configured. */
@@ -189,6 +191,10 @@ export function createAnchorServer(deps: AnchorServerDeps) {
       // Never charge before we know the KGHS can land: a refund on mobile money is slow and manual.
       const receivable = tx.destination_account ? await deps.canReceive(tx.destination_account) : { ok: false as const, reason: "This top-up has no destination account." };
       if (!receivable.ok) throw Object.assign(new Error(`${receivable.reason} Nothing was charged.`), { status: 409 });
+    }
+    if (deps.floatReady && (tx.status === "incomplete" || tx.status === "pending_user_transfer_start")) {
+      const float = await deps.floatReady(amount);
+      if (!float.ok) throw Object.assign(new Error(`${float.reason} Nothing was charged.`), { status: 409 });
     }
     if (tx.status === "incomplete") {
       await deps.platform.rpc("request_offchain_funds", {

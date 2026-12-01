@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kwanpass-web-rpq9.onrender.com/sitemap.xml
+Sitemap: https://kwanpass-web-stellar-qns7.onrender.com/sitemap.xml
