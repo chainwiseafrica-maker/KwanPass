@@ -119,6 +119,7 @@ export function WalletPage() {
     setCardText("");
     setState(null);
     setProof("");
+    setNote({ kind: "warn", text: "Waiting for your passkey…" });
     setWallet(await connectPasskeyWallet(clients));
   }
 
@@ -128,6 +129,7 @@ export function WalletPage() {
     setCardText("");
     setState(null);
     setProof("");
+    setNote({ kind: "warn", text: "Waiting for your passkey…" });
     const made = await createPasskeyWallet(clients, "KwanPass rider");
     setWallet(made.contractId);
     return { text: "Wallet created with your passkey.", hash: made.hash };
@@ -170,6 +172,11 @@ export function WalletPage() {
           rows.push({ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
         }
         setWalletCards(rows);
+        // B3-4: restore an owned card after sign-in without a reload.
+        if (!cardText) {
+          const first = rows.find((row) => row.status !== "replaced");
+          if (first) selectCard(first.card);
+        }
       })
       .catch(() => {
         if (stop) return;
@@ -259,10 +266,10 @@ export function WalletPage() {
           <>
             {!passkeySupported() ? <Banner kind="warn">This browser does not support passkeys.</Banner> : null}
             <button className="button xl wide" type="button" data-testid="create-wallet" disabled={!ready || busy !== null} onClick={() => void run("create", () => signInCreate())}>
-              {busy === "create" ? "Creating…" : "Create a passkey"}
+              {busy === "create" ? "Waiting for your passkey…" : "Create a passkey"}
             </button>
             <button className="button secondary wide" type="button" disabled={!ready || busy !== null} onClick={() => void run("connect", async () => { await signInExisting(); })}>
-              I already have a passkey
+              {busy === "connect" ? "Waiting for your passkey…" : "I already have a passkey"}
             </button>
           </>
         )}

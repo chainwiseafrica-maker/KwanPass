@@ -48,6 +48,29 @@ describe("operator pages", () => {
     expect(html).not.toContain("96dcc874");
   });
 
+  it("prints split totals that sum to the fares for a bus tap", () => {
+    const html = renderToStaticMarkup(
+      <SettlementBoard
+        feed={[
+          {
+            name: "tap",
+            amount: 50_000_000n,
+            mode: 1,
+            discounted: false,
+            card: 7_000_001n,
+            txHash: "a".repeat(64),
+            at: new Date().toISOString(),
+            kind: "tap",
+          } as never,
+        ]}
+      />,
+    );
+    expect(html).toContain('data-testid="split-totals"');
+    expect(html).toContain("GHS 4.88");
+    expect(html).toContain("GHS 0.05");
+    expect(html).toContain("GHS 0.07");
+  });
+
   it("keeps contract links on System", () => {
     const html = page("/ops/system");
     expect(html).toContain("Admin only.");

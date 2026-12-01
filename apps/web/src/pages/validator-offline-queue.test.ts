@@ -26,4 +26,11 @@ describe("validator browser-offline queue", () => {
     expect(src).toContain("pendingRows.length > 0");
     expect(src).toContain("void syncBatch()");
   });
+
+  it("auto-sends on the online event and every 10 seconds, and names balance and fare on Low balance", () => {
+    expect(src).toContain("10_000");
+    expect(src).toContain("window.setTimeout(() => void syncBatch(), 300)");
+    expect(src).toContain("Low balance:");
+    expect(src).toContain("on the card, fare");
+  });
 });

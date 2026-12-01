@@ -120,6 +120,7 @@ async function bootCardsRemote(): Promise<import("./cards.js").CardsRemotePersis
 async function main(): Promise<void> {
   const kyc = await bootKyc();
   const issuedCardsRemote = await bootCardsRemote();
+  const kycDurable = Boolean(env.KYC_DATABASE_URL || env.DATABASE_URL);
   let watcher: PoolWatcher | null = null;
   const gateway = createGateway({
     creditReceipt: (hash) => watcher?.receiptForPayment(hash) ?? null,
@@ -157,6 +158,7 @@ async function main(): Promise<void> {
       : {}),
     log,
     kyc,
+    kycDurable,
     kycSync: env.ANCHOR_BUSINESS_URL && env.CALLBACK_API_SECRET ? (input) => syncKyc(env.ANCHOR_BUSINESS_URL!, env.CALLBACK_API_SECRET!, input) : undefined,
   });
 

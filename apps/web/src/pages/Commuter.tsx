@@ -13,8 +13,8 @@ import {
   readSpentToday,
   type HistoryEntry,
 } from "@kwanpass/clients";
-import { GatewayError, gatewayEnabled } from "../gateway";
-import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
+import { GatewayError, gatewayEnabled, listWalletCards, type WalletCardRow } from "../gateway";
+import { DEMO_CARD_EVENT, readDemoCard, writeDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen, formatHero } from "../display";
 import { Modal, SheetFrame, WakeNotice, useWake, wakeMessage } from "../feedback";
@@ -34,6 +34,24 @@ import { KycStatus } from "../kyc-ui";
 import { TestPaymentNote } from "./TestPayment";
 import { PendingTx } from "./StatePanel";
 import { useTopUp } from "../useTopUp";
+
+const WALLET_CARD_KEY = "kwanpass.wallet.card";
+
+function storedCardText(): string {
+  try {
+    return readDemoCard() || localStorage.getItem(WALLET_CARD_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function parseStoredCard(text: string): bigint | null {
+  try {
+    return text ? parseCardId(text) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** B2-7b: chips come from the same per-top-up limit the server enforces. */
 const TOPUP_LIMIT = Number(KYC_DEMO_LIMITS.rider.topUpGhs);
@@ -57,14 +75,9 @@ export function CommuterPage() {
   const { clients, error: configError } = useClients();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [card, setCard] = useState<bigint | null>(() => {
-    try {
-      const text = readDemoCard() || localStorage.getItem("kwanpass.wallet.card") || "";
-      return text ? parseCardId(text) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [card, setCard] = useState<bigint | null>(() => parseStoredCard(storedCardText()));
+  const [walletCards, setWalletCards] = useState<WalletCardRow[]>([]);
+  const [walletCardsReady, setWalletCardsReady] = useState(false);
   const [nonce, setNonce] = useState("");
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -72,9 +85,7 @@ export function CommuterPage() {
   const [dailyCap, setDailyCap] = useState<bigint>(ECONOMICS.dailyCap);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [past, setPast] = useState<HistoryEntry[]>([]);
-  const [historyReady, setHistoryReady] = useState(() => {
-    try { return readDemoCard().trim() === ""; } catch { return true; }
-  });
+  const [historyReady, setHistoryReady] = useState(() => parseStoredCard(storedCardText()) === null);
   const [earlierLoading, setEarlierLoading] = useState(false);
   const tiltRef = useTilt();
   const [pressed, setPressed] = useState(false);
@@ -94,9 +105,27 @@ export function CommuterPage() {
   const txHash = topup.credit?.hash ?? null;
   const [passkeyWallet, setPasskeyWallet] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // B3-4: hold the metal face until balance (or error) lands, so a stale last-4 does not flash.
+  const faceReady = card === null || balance !== null || Boolean(balanceError);
   const balanceSlow = useWake(card !== null && balance === null && !balanceError);
   const showTopUpWait = pending && !confirmed;
   const paymentSlow = useWake(showTopUpWait, 2000);
+
+  function adoptCard(next: bigint) {
+    setCard(next);
+    setBalance(null);
+    setSpent(null);
+    setHistory([]);
+    setPast([]);
+    setHistoryReady(false);
+    const text = next.toString();
+    writeDemoCard(text);
+    try {
+      localStorage.setItem(WALLET_CARD_KEY, text);
+    } catch {
+      // Private mode.
+    }
+  }
 
   const payload = useMemo(() => (card !== null && nonce ? encodeCardChallenge(card, nonce) : ""), [card, nonce]);
 
@@ -118,12 +147,50 @@ export function CommuterPage() {
   useEffect(() => {
     if (!clients || !gatewayEnabled(clients) || !clients.config.smartAccount) {
       setPasskeyWallet(null);
+      setWalletCards([]);
+      setWalletCardsReady(true);
       return;
     }
     let cancelled = false;
     void restorePasskeyWallet(clients)
-      .then((id) => { if (!cancelled) setPasskeyWallet(id); })
-      .catch(() => { if (!cancelled) setPasskeyWallet(null); });
+      .then(async (id) => {
+        if (cancelled) return;
+        setPasskeyWallet(id);
+        if (!id) {
+          setWalletCards([]);
+          setWalletCardsReady(true);
+          return;
+        }
+        const seed = card?.toString() || storedCardText() || undefined;
+        try {
+          const res = await listWalletCards(clients, id, seed);
+          if (cancelled) return;
+          const rows = res.cards.slice();
+          if (seed && !rows.some((row) => row.card === seed)) {
+            rows.push({ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
+          }
+          setWalletCards(rows);
+          const match = rows.find((row) => row.status !== "replaced" && seed && row.card === seed);
+          const first = rows.find((row) => row.status !== "replaced");
+          const pick = match ?? first;
+          if (pick && (!card || pick.card !== card.toString())) adoptCard(parseCardId(pick.card));
+        } catch {
+          if (!cancelled) {
+            setWalletCards(seed
+              ? [{ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
+              : []);
+          }
+        } finally {
+          if (!cancelled) setWalletCardsReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPasskeyWallet(null);
+          setWalletCards([]);
+          setWalletCardsReady(true);
+        }
+      });
     return () => { cancelled = true; };
   }, [clients]);
 
@@ -191,11 +258,7 @@ export function CommuterPage() {
       const detail = (event as CustomEvent<string>).detail;
       if (!detail) return;
       try {
-        const parsed = parseCardId(detail);
-        setCard(parsed);
-        setBalance(null);
-        setSpent(null);
-        setHistoryReady(false);
+        adoptCard(parseCardId(detail));
       } catch {
         // The drawer keeps the typed value until it is a card number.
       }
@@ -301,8 +364,35 @@ export function CommuterPage() {
       {card !== null && !tripsView ? (
       <div className="card-desk">
         <div className="stack">
+          {passkeyWallet && walletCardsReady && walletCards.length > 0 ? (
+            <div className="stack" data-testid="card-switcher">
+              <p className="hint">Your cards</p>
+              <div className="row wrap">
+                {walletCards.map((row) => (
+                  <button
+                    key={row.card}
+                    type="button"
+                    className={`button ${card.toString() === row.card ? "" : "secondary"}`}
+                    aria-pressed={card.toString() === row.card}
+                    disabled={row.status === "replaced"}
+                    onClick={() => adoptCard(parseCardId(row.card))}
+                  >
+                    ···{row.card.slice(-4)}
+                    {row.status === "replaced" ? " (replaced)" : row.frozen_by ? " (frozen)" : ""}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">Add, replace, or unfreeze a card on <Link to="/wallet">Wallet</Link>.</p>
+            </div>
+          ) : null}
           <div className="tilt-clip">
           <div className="pass-stage" ref={tiltRef}>
+          {!faceReady ? (
+            <div className="pass-present" data-testid="card-face-skeleton" role="status" aria-busy="true" aria-label="Loading balance">
+              <div className="skeleton-line" />
+              <div className="skeleton-line" />
+            </div>
+          ) : (
           <button
             type="button"
             className="pass-present"
@@ -331,6 +421,7 @@ export function CommuterPage() {
               ) : null}
             </PassFace>
           </button>
+          )}
           </div>
           </div>
           <p className="visually-hidden" aria-live="polite">

@@ -41,11 +41,19 @@ describe("demo ops grant", () => {
     expect((await closedRes.json() as { error?: string }).error).toBe("NOT_CONFIGURED");
     closed.close();
 
-    const open = createGateway({ ...baseDeps, enableDemoOps: true, demoOpsPassphrase: "demo-pass" });
+    const open = createGateway({ ...baseDeps, enableDemoOps: true, demoOpsPassphrase: "demo-pass", kycDurable: true });
     await new Promise<void>((r) => open.listen(0, "127.0.0.1", r));
     const openPort = (open.address() as AddressInfo).port;
-    const health = await (await fetch(`http://127.0.0.1:${openPort}/api/health`)).json() as { demoOps?: boolean };
+    const health = await (await fetch(`http://127.0.0.1:${openPort}/api/health`)).json() as { demoOps?: boolean; kyc?: boolean };
     expect(health.demoOps).toBe(true);
+    expect(health.kyc).toBe(true);
+
+    const fileOnly = createGateway(baseDeps);
+    await new Promise<void>((r) => fileOnly.listen(0, "127.0.0.1", r));
+    const filePort = (fileOnly.address() as AddressInfo).port;
+    const fileHealth = await (await fetch(`http://127.0.0.1:${filePort}/api/health`)).json() as { kyc?: boolean };
+    expect(fileHealth.kyc).toBe(false);
+    fileOnly.close();
 
     const badPass = await fetch(`http://127.0.0.1:${openPort}/api/ops/demo-grant`, {
       method: "POST",

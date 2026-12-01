@@ -67,7 +67,9 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Retest corrections (1 Dec 2026): B2-6 UI was gated on an empty post-redeploy card ledger — Wallet now always shows switcher / Add another / Report lost and replace; card ledger persists in Postgres with KYC. Offline queue auto-resumes after reload (manual Send already worked). Landing sections under the hero added. Render gateway env set: `DEMO_OPS_PASSPHRASE`, `KYC_DATABASE_URL` (anchor Postgres). Batch 3 prompt file not found in Downloads — paste path when ready. Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`).
+Orca Batch 3 (1 Dec 2026): health.kyc flag when Postgres is configured; validator auto-sync on load/online/10s + low-balance names fare; /card switcher + face skeleton; wallet restores card after sign-in and shows Waiting for your passkey; settlement totals use formatSplitParts so printed parts sum to fares. Landing + demo KYC fill already gated. `pnpm check` green. Verify with: live browser on qns7 after Render redeploy (B3-1…B3-7), `curl -sS https://kwanpass-gateway-qns7.onrender.com/api/health` shows `"kyc":true`.
+
+Retest corrections (1 Dec 2026): B2-6 UI was gated on an empty post-redeploy card ledger — Wallet now always shows switcher / Add another / Report lost and replace; card ledger persists in Postgres with KYC. Offline queue auto-resumes after reload (manual Send already worked). Landing sections under the hero added. Render gateway env set: `DEMO_OPS_PASSPHRASE`, `KYC_DATABASE_URL` (anchor Postgres). Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`).
 
 Lead-gated onto `feat/render-deploy` (1 Dec 2026) for the live demo: merge `6ca37c5` of platform-readiness (docs 03, pitch 05, Playwright 04, wallet/card 09, validator enrol honesty). Push triggers qns7 redeploy.
 

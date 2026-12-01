@@ -26,7 +26,8 @@ describe("validator local-first and offline latch", () => {
     expect(src).toContain('window.addEventListener("offline"');
     expect(src).toContain("setBrowserOnline(false)");
     expect(src).toContain("if (!navigator.onLine) setBrowserOnline(false)");
-    expect(src).not.toContain("setInterval");
+    // B3-2 uses setInterval for outbox auto-sync only — not to flip the Online pill from navigator.onLine.
+    expect(src).not.toContain("setBrowserOnline(navigator.onLine)");
     expect(src).toContain("checked={workOffline}");
     expect(src).toContain("await queueTap(card, kilometres)");
   });

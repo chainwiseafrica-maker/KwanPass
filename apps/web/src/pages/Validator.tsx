@@ -211,6 +211,9 @@ export function ValidatorPage() {
     const on = () => {
       setBrowserOnline(true);
       setRelayUnreachable(false);
+      if (!workOfflineRef.current && outboxRef.current.some((row) => row.state === "pending")) {
+        window.setTimeout(() => void syncBatch(), 300);
+      }
     };
     const off = () => setBrowserOnline(false);
     latchOff();
@@ -255,6 +258,16 @@ export function ValidatorPage() {
     wasOffline.current = effectiveOffline;
     // syncBatch closes over the latest outbox via state; the toggle edge is the trigger.
   }, [effectiveOffline]);
+
+  // B3-2: while online with a non-empty queue, keep trying every 10s (backoff via syncing latch).
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (workOfflineRef.current || !navigator.onLine) return;
+      if (!outboxRef.current.some((row) => row.state === "pending")) return;
+      void syncBatch();
+    }, 10_000);
+    return () => window.clearInterval(tick);
+  }, []);
 
   async function connect() {
     try {
@@ -412,7 +425,17 @@ export function ValidatorPage() {
     const outcome = decideOfflineTap(snapshot, card, mode, kilometres);
     const ms = Math.max(0, Math.round(performance.now() - started));
     if (!outcome.queued) {
-      setReceipt({ ok: false, error: statusLabel(outcome.status), ms });
+      let error = statusLabel(outcome.status);
+      if (outcome.status === TAP_STATUS.InsufficientBalance) {
+        const view = snapshot.cards[card.toString()];
+        const fare = mode === 2
+          ? quoteTrainFare(snapshot.rules.trainFare, snapshot.rules.discountBps, false)
+          : snapshot.rules.busFare;
+        if (view) {
+          error = `Low balance: ${formatMoney(view.balance)} on the card, fare ${formatMoney(fare)}.`;
+        }
+      }
+      setReceipt({ ok: false, error, ms });
       return;
     }
     await enqueueDecided(card, kilometres, outcome.charged, outcome.discounted, outcome.snapshot, ms);

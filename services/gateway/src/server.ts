@@ -86,6 +86,8 @@ export interface GatewayDeps {
   kyc?: KycDirectory;
   /** Forwards an accepted check to the anchor business server. Failures are logged, not fatal. */
   kycSync?: (input: CustomerInput) => Promise<void>;
+  /** True when KYC (and issued cards) persist in Postgres. Surfaces as health.kyc. */
+  kycDurable?: boolean;
 }
 
 class HttpError extends Error {
@@ -331,6 +333,7 @@ export function createGateway(deps: GatewayDeps): Server {
         opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode),
         demoOps: Boolean(deps.enableDemoOps && deps.adminSecret),
         sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret),
+        kyc: Boolean(deps.kycDurable),
         simSource: deps.simSource,
       }];
     }
