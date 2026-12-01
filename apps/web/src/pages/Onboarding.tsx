@@ -206,11 +206,21 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
     });
   }
 
+  function persistCard(card: string) {
+    writeDemoCard(card);
+    try {
+      localStorage.setItem("kwanpass.wallet.card", card);
+    } catch {
+      // The card page still gets the card through writeDemoCard's event.
+    }
+  }
+
   function getVirtualCard() {
     return run("issue", async () => {
       if (!clients || !state.wallet) return;
       const issued = await issueCard(clients, state.wallet);
       signal("ok");
+      persistCard(issued.card);
       update({ card: issued.card, cardTx: issued.hash });
     });
   }
@@ -224,6 +234,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
       if (owner.result && owner.result !== state.wallet) throw new Error("This card already belongs to someone else. Ask operations to move it.");
       const res = await bindCard(clients, card, state.wallet, proof);
       signal("ok");
+      persistCard(card.toString());
       update({ card: card.toString(), cardTx: res.hash });
     });
   }
@@ -286,12 +297,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
 
   function finish() {
     if (!state.card) return;
-    writeDemoCard(state.card);
-    try {
-      localStorage.setItem("kwanpass.wallet.card", state.card);
-    } catch {
-      // The card page still gets the card through writeDemoCard's event.
-    }
+    persistCard(state.card);
   }
 
   function pickRole(role: AccountRole) {

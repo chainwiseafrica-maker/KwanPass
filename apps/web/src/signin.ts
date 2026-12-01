@@ -107,6 +107,10 @@ export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops
     } else if (was?.kind === "wallet") {
       await disconnectWallet().catch(() => undefined);
     }
+    if (role === "rider") {
+      const { clearLocalRiderSession } = await import("./session");
+      clearLocalRiderSession();
+    }
   }, [clients, role, signer]);
 
   return { signer, busy, error, failure, noPasskey, passkeyReady, signInPasskey, createPasskey, connectExternal, signOut };

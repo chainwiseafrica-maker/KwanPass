@@ -5,6 +5,7 @@ import { writeDemoCard } from "../demo-card";
 import { bindCard, gatewayEnabled } from "../gateway";
 import { nfcSupported, watchCards } from "../nfc";
 import { connectPasskeyWallet, createPasskeyWallet, disconnectPasskeyWallet, freezeCard, passkeySupported, restorePasskeyWallet, setRecoveryAddress, withdrawFromCard } from "../passkey";
+import { clearLocalRiderSession } from "../session";
 import { explainRecoveryError, explainWithdrawError, parseRecoveryAddress } from "../recovery";
 import { RecoveryAddressField } from "../recovery-field";
 import { useClients } from "../useClients";
@@ -39,6 +40,7 @@ export function WalletPage() {
   const { clients, error: configError } = useClients();
   const navigate = useNavigate();
   const [wallet, setWallet] = useState<string | null>(null);
+  const [sessionProbe, setSessionProbe] = useState(false);
   const [cardText, setCardText] = useState(() => localStorage.getItem(CARD_KEY) ?? "");
   const [proof, setProof] = useState("");
   const [state, setState] = useState<CardState | null>(null);
@@ -58,8 +60,23 @@ export function WalletPage() {
 
   useEffect(() => {
     if (!clients || !ready) return;
-    void restorePasskeyWallet(clients).then(setWallet);
+    let stop = false;
+    setSessionProbe(true);
+    void restorePasskeyWallet(clients)
+      .then((address) => { if (!stop) setWallet(address); })
+      .catch(() => undefined)
+      .finally(() => { if (!stop) setSessionProbe(false); });
+    return () => { stop = true; };
   }, [clients, ready]);
+
+  async function signOutDevice() {
+    if (clients) await disconnectPasskeyWallet(clients).catch(() => undefined);
+    clearLocalRiderSession();
+    setWallet(null);
+    setCardText("");
+    setState(null);
+    setProof("");
+  }
 
   async function refresh() {
     if (!clients || card === null) return;
@@ -137,12 +154,14 @@ export function WalletPage() {
       <section className="panel stack" aria-labelledby="wallet-title">
         <h2 id="wallet-title">Passkey</h2>
         <p className="hint">This signs you in on this phone and proves you own the card. It is not the number you tap.</p>
-        {wallet ? (
+        {sessionProbe ? (
+          <p role="status" data-testid="wallet-session-probe">Opening your passkey…</p>
+        ) : wallet ? (
           <>
             <p data-testid="wallet-address">
               Wallet <code>{wallet.slice(0, 6)}…{wallet.slice(-6)}</code>
             </p>
-            <button className="button secondary" type="button" onClick={() => clients && void disconnectPasskeyWallet(clients).then(() => setWallet(null))}>
+            <button className="button secondary" type="button" data-testid="wallet-sign-out" onClick={() => void signOutDevice()}>
               Sign out on this device
             </button>
           </>

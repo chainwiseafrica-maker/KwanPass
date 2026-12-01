@@ -41,7 +41,7 @@ export function CommuterPage() {
   const navigate = useNavigate();
   const [card, setCard] = useState<bigint | null>(() => {
     try {
-      const text = readDemoCard();
+      const text = readDemoCard() || localStorage.getItem("kwanpass.wallet.card") || "";
       return text ? parseCardId(text) : null;
     } catch {
       return null;

@@ -28,13 +28,20 @@ function Saved({ result, photo = false }: { result: KycSave; photo?: boolean }) 
 export function VerifyRiderPage() {
   const [params] = useSearchParams();
   const next = nextPath(params, "/card");
-  const card = params.get("card") || loadOnboarding().card || readDemoCard();
-  // Demo defaults so a pitch tap is Check and continue, not copy-paste from the hint.
-  const [phone, setPhone] = useState("0240000000");
-  const [ghanaCard, setGhanaCard] = useState(GHANA_CARD_OK);
+  const onboard = loadOnboarding();
+  const card = params.get("card") || onboard.card || readDemoCard();
+  // Prefill signup phone when present (KP-008). Empty Ghana Card until the rider types or fills demo.
+  const [phone, setPhone] = useState(onboard.phone ?? "");
+  const [ghanaCard, setGhanaCard] = useState("");
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<KycSave | null>(null);
+
+  function fillDemo() {
+    setPhone(onboard.phone || "0240000000");
+    setGhanaCard(GHANA_CARD_OK);
+    setBad(null);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -44,14 +51,32 @@ export function VerifyRiderPage() {
       setBad("Enter a Ghana mobile number, like 055 123 4987 or +233 55 123 4987.");
       return;
     }
-    setBusy(true);
-    const result = await submitKyc({ type: "rider", memo: card, mobile_number: localPhone, id_number: ghanaCard.trim() });
-    setBusy(false);
-    if (result.customer?.status === "ACCEPTED") {
-      setSaved(result);
+    if (!ghanaCard.trim()) {
+      setBad("Enter a Ghana Card number like GHA-000000001-0.");
       return;
     }
-    setBad(result.message || "That check did not pass.");
+    setBusy(true);
+    try {
+      const result = await Promise.race([
+        submitKyc({ type: "rider", memo: card, mobile_number: localPhone, id_number: ghanaCard.trim() }),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(() => reject(new Error("The check timed out. Try again.")), 8_000);
+        }),
+      ]);
+      if (result.customer?.status === "ACCEPTED") {
+        setSaved(result);
+        return;
+      }
+      setBad(
+        result.customer?.status === "REJECTED"
+          ? result.customer.message || "That Ghana Card was refused."
+          : result.message || "That check did not pass.",
+      );
+    } catch (error) {
+      setBad(error instanceof Error ? error.message : "That check did not pass.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -64,7 +89,10 @@ export function VerifyRiderPage() {
         </section>
       ) : (
         <form className="panel stack kyc" onSubmit={(event) => void onSubmit(event)}>
-          <p className="hint">Test mode only. No photo. Fields start with the passing demo values. {GHANA_CARD_REJECT} is refused if you want to see a failed check.</p>
+          <p className="hint">Test mode only. No photo. {GHANA_CARD_REJECT} is refused if you want to see a failed check.</p>
+          <button className="link-button" type="button" data-testid="kyc-fill-demo" onClick={fillDemo}>
+            Fill testnet demo details
+          </button>
           <label>
             Mobile number
             <input inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="kyc-phone" />

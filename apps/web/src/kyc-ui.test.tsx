@@ -1,14 +1,26 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { GHANA_CARD_OK, decidePut } from "@kwanpass/clients";
 import { driverOnlineHook, riderTopUpHook } from "./kyc-flow";
 import { VerifyDriverPage, VerifyLimitPage, VerifyRiderPage } from "./pages/Verify";
 
+const store = new Map<string, string>();
+(globalThis as { localStorage?: Storage }).localStorage = {
+  getItem: (key) => store.get(key) ?? null,
+  setItem: (key, value) => { store.set(key, value); },
+  removeItem: (key) => { store.delete(key); },
+  clear: () => store.clear(),
+  key: (index) => [...store.keys()][index] ?? null,
+  get length() { return store.size; },
+} as Storage;
+
 function html(node: ReactNode, path: string) {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>);
 }
+
+beforeEach(() => store.clear());
 
 function primaryCount(markup: string): number {
   return markup.split('class="button xl wide"').length - 1;
@@ -19,13 +31,21 @@ describe("KYC screens", () => {
     const markup = html(<VerifyRiderPage />, "/verify/rider");
     expect(markup).toContain("Check your number");
     expect(markup).toContain("first time you add money");
-    expect(markup).toContain(`value="0240000000"`);
-    expect(markup).toContain(`value="${GHANA_CARD_OK}"`);
+    expect(markup).toContain('data-testid="kyc-fill-demo"');
+    expect(markup).toContain("Fill testnet demo details");
     expect(markup).toContain("+233 is fine");
     expect(markup).toContain("Check and continue");
     expect(markup).not.toContain("photo_id");
     expect(primaryCount(markup)).toBe(1);
     expect(markup).not.toContain("validator");
+  });
+
+  it("prefills the signup phone when onboarding already has one", () => {
+    localStorage.setItem("kwanpass.onboarding.v1", JSON.stringify({ role: "rider", phone: "0200000111", card: "7047447" }));
+    const markup = html(<VerifyRiderPage />, "/verify/rider");
+    expect(markup).toContain('value="0200000111"');
+    expect(markup).not.toContain(`value="${GHANA_CARD_OK}"`);
+    localStorage.removeItem("kwanpass.onboarding.v1");
   });
 
   it("prefills the driver Ghana Card with the passing demo value", () => {
