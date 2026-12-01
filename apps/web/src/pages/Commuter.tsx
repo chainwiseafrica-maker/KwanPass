@@ -16,7 +16,7 @@ import { GatewayError, gatewayEnabled } from "../gateway";
 import { DEMO_CARD_EVENT, readDemoCard } from "../demo-card";
 import { useClients } from "../useClients";
 import { formatKghs, formatMoney, formatWhen, formatHero } from "../display";
-import { Modal, SheetFrame, WakeNotice, useWake } from "../feedback";
+import { Modal, SheetFrame, WakeNotice, useWake, wakeMessage } from "../feedback";
 import { useTilt } from "../motion";
 import { loadOnboarding } from "../onboarding";
 import { PassFace } from "../PassFace";
@@ -209,17 +209,6 @@ export function CommuterPage() {
     }
   }, [topup.error]);
 
-  useEffect(() => {
-    if (!pending || topup.error) {
-      return;
-    }
-    if (topup.stage === "crediting") {
-      setMessage("Paystack is done. Waiting for the watcher to confirm the card credit.");
-    } else if (topup.stage === "anchor") {
-      setMessage("The anchor is sending KGHS to the pool.");
-    }
-  }, [pending, topup.stage, topup.error]);
-
   async function topUp() {
     if (!clients || card === null) return;
     const amount = Number(ghs).toFixed(2);
@@ -231,9 +220,7 @@ export function CommuterPage() {
     setBad(null);
     setMessage(null);
     try {
-      if (await topup.start(amount)) {
-        setMessage("Finish the payment in the payment window. The card credits when the watcher confirms it.");
-      }
+      await topup.start(amount);
     } catch (error) {
       if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
         const again = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: amount });
@@ -372,17 +359,21 @@ export function CommuterPage() {
                     : "Waiting for payment…"
                   : `Add GHS ${ghs}`}
             </button>
-            <TestPaymentNote />
+            {!pending ? <TestPaymentNote /> : null}
             {pending ? (
               <PendingTx
+                title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}
                 text={
-                  topup.stage === "crediting"
-                    ? "Paystack is done. The card credits when the watcher confirms this payment. Nothing is charged twice."
-                    : "The payment is open. The card credits when the watcher confirms it. Nothing is charged twice."
+                  paymentSlow
+                    ? topup.stage === "crediting"
+                      ? wakeMessage.crediting
+                      : wakeMessage.payment
+                    : topup.stage === "crediting"
+                      ? "Paystack is done. The card credits when the watcher confirms this payment."
+                      : "Finish Paystack if it is still open. The card credits when the watcher confirms it."
                 }
               />
             ) : null}
-            {pending ? <WakeNotice show={paymentSlow} kind={topup.stage === "crediting" ? "crediting" : "payment"} /> : null}
             {pending && topup.pending ? (
               <a href={topup.pending.url} target="_blank" rel="noreferrer">Reopen the payment window</a>
             ) : null}
@@ -403,15 +394,11 @@ export function CommuterPage() {
                     <path d="M22 37 l10 10 18-22" />
                   </svg>
                 </div>
-                <h2 id="topup-title">Added KGHS {creditedGhs ?? ghs}</h2>
+                <h2 id="topup-title">Added GHS {creditedGhs ?? ghs}</h2>
                 <p><span className="badge">Confirmed</span></p>
                 <dl>
-                  <dt>You paid</dt>
-                  <dd>GHS {creditedGhs ?? ghs}</dd>
-                  <dt>Added to card</dt>
-                  <dd>KGHS {creditedGhs ?? ghs}</dd>
-                  <dt>Method</dt>
-                  <dd>Mobile money or card</dd>
+                  <dt>Amount</dt>
+                  <dd>GHS {creditedGhs ?? ghs} → {creditedGhs ?? ghs} KGHS</dd>
                   <dt>Card</dt>
                   <dd>{card?.toString()}</dd>
                 </dl>

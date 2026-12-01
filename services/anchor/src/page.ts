@@ -91,8 +91,7 @@ ${badge.length ? `<span class="badge">${ico("flask")}${esc(badge.join(" · "))}<
 <h2 id="done-h" tabindex="-1">Top-up sent</h2>
 <p class="lead">Your KGHS is on its way to the card. The balance in KwanPass updates in a few seconds.</p>
 <dl class="kv">
-<div><dt>You paid</dt><dd id="d-amt"></dd></div>
-<div><dt>You get</dt><dd id="d-get"></dd></div>
+<div><dt>Amount</dt><dd id="d-amt"></dd></div>
 <div><dt>Transaction</dt><dd><span class="hash"><code id="d-hash"></code><button type="button" class="icon-btn" id="copy" aria-label="Copy full transaction hash">${ico("copy")}</button></span></dd></div>
 </dl>
 <p class="hint" id="copy-msg" role="status" style="min-height:1.2em;text-align:right"></p>
@@ -109,21 +108,19 @@ ${badge.length ? `<span class="badge">${ico("flask")}${esc(badge.join(" · "))}<
 <p style="margin-top:12px"><button type="button" class="btn ghost sm" id="close">Close</button></p><p class="hint" id="close-msg" hidden>You can close this tab now.</p>
 </div></div></section>
 
-<form class="panel" id="form" novalidate autocomplete="on">
+<form class="panel" id="form" novalidate autocomplete="on" data-amount-locked="${amount ? "1" : "0"}">
 <fieldset>
 <legend>Amount</legend>
+<p class="amt-fixed" id="amount-fixed"${amount ? "" : " hidden"}>Paying <b id="amount-fixed-val">GHS ${amount || "—"}</b> · same in KGHS. <button type="button" class="linkish" id="change-amt">Change</button></p>
+<div id="amount-edit"${amount ? " hidden" : ""}>
 <div class="chips" role="group" aria-label="Quick amounts">
-${[10, 20, 50, 100].map((n) => `<label class="chip"><input type="radio" name="quick" value="${n}"><span>GHS ${n}</span></label>`).join("")}
+${[10, 20, 50, 100].map((n) => `<label class="chip"><input type="radio" name="quick" value="${n}"${amount && Number(amount) === n ? " checked" : ""}><span>GHS ${n}</span></label>`).join("")}
 </div>
-<div style="margin-top:12px"><label class="lbl" for="amount">Or enter another amount (GHS)</label>
+<label class="lbl" for="amount" style="margin-top:12px">Or another amount</label>
 <div class="field"><span class="pre" aria-hidden="true">GHS</span><input class="in pad" id="amount" name="amount" inputmode="decimal" autocomplete="off" required aria-describedby="amount-err amount-hint" value="${amount}"></div>
-<p class="hint" id="amount-hint">Between GHS 1 and GHS 1,000.</p>
-<p class="err" id="amount-err" hidden>${ico("alert")}<span></span></p></div>
-<dl class="sum" aria-label="Summary">
-<div><dt>You pay</dt><dd id="s-pay">—</dd></div>
-<div><dt>Fee</dt><dd>GHS 0.00</dd></div>
-<div class="get"><dt>You get</dt><dd id="s-get">—</dd></div>
-</dl>
+<p class="hint" id="amount-hint">GHS 1–1,000. 1 KGHS = GHS 1.</p>
+<p class="err" id="amount-err" hidden>${ico("alert")}<span></span></p>
+</div>
 </fieldset>
 
 <fieldset>
@@ -135,20 +132,12 @@ ${[10, 20, 50, 100].map((n) => `<label class="chip"><input type="radio" name="qu
 </fieldset>
 
 <div id="momo">
-<fieldset>
-<legend>Network</legend>
-<div class="tiles" role="radiogroup" aria-label="Mobile money network">
-<label class="tile"><input type="radio" name="provider" value="mtn" checked><span><i class="dot" style="background:#ffcc00"></i>MTN${ico("check", "ck")}</span></label>
-<label class="tile"><input type="radio" name="provider" value="vod"><span><i class="dot" style="background:#e60000"></i>Telecel${ico("check", "ck")}</span></label>
-<label class="tile"><input type="radio" name="provider" value="atl"><span><i class="dot" style="background:#1d4ed8"></i>AirtelTigo${ico("check", "ck")}</span></label>
-</div>
-</fieldset>
+<input type="hidden" name="provider" id="provider" value="mtn">
 <div style="margin-bottom:20px">
 <label class="lbl" for="phone">MoMo number</label>
 <input class="in" id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="055 123 4987" required aria-describedby="phone-err phone-hint" value="${input.testMode ? "055 123 4987" : ""}">
-<p class="hint" id="phone-hint">Ghana mobile number, e.g. 055 123 4987.</p>
+<p class="hint" id="phone-hint">${input.testMode ? "Test MTN number — approves itself. No real money." : "Network is detected from the number."}</p>
 <p class="err" id="phone-err" hidden>${ico("alert")}<span></span></p>
-${input.testMode ? `<div class="note warn" style="margin-top:10px">${ico("flask")}<span>Test mode: Paystack's test MTN number is filled in and approves by itself. No real money moves.</span></div>` : ""}
 </div>
 </div>
 <div id="cardinfo" class="note" style="margin-bottom:20px" hidden>${ico("shield")}<span>You will finish on Paystack's secure checkout. KwanPass never sees your card number.</span></div>

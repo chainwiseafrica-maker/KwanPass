@@ -11,4 +11,13 @@ describe("card top-up status banners", () => {
     expect(src).not.toContain("Payment received. The anchor is sending KGHS");
     expect(src).not.toContain("Payment received. Waiting for the watcher");
   });
+
+  it("keeps one wait panel instead of stacking PendingTx and WakeNotice", () => {
+    const src = readFileSync(resolve(process.cwd(), "src/pages/Commuter.tsx"), "utf8");
+    expect(src).toContain('title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}');
+    expect(src).toContain("wakeMessage.crediting");
+    expect(src).toContain("wakeMessage.payment");
+    expect(src).toContain("{!pending ? <TestPaymentNote /> : null}");
+    expect(src).not.toContain('<WakeNotice show={paymentSlow}');
+  });
 });

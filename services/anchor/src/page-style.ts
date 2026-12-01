@@ -41,6 +41,10 @@ main{max-width:440px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-i
 fieldset{border:0;margin:0 0 20px;padding:0;min-width:0}
 legend,.lbl{display:block;padding:0;margin:0 0 8px;font-weight:700;font-size:.9375rem}
 .opt{font-weight:500;color:var(--muted)}
+.amt-fixed{margin:0;padding:14px 16px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--card);font-size:1rem;line-height:1.45}
+.amt-fixed b{font-variant-numeric:tabular-nums}
+.linkish{display:inline;margin:0;padding:0;border:0;background:none;color:var(--forest);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.linkish:focus-visible{outline:3px solid var(--forest);outline-offset:2px}
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .chip,.tile,.method{position:relative}
 .chip input,.tile input,.method input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}

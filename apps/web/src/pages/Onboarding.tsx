@@ -40,7 +40,7 @@ import { PassFace } from "../PassFace";
 import { Banner, Shell, TxLink } from "./Shell";
 import { Scanner } from "./Scanner";
 import { TestPaymentNote } from "./TestPayment";
-import { PendingTx, StatePanel } from "./StatePanel";
+import { StatePanel } from "./StatePanel";
 import { MeterSetup } from "./MeterSetup";
 
 const AMOUNTS = ["10", "20", "50", "100"];
@@ -515,7 +515,7 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
               <button className="button xl wide" type="button" data-testid="onboard-topup" disabled={phase !== "idle" || topup.busy || !ready} onClick={() => void topUp()}>
                 {phase === "idle" ? `Pay GHS ${ghs}` : "Waiting for payment…"}
               </button>
-              <TestPaymentNote />
+              {phase === "idle" ? <TestPaymentNote /> : null}
               {phase !== "idle" ? (
                 <ol className="progress-list" aria-live="polite" data-testid="topup-progress">
                   <li className={phase === "paying" ? "is-current" : "is-done"}>Pay in the payment window</li>
@@ -615,7 +615,6 @@ export function OnboardingPage({ initialRole, onAdvanced }: { initialRole?: Acco
           </section>
         ) : null}
 
-        {phase !== "idle" ? <PendingTx text="The payment is open. This page updates when the watcher confirms the card credit." /> : null}
         {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>

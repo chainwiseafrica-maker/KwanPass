@@ -19,17 +19,33 @@ function fmtPhone(d){return d.length>6?d.slice(0,3)+" "+d.slice(3,6)+" "+d.slice
 function networkOf(d){if(d.length<3)return null;for(var k in PREFIX)if(PREFIX[k].indexOf(d.slice(0,3))>=0)return k;return null}
 
 function amt(){var n=amountValue();return isNaN(n)&&cfg.amount?Number(cfg.amount):n}
-function refreshSummary(){
+function unlockAmount(){
+  var fixed=$("amount-fixed"),edit=$("amount-edit"),form=$("form");
+  if(fixed)fixed.hidden=true;
+  if(edit)edit.hidden=false;
+  if(form)form.setAttribute("data-amount-locked","0");
+  $("amount").focus();
+}
+function lockAmountLabel(n){
+  var fixed=$("amount-fixed"),val=$("amount-fixed-val"),edit=$("amount-edit"),form=$("form");
+  if(!fixed||!val)return;
+  val.textContent="GHS "+money(n);
+  fixed.hidden=false;
+  if(edit)edit.hidden=true;
+  if(form)form.setAttribute("data-amount-locked","1");
+}
+function refreshPayLabel(){
   var n=amountValue(),ok=!isNaN(n);
-  $("s-pay").textContent=ok?"GHS "+money(n):"—";
-  $("s-get").textContent=ok?money(n)+" KGHS":"—";
   $("go-label").textContent=ok?"Pay GHS "+money(n):"Pay";
   var chips=document.querySelectorAll("input[name=quick]");
   for(var i=0;i<chips.length;i++)chips[i].checked=ok&&Number(chips[i].value)===n;
+  if($("form").getAttribute("data-amount-locked")==="1"&&ok&&$("amount-fixed-val"))$("amount-fixed-val").textContent="GHS "+money(n);
 }
-$("amount").addEventListener("input",function(){if(!$("amount-err").hidden)validateAmount();refreshSummary()});
+$("amount").addEventListener("input",function(){if(!$("amount-err").hidden)validateAmount();refreshPayLabel()});
 var chips=document.querySelectorAll("input[name=quick]");
-for(var i=0;i<chips.length;i++)chips[i].addEventListener("change",function(e){$("amount").value=Number(e.target.value).toFixed(2);setErr("amount");refreshSummary()});
+for(var i=0;i<chips.length;i++)chips[i].addEventListener("change",function(e){$("amount").value=Number(e.target.value).toFixed(2);setErr("amount");refreshPayLabel()});
+var changeAmt=$("change-amt");
+if(changeAmt)changeAmt.addEventListener("click",unlockAmount);
 
 function validateAmount(){
   var n=amountValue();
@@ -44,8 +60,8 @@ function selectMethod(m){
 var ms=document.querySelectorAll("input[name=method]");
 for(var j=0;j<ms.length;j++)ms[j].addEventListener("change",function(e){selectMethod(e.target.value)});
 
-function provider(){var p=document.querySelector("input[name=provider]:checked");return p?p.value:"mtn"}
-function selectProvider(k){var el=document.querySelector("input[name=provider][value="+k+"]");if(el)el.checked=true}
+function provider(){return ($("provider")&&$("provider").value)||"mtn"}
+function selectProvider(k){if($("provider"))$("provider").value=k}
 $("phone").addEventListener("input",function(){
   var d=digits($("phone").value);$("phone").value=fmtPhone(d);if(!$("phone-err").hidden)validatePhone();
   var k=networkOf(d);if(k){selectProvider(k);$("phone-hint").textContent="Detected "+NAMES[k]+"."}else $("phone-hint").textContent="Ghana mobile number, e.g. 055 123 4987.";
@@ -64,7 +80,7 @@ function validateEmail(){
 
 function live(t){$("live").textContent=t}
 function formError(t){var b=$("formerr");if(!t){b.hidden=true;return}b.querySelector("span").textContent=t;b.hidden=false}
-function setBusy(b){paying=b;var g=$("go");g.disabled=b;g.setAttribute("aria-busy",b?"true":"false");$("go-ico").hidden=b;$("go-spin").toggleAttribute("hidden",!b);if(b)$("go-label").textContent="Requesting payment…";else refreshSummary()}
+function setBusy(b){paying=b;var g=$("go");g.disabled=b;g.setAttribute("aria-busy",b?"true":"false");$("go-ico").hidden=b;$("go-spin").toggleAttribute("hidden",!b);if(b)$("go-label").textContent="Requesting payment…";else refreshPayLabel()}
 
 async function post(path,body){
   var r=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({session:cfg.session},body))});
@@ -118,8 +134,7 @@ function complete(tx){
   document.querySelector('[data-step="credited"]').classList.add("keep");
   var n=amt();
   var short=tx?tx.slice(0,8)+"…"+tx.slice(-8):"";
-  $("d-amt").textContent=isNaN(n)?"":"GHS "+money(n);
-  $("d-get").textContent=isNaN(n)?"":money(n)+" KGHS";
+  $("d-amt").textContent=isNaN(n)?"":"GHS "+money(n)+" → "+money(n)+" KGHS";
   var h=$("d-hash");h.textContent=short;h.setAttribute("data-tx",tx);h.setAttribute("aria-label","Stellar transaction "+tx.slice(0,8)+" to "+tx.slice(-8));
   $("d-link").href=cfg.explorer+"/tx/"+tx;
   $("done").hidden=false;$("recap").hidden=true;
@@ -186,7 +201,7 @@ $("form").addEventListener("submit",async function(e){
     poll();
   }  catch(err){
     var m=String(err.message||err),exact=/Pay exactly GHS ([\d.]+)/.exec(m);
-    if(exact){$("amount").value=exact[1];refreshSummary();m="This top-up is already set to GHS "+money(exact[1])+". Pay that amount to continue."}
+    if(exact){$("amount").value=exact[1];lockAmountLabel(Number(exact[1]));refreshPayLabel();m="This top-up is already set to GHS "+money(exact[1])+". Pay that amount to continue."}
     if(/Check needed|Ghana Card|mobile number/i.test(m)&&$("kyc")){$("kyc").hidden=false;if(!needKyc)m="Enter your mobile number and Ghana Card number below, then pay again. Nothing was charged."}
     formError(m);setBusy(false);$("formerr").focus();
   }
@@ -210,7 +225,7 @@ $("back").addEventListener("click",function(){
 });
 $("close").addEventListener("click",function(){window.close();setTimeout(function(){$("close-msg").hidden=false},250)});
 
-refreshSummary();selectMethod("momo");
+refreshPayLabel();selectMethod("momo");
 if($("phone").value)$("phone").dispatchEvent(new Event("input"));
 if(cfg.watch){
   reference=cfg.watch.reference||reference;

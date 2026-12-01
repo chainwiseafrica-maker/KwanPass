@@ -361,6 +361,26 @@ describe("SEP-24 interactive page", () => {
     expect(PAGE_JS).not.toContain("`");
   });
 
+  it("locks a preset amount and does not repeat pay/get or network tiles", async () => {
+    const { server, base, token } = await boot();
+    try {
+      const html = await (await fetch(`${base}/sep24/interactive?transaction_id=t1&token=${token}`)).text();
+      expect(html).toContain('id="amount-fixed"');
+      expect(html).toContain('id="change-amt"');
+      expect(html).toContain('data-amount-locked="1"');
+      expect(html).toContain('id="amount-edit" hidden');
+      expect(html).toContain('id="provider"');
+      expect(html).not.toContain("You pay");
+      expect(html).not.toContain(">Fee<");
+      expect(html).not.toContain("You get");
+      expect(html).not.toContain(">Network</legend>");
+      expect(html).not.toContain('name="provider" type="radio"');
+      expect(html).not.toContain('name="provider" value="vod"');
+    } finally {
+      server.close();
+    }
+  });
+
   it("a refresh during pending_anchor shows the timeline and the support reference", async () => {
     const { createAnchorServer } = await import("./server.js");
     const { signJwt } = await import("./jwt.js");

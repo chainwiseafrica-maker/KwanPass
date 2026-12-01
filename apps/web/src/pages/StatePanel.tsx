@@ -18,6 +18,6 @@ export function StatePanel({ kind, text, title }: { kind: NoticeKind; text: stri
   );
 }
 
-export function PendingTx({ text }: { text: string }) {
-  return <StatePanel kind="pending" text={text} />;
+export function PendingTx({ text, title }: { text: string; title?: string }) {
+  return <StatePanel kind="pending" text={text} title={title} />;
 }
