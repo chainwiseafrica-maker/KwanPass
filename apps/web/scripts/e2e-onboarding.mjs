@@ -46,7 +46,7 @@ const progress = () => page.evaluate(() => JSON.parse(localStorage.getItem("kwan
 await step("open /start (fresh device)", async () => {
   await page.goto(`${BASE}/start`);
   await page.getByTestId("step-wallet").waitFor({ timeout: 30000 });
-  await page.getByTestId("testnet-note").waitFor();
+  await page.getByTestId("env-pill").waitFor();
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/1-wallet.png`, fullPage: true });
   await axe("wallet step");

@@ -43,19 +43,18 @@ describe("SignInPanel", () => {
 });
 
 describe("OnboardingPage", () => {
-  it("starts by asking rider or driver, with Testnet labelled", () => {
+  it("starts by asking rider or driver without stacking Testnet copy in the form", () => {
     const html = renderToStaticMarkup(<MemoryRouter><OnboardingPage /></MemoryRouter>);
     expect(html).toContain("Get your KwanPass");
     expect(html).toContain("I&#x27;m riding");
     expect(html).toContain("I drive a taxi");
     expect(html).toContain('href="/staff"');
-    expect(html).toContain("Testnet");
-    expect(html).toContain("No real money moves.");
+    expect(html).not.toContain("No real money moves");
     expect(html).not.toContain("055 123 4987");
     expect(html).not.toMatch(/\b(wallets?|device key|anchor)\b/i);
   });
 
-  it("keeps the test payment numbers once the first-top-up check is verified", () => {
+  it("keeps the Paystack test numbers once the first-top-up check is verified", () => {
     const store = new Map<string, string>([
       [ONBOARDING_KEY, JSON.stringify({ role: "rider", wallet: "C1", card: "1001", cardSeen: true, phone: "0241234567" })],
     ]);
@@ -65,7 +64,7 @@ describe("OnboardingPage", () => {
       removeItem: () => undefined,
     };
     const html = renderToStaticMarkup(<MemoryRouter><OnboardingPage /></MemoryRouter>);
-    expect(html).toContain("Test payment details");
+    expect(html).toContain("Paystack test payment");
     expect(html).toContain("055 123 4987");
     expect(html).toContain("4084 0840 8408 4081");
     expect(html).toContain("Pay GHS 20");

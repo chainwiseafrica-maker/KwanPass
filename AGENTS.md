@@ -10,7 +10,7 @@ Read `PROGRESS.md` first. Update it last.
 
 ## Check
 
-`pnpm check` fails fast, in order: `cargo fmt --all --check`, `cargo test --workspace`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm --dir apps/web exec eslint src`, `pnpm -r build`. `make check` calls it. The contracts job in `.github/workflows/ci.yml` also runs `stellar contract build` and rejects a wasm over 128 KiB. `pnpm check:e2e` is separate and exits 1. See `tests/README.md`.
+`pnpm check` fails fast, in order: `cargo fmt --all --check`, `cargo test --workspace`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm --dir apps/web exec eslint src`, `pnpm -r build`, `node scripts/check-docs.mjs`. `make check` calls it. The contracts job in `.github/workflows/ci.yml` also runs `stellar contract build` and rejects a wasm over 128 KiB. `pnpm check:e2e` is separate and runs the mocked Playwright smoke (`apps/web/e2e`). See `tests/README.md`.
 
 ## Read next
 
@@ -24,7 +24,7 @@ Cold start: `docs/HANDOFF.md`. How to work: `docs/harness/PLAYBOOK.md`. Next uni
 
 ## Skills
 
-Resume: `.cursor/skills/kwanpass-continue/SKILL.md`. Stage skills: `.cursor/skills/test-driven-development/SKILL.md`, `.cursor/skills/spec-driven-development/SKILL.md`, `.cursor/skills/planning-and-task-breakdown/SKILL.md`, `.cursor/skills/browser-testing/SKILL.md`, `.cursor/skills/security-and-hardening/SKILL.md`, `.cursor/skills/code-simplification/SKILL.md`, `.cursor/skills/code-review/SKILL.md`.
+Resume: `.cursor/skills/kwanpass-continue/SKILL.md`. UI polish: `.cursor/skills/kwanpass-ui-craft/SKILL.md` (Daylight Kente; helpers under `.agents/skills/`). Stage skills: `.cursor/skills/test-driven-development/SKILL.md`, `.cursor/skills/spec-driven-development/SKILL.md`, `.cursor/skills/planning-and-task-breakdown/SKILL.md`, `.cursor/skills/browser-testing/SKILL.md`, `.cursor/skills/security-and-hardening/SKILL.md`, `.cursor/skills/code-simplification/SKILL.md`, `.cursor/skills/code-review/SKILL.md`.
 
 ## Never touch
 

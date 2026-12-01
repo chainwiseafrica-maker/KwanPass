@@ -61,18 +61,25 @@ describe("buttons and columns", () => {
 
   it("centres the rider pages in one phone-width column", () => {
     expect(css).toContain("--column: 42rem");
-    for (const path of ["/start", "/fares", "/card", "/wallet", "/staff"]) {
+    for (const path of ["/start", "/card", "/wallet", "/staff"]) {
       expect(html(path), path).toContain("phone-column");
     }
     expect(css).toContain(".phone-column");
     expect(css).toContain("var(--column)");
   });
 
-  it("steps the home fan far enough that each balance can show", () => {
-    const peek = css.match(/--fan-peek:\s*(\d+)px/);
-    expect(Number(peek?.[1] ?? 0)).toBeGreaterThanOrEqual(140);
-    expect(css).toContain("top: var(--fan-peek)");
-    expect(css).toContain("top: calc(var(--fan-peek) * 2)");
+  it("fans the home cards at an angle so Platinum sits in front", () => {
+    expect(css).toContain(".pass-fan .pass-fan-gold");
+    expect(css).toContain("transform: rotate(-8deg)");
+    expect(css).toContain("transform: rotate(-4deg)");
+    expect(css).toContain(".pass-fan .pass-fan-front");
+  });
+
+  it("keeps the home brand readable and the public nav on one row", () => {
+    expect(css).toMatch(/\.hero-brand\s*\{[^}]*line-height:\s*1(?:\.\d+)?/);
+    expect(css).not.toMatch(/\.site-nav\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+    expect(css).toContain(".landing-stage .hero-grid");
+    expect(css).toContain("grid-template-rows: auto minmax(0, 1fr)");
   });
 
   it("keeps rider links out of the staff header and makes the jobs tappable", () => {

@@ -10,7 +10,10 @@ import { checkHostFunction, type RelayPolicy, type WasmLookup } from "./policy.j
 import { discoverAnchor, getSep24Transaction, sep10Token, startInteractiveDeposit, type AnchorInfo } from "./sep24.js";
 import { moneyParty, reviewRelay } from "./kyc-gate.js";
 
+import type { CreditReceipt } from "./watcher.js";
+
 export interface GatewayDeps {
+  creditReceipt?: (paymentHash: string) => CreditReceipt | null;
   rpcUrl: string;
   networkPassphrase: string;
   simSource: string;
@@ -467,7 +470,7 @@ export function createGateway(deps: GatewayDeps): Server {
     if (req.method === "GET" && m) {
       const { info, token } = await anchorSession();
       const tx = await getSep24Transaction(info, token, m[1]);
-      return [200, { success: true, data: tx }];
+      return [200, { success: true, data: { ...tx, credit: typeof tx.stellar_transaction_id === "string" ? deps.creditReceipt?.(tx.stellar_transaction_id) ?? null : null } }];
     }
 
     throw new HttpError(404, "Not found.", "NOT_FOUND");

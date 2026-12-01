@@ -1,4 +1,4 @@
-status: todo
+status: done
 
 # 05 — Demo and pitch kit
 

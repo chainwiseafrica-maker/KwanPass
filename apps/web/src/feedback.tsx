@@ -6,7 +6,9 @@ export const wakeMessage = {
   ledger:
     "Waking the network. Today’s figures come from Testnet, and a cold start can take about a minute.",
   payment:
-    "Waiting on the network. The payment is in. The credit lands when the network answers, which can take about a minute.",
+    "Waiting on the network. Finish Paystack if it is still open. The first reply after a quiet period can take about a minute.",
+  crediting:
+    "Waiting on the network. Paystack is done. The card credits when the watcher confirms that payment, which can take about a minute.",
 } as const;
 
 export type WakeKind = keyof typeof wakeMessage;

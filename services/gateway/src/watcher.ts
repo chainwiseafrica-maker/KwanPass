@@ -6,7 +6,7 @@
  * twice even if local state is lost.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { confirmTransaction, type ConfirmOptions } from "@kwanpass/clients";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
@@ -67,14 +67,29 @@ export function parsePoolPayments(records: HorizonPayment[], deps: Pick<WatcherD
   return out;
 }
 
+export interface CreditReceipt { card: string; amount: string; paymentHash: string; hash: string }
+
 export class PoolWatcher {
+  private receipts: Record<string, CreditReceipt> = {};
   private cursor: string;
   private timer: NodeJS.Timeout | null = null;
   readonly processed: PoolPayment[] = [];
 
   constructor(private deps: WatcherDeps) {
     mkdirSync(path.dirname(deps.statePath), { recursive: true });
-    this.cursor = existsSync(deps.statePath) ? (JSON.parse(readFileSync(deps.statePath, "utf8")).cursor as string) : "now";
+    const saved = existsSync(deps.statePath) ? JSON.parse(readFileSync(deps.statePath, "utf8")) : null;
+    this.cursor = saved?.cursor ?? "now";
+    this.receipts = saved?.receipts ?? {};
+  }
+
+  receiptForPayment(hash: string): CreditReceipt | null {
+    return Object.hasOwn(this.receipts, hash) ? this.receipts[hash] : null;
+  }
+
+  private save(): void {
+    const temp = `${this.deps.statePath}.tmp`;
+    writeFileSync(temp, JSON.stringify({cursor:this.cursor, receipts:this.receipts}));
+    renameSync(temp, this.deps.statePath);
   }
 
   async tick(): Promise<number> {
@@ -86,7 +101,7 @@ export class PoolWatcher {
       if (!head.ok) throw new Error(`horizon ${head.status}`);
       const latest = ((await head.json()) as { _embedded: { records: { paging_token: string }[] } })._embedded.records[0];
       this.cursor = latest?.paging_token ?? "0";
-      writeFileSync(this.deps.statePath, JSON.stringify({ cursor: this.cursor }));
+      this.save();
     }
     const url = `${this.deps.horizonUrl}/accounts/${this.deps.pool}/payments?order=asc&limit=50&join=transactions&cursor=${encodeURIComponent(this.cursor)}`;
     const res = await f(url);
@@ -100,12 +115,16 @@ export class PoolWatcher {
         const result = await this.deps.credit(payment, paymentRef(payment.id));
         // A relay hash is not a credit. Failed and timed-out submits leave the cursor where it is.
         await confirmTransaction({ getTransaction: this.deps.getTransaction }, result.hash, this.deps.confirm);
+        this.receipts[payment.txHash] = {card:payment.card.toString(), amount:payment.amount.toString(), paymentHash:payment.txHash, hash:result.hash};
+        // Keep recent receipts available across restarts without unbounded state.
+        const keys = Object.keys(this.receipts);
+        if (keys.length > 10_000) delete this.receipts[keys[0]];
         this.processed.push(payment);
         this.deps.log("pool_topup", { op: payment.id, card: payment.card.toString(), amount: payment.amount.toString(), payment_tx: payment.txHash, topup_tx: result.hash, credited: result.credited });
         done++;
       }
       this.cursor = record.paging_token;
-      writeFileSync(this.deps.statePath, JSON.stringify({ cursor: this.cursor }));
+      this.save();
     }
     return done;
   }

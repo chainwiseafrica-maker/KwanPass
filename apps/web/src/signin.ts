@@ -33,7 +33,7 @@ function lastKind(role: string): Signer["kind"] | null {
  * Sign-in state for a role page. A passkey session is restored silently when this role
  * last used one. The passkey kit (and its WebAuthn code) loads only when it's needed.
  */
-export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops") {
+export function useSignIn(clients: KwanpassClients | null, role: "driver" | "ops" | "rider") {
   const [signer, setSigner] = useState<Signer | null>(null);
   const [busy, setBusy] = useState<"passkey" | "create" | "wallet" | null>(null);
   const [error, setError] = useState<string | null>(null);

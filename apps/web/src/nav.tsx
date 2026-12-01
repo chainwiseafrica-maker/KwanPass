@@ -38,14 +38,26 @@ export function PublicHeader() {
   const asked = new URLSearchParams(search).get("role");
   const driving = pathname === "/start" && (asked === "driver" || (asked !== "rider" && loadOnboarding().role === "driver"));
   const home = pathname === "/";
+  const starting = pathname === "/start";
+  const menuOpen = home && new URLSearchParams(search).get("menu") === "1";
   return (
     <header className="site-header">
       <Brand />
-      {home || driving ? null : (
-        <nav className="site-nav" aria-label="Public">
-          <Link className="button" to="/start?role=rider">Get your card</Link>
-        </nav>
-      )}
+      <nav className="site-nav" aria-label="Public">
+        <p className="env-pill" data-testid="env-pill">Testnet</p>
+        <Link
+          to={menuOpen ? "/" : "/?menu=1"}
+          replace={home}
+          data-testid="cta-menu"
+          aria-expanded={home ? menuOpen : undefined}
+          aria-haspopup="dialog"
+        >
+          Menu
+        </Link>
+        {home || starting || driving ? null : (
+          <Link to="/start?role=rider">Get your card</Link>
+        )}
+      </nav>
     </header>
   );
 }
@@ -54,58 +66,8 @@ export function StaffHeader() {
   return (
     <header className="site-header">
       <Brand />
-      <p className="env-pill">Testnet</p>
+      <p className="env-pill" data-testid="env-pill">Testnet</p>
     </header>
-  );
-}
-
-export function StaffFooter() {
-  return (
-    <footer className="site-footer">
-      <div>
-        <strong>KwanPass</strong>
-        <p>Staff phones start here.</p>
-      </div>
-      <nav aria-label="Footer">
-        <Link to="/">Home</Link>
-      </nav>
-      <div className="footer-meta">
-        <p className="env-pill">Testnet</p>
-      </div>
-    </footer>
-  );
-}
-
-export function PublicFooter() {
-  return (
-    <footer className="site-footer">
-      <div>
-        <strong>KwanPass</strong>
-        <p>One card for buses, trains, and metered taxis in Accra.</p>
-      </div>
-      <div className="footer-groups">
-        <nav aria-label="Riders">
-          <h2>Riders</h2>
-          <Link to="/start?role=rider">I&apos;m a rider</Link>
-          <Link to="/card">Your card</Link>
-        </nav>
-        <nav aria-label="Drivers and staff">
-          <h2>Drivers and staff</h2>
-          <Link to="/start?role=driver">I&apos;m a driver</Link>
-          <Link to="/validator">Validate</Link>
-          <Link to="/driver">Drive</Link>
-          <Link to="/ops">Operate</Link>
-        </nav>
-        <nav aria-label="About">
-          <h2>About</h2>
-          <Link to="/fares">Fares</Link>
-          <Link to="/">Home</Link>
-        </nav>
-      </div>
-      <div className="footer-meta">
-        <p className="env-pill">Testnet</p>
-      </div>
-    </footer>
   );
 }
 
