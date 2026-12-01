@@ -298,7 +298,11 @@ export function CommuterPage() {
   async function topUp() {
     if (!clients || card === null) return;
     const amount = Number(ghs).toFixed(2);
-    const decision = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: amount });
+    const decision = requireKyc("rider-first-topup", {
+      card: card.toString(),
+      amountGhs: amount,
+      account: passkeyWallet ?? undefined,
+    });
     if (decision.status !== "verified") {
       navigate(`${decision.to}?next=/card&card=${card.toString()}&amount=${ghs}`);
       return;
@@ -309,7 +313,11 @@ export function CommuterPage() {
       await topup.start(amount);
     } catch (error) {
       if (error instanceof GatewayError && (error.code === "verification_needed" || error.code === "verification_rejected")) {
-        const again = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: amount });
+        const again = requireKyc("rider-first-topup", {
+          card: card.toString(),
+          amountGhs: amount,
+          account: passkeyWallet ?? undefined,
+        });
         navigate(`${again.to || "/verify/rider"}?next=/card&card=${card.toString()}&amount=${ghs}`);
         return;
       }
@@ -334,7 +342,13 @@ export function CommuterPage() {
   const tripsView = useLocation().pathname.endsWith("/trips");
   const tier = parseCardTier(params.get("tier"));
   const holder = loadOnboarding().holder?.trim() || "KwanPass rider";
-  const gate = card === null ? null : requireKyc("rider-first-topup", { card: card.toString(), amountGhs: Number(ghs).toFixed(2) });
+  const gate = card === null
+    ? null
+    : requireKyc("rider-first-topup", {
+      card: card.toString(),
+      amountGhs: Number(ghs).toFixed(2),
+      account: passkeyWallet ?? undefined,
+    });
   const checkTo = card !== null && gate && gate.status !== "verified" && gate.to
     ? `${gate.to}?next=/card&card=${card.toString()}&amount=${ghs}`
     : undefined;
@@ -445,7 +459,7 @@ export function CommuterPage() {
             </p>
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
-          <KycStatus customer={riderRecord(card.toString())} checkTo={checkTo} />
+          <KycStatus customer={riderRecord(card.toString(), { account: passkeyWallet ?? undefined })} checkTo={checkTo} />
           {!blocked ? <a className="button secondary wide jump-topup" href="#top-up">Top up</a> : null}
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} aria-controls="card-code-title" onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}

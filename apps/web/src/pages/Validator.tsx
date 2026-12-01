@@ -102,6 +102,8 @@ export function ValidatorPage() {
   const walletSeq = useRef<WalletSeqState | null>(null);
   const [lastBatch, setLastBatch] = useState<ReplayRow[]>([]);
   const [syncNote, setSyncNote] = useState<string | null>(null);
+  const [syncToast, setSyncToast] = useState<string | null>(null);
+  const syncToastTimer = useRef<number | null>(null);
   const [syncBad, setSyncBad] = useState<string | null>(null);
   const [syncHash, setSyncHash] = useState<string | null>(null);
   const [replayLines, setReplayLines] = useState<string[]>([]);
@@ -672,7 +674,15 @@ export function ValidatorPage() {
       setLastBatch(submitted);
       await saveLastBatch(submitted);
       setSyncHash(lastHash);
-      setSyncNote(`Synced ${submitted.length} taps, ${chargedCount} charged.`);
+      const note = `Synced ${submitted.length} taps${chargedCount ? `, ${chargedCount} charged` : ""}.`;
+      setSyncNote(note);
+      // B4-4: keep a visible toast for at least 5 seconds (not buried under More).
+      if (syncToastTimer.current) window.clearTimeout(syncToastTimer.current);
+      setSyncToast(`Synced ${submitted.length} taps`);
+      syncToastTimer.current = window.setTimeout(() => {
+        setSyncToast(null);
+        syncToastTimer.current = null;
+      }, 5_000);
     } catch (error) {
       setSyncBad(presentCapError(explainError(error, "fare")));
     } finally {
@@ -745,6 +755,11 @@ export function ValidatorPage() {
       }
     >
       {configError ? <Banner kind="bad">{configError}</Banner> : null}
+      {syncToast ? (
+        <p className="banner ok" role="status" data-testid="sync-toast" aria-live="polite">
+          {syncToast}
+        </p>
+      ) : null}
       <div className="validator-desk">
         <div className="tap-status" data-testid="link-row">
           <p className={`pill ${effectiveOffline ? "off" : "on"}`} data-testid="link-state">

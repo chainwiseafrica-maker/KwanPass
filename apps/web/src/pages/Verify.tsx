@@ -71,7 +71,13 @@ export function VerifyRiderPage() {
     setBusy(true);
     try {
       const result = await Promise.race([
-        submitKyc({ type: "rider", memo: card, mobile_number: localPhone, id_number: ghanaCard.trim() }),
+        submitKyc({
+          type: "rider",
+          memo: card,
+          account: onboard.wallet || undefined,
+          mobile_number: localPhone,
+          id_number: ghanaCard.trim(),
+        }),
         new Promise<never>((_, reject) => {
           window.setTimeout(() => reject(new Error("The check timed out. Try again.")), 8_000);
         }),

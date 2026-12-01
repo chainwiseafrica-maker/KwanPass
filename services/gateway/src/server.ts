@@ -200,13 +200,35 @@ export function createGateway(deps: GatewayDeps): Server {
     deployHits.set(ip, list);
     return false;
   }
-  function issueLimited(ip: string, max = deps.issuePerHour ?? 5): boolean {
+  function issueLimited(ip: string, max = deps.issuePerHour ?? 10): boolean {
     const now = Date.now();
     const list = (issueHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
     if (list.length >= max) return true;
     list.push(now);
     issueHits.set(ip, list);
     return false;
+  }
+
+  /** B4-2: issue/replace only, keyed by wallet (not IP). Freeze/unfreeze do not count. */
+  function cardChangeLimited(owner: string): { blocked: boolean; retryAfterMs: number } {
+    const max = Math.max(10, deps.issuePerHour ?? 10);
+    const key = `wallet:${owner}`;
+    const now = Date.now();
+    const list = (issueHits.get(key) ?? []).filter((t) => now - t < 3_600_000);
+    if (list.length >= max) {
+      const oldest = Math.min(...list);
+      return { blocked: true, retryAfterMs: Math.max(60_000, 3_600_000 - (now - oldest)) };
+    }
+    list.push(now);
+    issueHits.set(key, list);
+    return { blocked: false, retryAfterMs: 0 };
+  }
+
+  function retryInWords(ms: number): string {
+    const mins = Math.max(1, Math.ceil(ms / 60_000));
+    if (mins >= 55) return "about an hour";
+    if (mins === 1) return "about a minute";
+    return `about ${mins} minutes`;
   }
 
   const enrolDay: number[] = [];
@@ -391,7 +413,15 @@ export function createGateway(deps: GatewayDeps): Server {
       if (owned.length >= MAX_CARDS_PER_WALLET) {
         throw new HttpError(409, `This wallet already has ${MAX_CARDS_PER_WALLET} cards. Report one lost to replace it.`, "CARD_LIMIT");
       }
-      if (issueLimited(ip)) throw new HttpError(429, "Too many new cards from this network. Try again in an hour.", "RATE_LIMITED");
+      const change = cardChangeLimited(input.owner);
+      if (change.blocked) {
+        throw new HttpError(
+          429,
+          `Too many card changes for this wallet. Try again in ${retryInWords(change.retryAfterMs)}.`,
+          "RATE_LIMITED",
+          { retry_after_ms: change.retryAfterMs },
+        );
+      }
       const card = await pickFreeCard();
       const result = await bindTo(card, input.owner);
       issued.set(input.owner, card);
@@ -424,6 +454,11 @@ export function createGateway(deps: GatewayDeps): Server {
           reason: audit?.reason ?? null,
           at: audit?.at ?? null,
         };
+      }).sort((a, b) => {
+        const atA = a.at ? Date.parse(a.at) : 0;
+        const atB = b.at ? Date.parse(b.at) : 0;
+        if (atA !== atB) return atB - atA;
+        return b.card.localeCompare(a.card);
       });
       return [200, { success: true, data: { owner, cards } }];
     }
@@ -471,12 +506,20 @@ export function createGateway(deps: GatewayDeps): Server {
     // Caller must have already set recovery to the pool and frozen the card with a passkey.
     if (req.method === "POST" && url.pathname === "/api/cards/replace") {
       if (!deps.adminSecret || !deps.poolSecret) throw new HttpError(503, "Card replace is not configured.", "NOT_CONFIGURED");
-      if (issueLimited(ip)) throw new HttpError(429, "Too many card changes from this network. Try again in an hour.", "RATE_LIMITED");
       const input = z.object({
         owner: z.string().refine((v) => StrKey.isValidContract(v), "owner must be a passkey wallet (C… address)"),
         card: z.union([z.string(), z.number()]),
         reason: z.string().min(3).max(200).default("lost"),
       }).parse(await readJson(req));
+      const change = cardChangeLimited(input.owner);
+      if (change.blocked) {
+        throw new HttpError(
+          429,
+          `Too many card changes for this wallet. Try again in ${retryInWords(change.retryAfterMs)}.`,
+          "RATE_LIMITED",
+          { retry_after_ms: change.retryAfterMs },
+        );
+      }
       const oldCard = parseCardId(String(input.card));
       const onChain = await readFare("owner_of", [nativeToScVal(oldCard, { type: "u64" })]);
       if (onChain !== input.owner) throw new HttpError(403, "That card is not linked to this wallet.", "NOT_OWNER");
@@ -663,7 +706,17 @@ export function createGateway(deps: GatewayDeps): Server {
       if (blocked) {
         throw new HttpError(409, "This card is frozen. Money can't be added. Report it lost or contact support.", "CARD_FROZEN");
       }
-      const holder = kyc.find({ memo: card.toString(), role: "rider" });
+      // B4-1: verification is per rider wallet/phone, not per card memo.
+      let ownerAccount: string | null = null;
+      try {
+        const owner = await readFare("owner_of", [nativeToScVal(card, { type: "u64" })]);
+        ownerAccount = typeof owner === "string" ? owner : null;
+      } catch {
+        ownerAccount = null;
+      }
+      const holder =
+        (ownerAccount ? kyc.find({ account: ownerAccount, role: "rider" }) : null)
+        ?? kyc.find({ memo: card.toString(), role: "rider" });
       const review = reviewTopUp(holder, amount, new Date());
       if (!review.ok) throw new HttpError(403, review.message, review.code, { status: review.status, kyc_status: review.kycStatus, upgrade: review.upgrade || undefined });
       const { info, token } = await anchorSession();

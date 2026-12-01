@@ -33,4 +33,10 @@ describe("validator browser-offline queue", () => {
     expect(src).toContain("Low balance:");
     expect(src).toContain("on the card, fare");
   });
+
+  it("keeps a Synced N taps toast for at least five seconds (B4-4)", () => {
+    expect(src).toContain('data-testid="sync-toast"');
+    expect(src).toContain("Synced ${submitted.length} taps");
+    expect(src).toContain("5_000");
+  });
 });

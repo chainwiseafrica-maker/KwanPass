@@ -18,10 +18,20 @@ import { Scanner } from "./Scanner";
 
 const CARD_KEY = "kwanpass.wallet.card";
 
-function walletCheckTo(card: bigint): string | undefined {
-  const gate = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: "20.00" });
+function walletCheckTo(card: bigint, account?: string | null): string | undefined {
+  const gate = requireKyc("rider-first-topup", { card: card.toString(), amountGhs: "20.00", account: account ?? undefined });
   if (gate.status === "verified" || !gate.to) return undefined;
   return `${gate.to}?next=/wallet&card=${card.toString()}`;
+}
+
+/** Newest first: prefer audit `at`, then keep gateway list order reversed. */
+function orderWalletCards(rows: WalletCardRow[]): WalletCardRow[] {
+  return rows.slice().sort((a, b) => {
+    const atA = a.at ? Date.parse(a.at) : 0;
+    const atB = b.at ? Date.parse(b.at) : 0;
+    if (atA !== atB) return atB - atA;
+    return b.card.localeCompare(a.card);
+  });
 }
 
 interface CardState {
@@ -49,8 +59,11 @@ export function WalletPage() {
   const [refund, setRefund] = useState("");
   const [recovery, setRecovery] = useState("");
   const [walletCards, setWalletCards] = useState<WalletCardRow[]>([]);
+  const [cardsReady, setCardsReady] = useState(false);
+  const [cardsEpoch, setCardsEpoch] = useState(0);
   const [replaceReceipt, setReplaceReceipt] = useState<{ newCard: string; hash: string } | null>(null);
   const nfcAbort = useRef<AbortController | null>(null);
+  const listedFor = useRef<string | null>(null);
 
   const ready = Boolean(clients && gatewayEnabled(clients) && clients.config.smartAccount);
   let card: bigint | null = null;
@@ -157,35 +170,63 @@ export function WalletPage() {
     }
   }, [clients, cardText]);
 
+  // B4-3: one stable list after the wallet is known. Do not re-fetch on every cardText change
+  // (that reordered the chips under the user). Newest first; skeleton until ready.
   useEffect(() => {
     if (!clients || !wallet) {
       setWalletCards([]);
+      setCardsReady(!sessionProbe && !wallet);
+      listedFor.current = null;
       return;
     }
     let stop = false;
-    void listWalletCards(clients, wallet, cardText || undefined)
+    setCardsReady(false);
+    const seed = (() => {
+      try {
+        return localStorage.getItem(CARD_KEY) || undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+    void listWalletCards(clients, wallet, seed)
       .then((res) => {
         if (stop) return;
         const rows = res.cards.slice();
-        // Always surface the card currently on this phone, even if the gateway ledger was empty after a redeploy.
-        if (cardText && !rows.some((row) => row.card === cardText)) {
-          rows.push({ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
+        if (seed && !rows.some((row) => row.card === seed)) {
+          rows.push({ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null });
         }
-        setWalletCards(rows);
-        // B3-4: restore an owned card after sign-in without a reload.
-        if (!cardText) {
-          const first = rows.find((row) => row.status !== "replaced");
+        const ordered = orderWalletCards(rows);
+        setWalletCards(ordered);
+        listedFor.current = wallet;
+        const current = (() => {
+          try {
+            return localStorage.getItem(CARD_KEY);
+          } catch {
+            return null;
+          }
+        })();
+        if (!current) {
+          const first = ordered.find((row) => row.status !== "replaced");
+          if (first) selectCard(first.card);
+        } else if (ordered.some((row) => row.card === current && row.status !== "replaced")) {
+          // Keep the user's selection; do not jump to another card after a late fetch.
+        } else {
+          const first = ordered.find((row) => row.status !== "replaced");
           if (first) selectCard(first.card);
         }
       })
       .catch(() => {
         if (stop) return;
-        setWalletCards(cardText
-          ? [{ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
+        setWalletCards(seed
+          ? [{ card: seed, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
           : []);
+        listedFor.current = wallet;
+      })
+      .finally(() => {
+        if (!stop) setCardsReady(true);
       });
     return () => { stop = true; };
-  }, [clients, wallet, cardText, replaceReceipt]);
+  }, [clients, wallet, cardsEpoch, sessionProbe]);
 
   function selectCard(next: string) {
     setCardText(next);
@@ -294,7 +335,7 @@ export function WalletPage() {
           ) : null}
           <Scanner onResult={applyTag} />
         </div>
-        {card !== null ? <KycStatus customer={riderRecord(card.toString())} checkTo={walletCheckTo(card)} /> : null}
+        {card !== null ? <KycStatus customer={riderRecord(card.toString(), { account: wallet ?? undefined })} checkTo={walletCheckTo(card, wallet)} /> : null}
         {state && card !== null ? (
           <dl className="stack">
             <div><dt>Balance</dt><dd data-testid="wallet-balance">KGHS {formatGhs(state.balance)}</dd></div>
@@ -338,11 +379,14 @@ export function WalletPage() {
             />
             <div className="stack" data-testid="card-switcher">
               <p className="hint">Your cards (max 5)</p>
+              {!cardsReady ? (
+                <div role="status" aria-busy="true" aria-label="Loading your cards" data-testid="cards-skeleton">
+                  <div className="skeleton-line" />
+                  <div className="skeleton-line" />
+                </div>
+              ) : (
               <div className="row wrap">
-                {(walletCards.length ? walletCards : cardText
-                  ? [{ card: cardText, status: "active", replaced_by: null, frozen_by: null, reason: null, at: null }]
-                  : []
-                ).map((row) => (
+                {walletCards.map((row) => (
                   <button
                     key={row.card}
                     type="button"
@@ -355,14 +399,16 @@ export function WalletPage() {
                   </button>
                 ))}
               </div>
+              )}
               <button
                 className="button secondary wide"
                 type="button"
                 data-testid="add-card"
-                disabled={busy !== null || walletCards.filter((row) => row.status !== "replaced").length >= 5}
+                disabled={busy !== null || !cardsReady || walletCards.filter((row) => row.status !== "replaced").length >= 5}
                 onClick={() => clients && void run("add-card", async () => {
                   const res = await issueCard(clients, wallet!, true);
                   selectCard(res.card);
+                  setCardsEpoch((n) => n + 1);
                   return { text: `New card ${res.card} is ready.`, hash: res.hash };
                 })}
               >
@@ -372,7 +418,7 @@ export function WalletPage() {
                 className="button danger wide"
                 type="button"
                 data-testid="replace-card"
-                disabled={busy !== null}
+                disabled={busy !== null || !cardsReady}
                 onClick={() => clients && void run("replace", async () => {
                   const pool = clients.config.accounts.pool;
                   await setRecoveryAddress(clients, wallet!, card!, pool);
@@ -382,6 +428,7 @@ export function WalletPage() {
                   const res = await replaceLostCard(clients, wallet!, card!, "lost");
                   selectCard(res.new_card);
                   setReplaceReceipt({ newCard: res.new_card, hash: res.credit_hash || res.bind_hash });
+                  setCardsEpoch((n) => n + 1);
                   return {
                     text: `Replaced. New card ${res.new_card}. Old card ${res.old_card} stays blocked. Moved GHS ${(Number(res.moved) / 10_000_000).toFixed(2)}.`,
                     hash: res.credit_hash || res.bind_hash,
@@ -432,7 +479,7 @@ export function WalletPage() {
                   <input inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder={state ? formatGhs(state.balance) : ""} />
                 </label>
                 <button className="button secondary wide" type="button" disabled={busy !== null || !refund} onClick={() => clients && void run("withdraw", async () => {
-                  const gate = riderCashOutHook(riderRecord(card!.toString()), refund);
+                  const gate = riderCashOutHook(riderRecord(card!.toString(), { account: wallet ?? undefined }), refund);
                   if (!gate.allow) {
                     navigate(`${gate.to}?next=/wallet&card=${card!.toString()}`);
                     return;

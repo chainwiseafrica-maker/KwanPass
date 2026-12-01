@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GHANA_CARD_OK, GHANA_CARD_REJECT } from "@kwanpass/clients";
-import { submitKyc } from "./kyc-client";
+import { riderRecord, submitKyc } from "./kyc-client";
 
 const store = new Map<string, string>();
 
@@ -32,5 +32,18 @@ describe("KYC submit", () => {
     const passed = await submitKyc({ type: "driver", account: "C1", id_number: GHANA_CARD_OK, photo_id_front: "device", photo_id_back: "device" });
     expect(passed.localOnly).toBe(true);
     expect(passed.customer?.status).toBe("ACCEPTED");
+  });
+
+  it("treats every card on a verified wallet as checked (B4-1)", async () => {
+    await submitKyc({
+      type: "rider",
+      memo: "7668559",
+      account: "CWALLET",
+      mobile_number: "0240000000",
+      id_number: GHANA_CARD_OK,
+    });
+    expect(riderRecord("7668559", { account: "CWALLET" })?.status).toBe("ACCEPTED");
+    expect(riderRecord("7508957", { account: "CWALLET" })?.status).toBe("ACCEPTED");
+    expect(riderRecord("7508957")?.status).not.toBe("ACCEPTED");
   });
 });

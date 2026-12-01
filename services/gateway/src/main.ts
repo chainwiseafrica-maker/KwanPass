@@ -142,7 +142,7 @@ async function main(): Promise<void> {
     deployPerDay: Number(env.DEPLOY_PER_DAY ?? 25),
     issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
     issuedCardsRemote,
-    issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
+    issuePerHour: Number(env.ISSUE_PER_HOUR ?? 10),
     opsInviteCode: env.OPS_INVITE_CODE || undefined,
     enableDemoOps: env.ENABLE_DEMO_OPS === "1",
     demoOpsPassphrase: env.DEMO_OPS_PASSPHRASE || undefined,

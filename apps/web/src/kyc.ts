@@ -15,11 +15,11 @@ export type KycGate = "rider-first-topup" | "driver-go-online";
 export type KycStatus = "missing" | "verified" | "refused";
 
 export interface KycContext {
-  /** Rider card number. The rider check is stored against this. */
+  /** Rider card number. Used when looking up a memo-only check. */
   card?: string;
   /** Amount in GHS, such as `20.00`. The rider check uses it for the demo cap. */
   amountGhs?: string;
-  /** Driver passkey address. The driver check is stored against this. */
+  /** Passkey wallet. Rider checks are keyed to the wallet so every card inherits (B4-1). */
   account?: string;
 }
 
@@ -34,7 +34,10 @@ export interface KycDecision {
 /** Read the merged check. Does not upload anything and does not write a second record. */
 export function requireKyc(gate: KycGate, context: KycContext = {}): KycDecision {
   if (gate === "rider-first-topup") {
-    const hook = riderTopUpHook(riderRecord(context.card ?? ""), context.amountGhs ?? "20.00");
+    const hook = riderTopUpHook(
+      riderRecord(context.card ?? "", { account: context.account }),
+      context.amountGhs ?? "20.00",
+    );
     if (hook.allow) return { gate, status: "verified", message: "Checked. You can add money.", to: "" };
     return {
       gate,
@@ -67,6 +70,6 @@ export function driverOnlineMessage(account?: string | null): string {
 }
 
 /** True only when the merged rider check allows this top-up. */
-export function riderMayAddMoney(card?: string | null, amountGhs = "20.00"): boolean {
-  return requireKyc("rider-first-topup", { card: card ?? "", amountGhs }).status === "verified";
+export function riderMayAddMoney(card?: string | null, amountGhs = "20.00", account?: string | null): boolean {
+  return requireKyc("rider-first-topup", { card: card ?? "", amountGhs, account: account ?? undefined }).status === "verified";
 }

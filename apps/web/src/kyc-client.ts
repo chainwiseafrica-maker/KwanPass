@@ -24,9 +24,32 @@ export function rememberKyc(customer: Customer): void {
   writeAll([...readAll().filter((row) => row.id !== customer.id), customer]);
 }
 
-export function riderRecord(memo: string): Customer | null {
+export type RiderLookup = {
+  /** Passkey wallet C… address. Preferred: one check covers every card on the wallet. */
+  account?: string;
+  /** Ghana mobile, when known. */
+  phone?: string;
+};
+
+/**
+ * Rider check for a card. Prefer wallet/phone so a second or replacement card
+ * inherits the same Accepted check (B4-1). An explicit memo row (including a
+ * refused Ghana Card) still wins when present without a wallet match.
+ */
+export function riderRecord(memo: string, opts: RiderLookup = {}): Customer | null {
+  const rows = readAll().filter((row) => row.role === "rider");
+  if (opts.account) {
+    const byAccount =
+      rows.find((row) => row.account === opts.account && row.status === "ACCEPTED")
+      ?? rows.find((row) => row.account === opts.account);
+    if (byAccount) return byAccount;
+  }
+  if (opts.phone) {
+    const byPhone = rows.find((row) => row.phone === opts.phone && row.status === "ACCEPTED");
+    if (byPhone) return byPhone;
+  }
   if (!memo) return null;
-  return readAll().find((row) => row.role === "rider" && row.memo === memo) ?? null;
+  return rows.find((row) => row.memo === memo) ?? null;
 }
 
 export function driverRecord(account: string): Customer | null {
@@ -41,7 +64,9 @@ export interface KycSave {
 }
 
 function saveLocal(input: CustomerInput): KycSave {
-  const existing = input.type === "driver" ? driverRecord(input.account ?? "") : riderRecord(input.memo ?? "");
+  const existing = input.type === "driver"
+    ? driverRecord(input.account ?? "")
+    : riderRecord(input.memo ?? "", { account: input.account, phone: input.mobile_number });
   const decided = decidePut(existing, input, new Date(), existing?.id ?? crypto.randomUUID());
   if (decided.customer) rememberKyc(decided.customer);
   return { customer: decided.customer, localOnly: true, message: decided.body.message ?? decided.customer?.message ?? "Check failed." };
