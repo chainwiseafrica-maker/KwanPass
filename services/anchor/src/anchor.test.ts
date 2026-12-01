@@ -257,6 +257,14 @@ describe("Horizon result codes", () => {
     expect(amountToStroops("0.50")).toBe(5_000_000n);
     expect(amountToStroops("48")).toBe(480_000_000n);
   });
+
+  it("names the remaining float when it cannot cover the top-up", async () => {
+    const { floatShortReason } = await import("./stellar.js");
+    expect(floatShortReason(0n)).toBe("Testnet liquidity is empty — wait for a refill.");
+    expect(floatShortReason(80_000_000n)).toBe(
+      "Only GHS 8.00 left in the Testnet float — try that or less, or wait for a refill.",
+    );
+  });
 });
 
 describe("crypto helpers", () => {

@@ -62,7 +62,7 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
-Top-up de-dupe is local on `feat/render-deploy` (uncommitted until the lead asks). Live qns7 still serves the pre-de-dupe bundle until this lands and redeploys. Round 5 retest (1 Dec 2026) on live `index-Cmv_CVhK.js` verified KP-001/002/003/006/007/008/009/010 and partial KP-016; R5-1–R5-7 are in tree. Still open: R5-8 passkey cancel timeout, R5-9 start/card polish + settlement timeout + discoverable passkeys; KP-012 frozen badge, KP-014/015 ops role + split bps, KP-011 cash-out, float refill (~18 KGHS last check). Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`); agents do not drive that Testnet recording.
+Live distribution float `GAW4MWNVDXN3ENUO2BIQSHHRGI3ZGIHMD6N7FDGKBDHFOXJ6DRPTXK7X` holds **8 KGHS** (Horizon 1 Dec 2026). A GHS 10 top-up correctly returns 409 before Paystack. Lead must mint KGHS from issuer `GCVBIQX…` onto that distribution account (provision with `ISSUER_SECRET`, or a one-shot payment); agents do not hold that key. Top-up de-dupe is on `feat/render-deploy` at `038b6ed`. Still open: float refill, R5-8/9, KP-012/014/015/011. Next product unit on `main` is still `docs/contracts/01-sync-and-redeploy.md` (`status: todo`); agents do not drive that Testnet recording.
 
 Lead-gated onto `feat/render-deploy` (1 Dec 2026) for the live demo: merge `6ca37c5` of platform-readiness (docs 03, pitch 05, Playwright 04, wallet/card 09, validator enrol honesty). Push triggers qns7 redeploy.
 
