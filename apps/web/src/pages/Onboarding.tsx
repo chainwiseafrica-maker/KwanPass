@@ -689,7 +689,7 @@ export function OnboardingPage({
           </section>
         ) : null}
 
-        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Passkey setup was cancelled") || bad.includes("Nothing was charged") ? "Passkey cancelled" : "Check that step"} /> : null}
+        {bad ? <StatePanel kind="other" text={bad} title={bad.includes("Nothing was created") ? "Passkey needs the hosted site" : bad.includes("Passkey setup was cancelled") ? "Passkey cancelled" : bad.includes("Nothing was charged") ? "Signature cancelled" : "Check that step"} /> : null}
       </div>
     </Shell>
   );

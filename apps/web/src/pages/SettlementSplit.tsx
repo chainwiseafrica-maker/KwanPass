@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BUS_SPLIT, TAXI_SPLIT, explorerTx, splitFare, type LedgerActivity, type SplitAmounts } from "@kwanpass/clients";
-import { formatMoneyShort } from "../display";
+import { formatMoneyShort, formatSplitParts } from "../display";
 
 type Leg = readonly [string, bigint];
 
@@ -60,6 +60,7 @@ export function SplitCard({
 }) {
   const reduce = useReducedMotion();
   const total = parts.reduce((sum, [, value]) => sum + value, 0n);
+  const shown = formatSplitParts(parts, amount);
   return (
     <motion.article
       className="split-glass"
@@ -73,13 +74,13 @@ export function SplitCard({
         <strong>{formatMoneyShort(amount)}</strong>
       </header>
       <ul>
-        {parts.map(([name, value]) => {
+        {parts.map(([name, value], index) => {
           const share = barPercent(value, total);
           return (
             <li key={name}>
               <span>{name}</span>
               <ShareBar share={share} />
-              <strong>{formatMoneyShort(value)}</strong>
+              <strong>{shown[index]?.text ?? formatMoneyShort(value)}</strong>
             </li>
           );
         })}

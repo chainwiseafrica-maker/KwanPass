@@ -109,6 +109,7 @@ function AdminSettings({ clients }: { clients: NonNullable<ReturnType<typeof use
         ["Taxi per km", formatMoney(rates.perKm)],
         ["Taxi per waiting minute", formatMoney(rates.perMinWait)],
         ["Split bps", split ? `${split.operatorBps} / ${split.driverBps} / ${split.unionBps} / ${split.platformBps}` : "Unread"],
+        ["Remainder to operator", split ? `${Math.max(0, 10_000 - (split.operatorBps + split.driverBps + split.unionBps + split.platformBps))} bps (7.5% when 9000/0/100/150)` : "Unread"],
         ["Validator", validator ? `${validator.active ? "Active" : "Inactive"} · ${validator.operator.slice(0, 4)}…${validator.operator.slice(-4)}` : "Unread"],
       ]);
     }).catch((reason: unknown) => {

@@ -18,7 +18,7 @@ describe("card top-up status banners", () => {
     expect(src).toContain("wakeMessage.crediting");
     expect(src).toContain("wakeMessage.payment");
     expect(src).toContain("showTopUpWait");
-    expect(src).toContain("{!showTopUpWait && !topup.error ? <TestPaymentNote /> : null}");
+    expect(src).toContain("{!blocked && !showTopUpWait && !topup.error ? <TestPaymentNote /> : null}");
     expect(src).not.toContain('<WakeNotice show={paymentSlow}');
   });
 
@@ -46,6 +46,9 @@ describe("card top-up status banners", () => {
     expect(src).toContain("!blocked && balance !== null && balance < ECONOMICS.busFare");
     expect(src).toMatch(/kwanpass\.topup\.ghs|sessionStorage/);
     expect(src).toContain('params.get("amount")');
+    expect(src).toContain("Money can&apos;t be added");
+    expect(src).toContain('data-testid="topup-frozen"');
+    expect(src).toContain("{!blocked ? (");
   });
 });
 

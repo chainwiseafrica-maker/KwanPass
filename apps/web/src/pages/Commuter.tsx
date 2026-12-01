@@ -46,7 +46,7 @@ function initialTopUpGhs(params: URLSearchParams): string {
   } catch {
     // Private mode.
   }
-  return "50";
+  return "10";
 }
 
 export function CommuterPage() {
@@ -334,7 +334,7 @@ export function CommuterPage() {
           {balanceError ? <Banner kind="bad">{balanceError}</Banner> : null}
           {blocked ? (
             <p className="banner warn" role="status" data-testid="card-frozen">
-              This card is frozen. Taps are refused. An operator can unblock it from Operate.
+              This card is frozen. Money can&apos;t be added. Report it lost or contact support.
             </p>
           ) : null}
           {!blocked && balance !== null && balance < ECONOMICS.busFare ? (
@@ -350,25 +350,30 @@ export function CommuterPage() {
           ) : null}
           {card !== null && balance === null && !balanceError ? <WakeNotice show={balanceSlow} kind="balance" /> : null}
           <KycStatus customer={riderRecord(card.toString())} checkTo={checkTo} />
-          <a className="button secondary wide jump-topup" href="#top-up">Top up</a>
+          {!blocked ? <a className="button secondary wide jump-topup" href="#top-up">Top up</a> : null}
           <button className="button secondary wide show-code" type="button" aria-expanded={showQr} aria-controls="card-code-title" onClick={() => setShowQr((value) => !value)}>
             {showQr ? "Hide card code" : "Show card code"}
           </button>
           <Modal open={showQr} onClose={() => setShowQr(false)} labelledBy="card-code-title">
             <CardCodePanel number={maskCardNumber(card.toString())} src={qr} />
           </Modal>
-          <CapMeter spent={spent} cap={dailyCap} />
+          {!blocked ? <CapMeter spent={spent} cap={dailyCap} /> : null}
         </div>
         <div className="stack">
           <section className="panel stack topup-panel" id="top-up">
             <h2>Top up</h2>
-            {gate && gate.status !== "verified" ? (
+            {blocked ? (
+              <p className="hint" data-testid="topup-frozen">
+                Top-up is off while this card is frozen. Ask an operator to unblock it from Operate, or report it lost.
+              </p>
+            ) : gate && gate.status !== "verified" ? (
               <p className="kyc-inline" data-testid="topup-kyc">{gate.message}</p>
             ) : (
               <p className="hint">
                 Add money with mobile money or a card. The card credits when that payment is confirmed on-chain.
               </p>
             )}
+            {!blocked ? (
             <div className="amounts" role="group" aria-label="Amount">
               {amounts.map((amount) => (
                 <button
@@ -390,6 +395,8 @@ export function CommuterPage() {
                 </button>
               ))}
             </div>
+            ) : null}
+            {!blocked ? (
             <button className="button xl wide" type="button" data-testid="topup" disabled={topup.busy || showTopUpWait || !gatewayEnabled(clients)} onClick={() => void topUp()}>
               {topup.busy
                 ? "Starting…"
@@ -399,7 +406,8 @@ export function CommuterPage() {
                     : "Waiting for payment…"
                   : `Add GHS ${ghs}`}
             </button>
-            {!showTopUpWait && !topup.error ? <TestPaymentNote /> : null}
+            ) : null}
+            {!blocked && !showTopUpWait && !topup.error ? <TestPaymentNote /> : null}
             {showTopUpWait && !topup.error ? (
               <PendingTx
                 title={topup.stage === "crediting" ? "Waiting for card credit" : "Waiting for payment"}

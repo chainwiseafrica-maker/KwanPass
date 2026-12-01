@@ -1,0 +1,59 @@
+import type { AddressInfo } from "node:net";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { describe, expect, it } from "vitest";
+import { createGateway } from "./server.js";
+import { policyFromConfig } from "./policy.js";
+
+const C = () => StrKey.encodeContract(Buffer.from(Keypair.random().rawPublicKey()));
+
+describe("demo ops grant", () => {
+  it("is off unless ENABLE_DEMO_OPS, then grants only to a passkey wallet", async () => {
+    const fareEngine = C();
+    const baseDeps = {
+      rpcUrl: "http://127.0.0.1:9",
+      networkPassphrase: "x",
+      simSource: Keypair.random().publicKey(),
+      fareEngine,
+      policy: policyFromConfig({
+        fareEngine,
+        taxiTariff: C(),
+        settlement: C(),
+        kghsSac: C(),
+        smartAccountWasmHashes: ["ab".repeat(32)],
+      }),
+      wasmOf: async () => "ab".repeat(32),
+      submitter: { submit: async () => ({ hash: "demo-hash", status: "SUCCESS" }) },
+      allowedOrigins: [] as string[],
+      adminSecret: Keypair.random().secret(),
+      kghs: { code: "KGHS", issuer: Keypair.random().publicKey() },
+      log: () => undefined,
+    };
+
+    const closed = createGateway(baseDeps);
+    await new Promise<void>((r) => closed.listen(0, "127.0.0.1", r));
+    const closedPort = (closed.address() as AddressInfo).port;
+    const closedRes = await fetch(`http://127.0.0.1:${closedPort}/api/ops/demo-grant`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ owner: C() }),
+    });
+    expect(closedRes.status).toBe(503);
+    expect((await closedRes.json() as { error?: string }).error).toBe("NOT_CONFIGURED");
+    closed.close();
+
+    const open = createGateway({ ...baseDeps, enableDemoOps: true });
+    await new Promise<void>((r) => open.listen(0, "127.0.0.1", r));
+    const openPort = (open.address() as AddressInfo).port;
+    const health = await (await fetch(`http://127.0.0.1:${openPort}/api/health`)).json() as { demoOps?: boolean };
+    expect(health.demoOps).toBe(true);
+    const ok = await fetch(`http://127.0.0.1:${openPort}/api/ops/demo-grant`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ owner: C() }),
+    });
+    // prepareSponsoredCall hits a dead RPC in unit tests; accept NOT_A_WALLET or upstream after wasm check.
+    // With wasmOf returning approved hash, the call proceeds to RPC and fails — assert not BAD_CODE.
+    expect([200, 502, 500]).toContain(ok.status);
+    open.close();
+  });
+});

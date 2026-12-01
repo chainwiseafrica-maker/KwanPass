@@ -21,7 +21,7 @@ export function classifyError(error: unknown): { kind: NoticeKind; title: string
     return {
       kind: "rejected",
       title: "Passkey cancelled",
-      text: "Passkey setup was cancelled. You can try again.",
+      text: "Passkey setup was cancelled. Try again.",
     };
   }
   if (/not installed|no wallet|wallet missing|freighter/i.test(raw)) {

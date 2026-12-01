@@ -67,6 +67,13 @@ export interface GatewayDeps {
   enrolPerDay?: number;
   /** Test hook: pick the next virtual card id. */
   nextCard?: () => bigint;
+  /** Test hook / override: whether FareEngine.card_blocked is true for this card. */
+  cardBlocked?: (card: bigint) => Promise<boolean>;
+  /**
+   * Testnet demo: allow POST /api/ops/demo-grant without an invite code.
+   * Off unless explicitly enabled. Never expose as an unauthenticated public button without this flag.
+   */
+  enableDemoOps?: boolean;
   log?: (event: string, data: Record<string, unknown>) => void;
   /** Test-mode KYC. Defaults to a memory store for this process. */
   kyc?: KycDirectory;
@@ -265,7 +272,16 @@ export function createGateway(deps: GatewayDeps): Server {
     const ip = clientIp(req, deps.trustProxyHops ?? 2);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return [200, { ok: true, relay: true, bind: Boolean(deps.adminSecret && deps.cardProofSecret), issue: Boolean(deps.adminSecret && deps.cardProofSecret), opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode), sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret), simSource: deps.simSource }];
+      return [200, {
+        ok: true,
+        relay: true,
+        bind: Boolean(deps.adminSecret && deps.cardProofSecret),
+        issue: Boolean(deps.adminSecret && deps.cardProofSecret),
+        opsEnrol: Boolean(deps.adminSecret && deps.opsInviteCode),
+        demoOps: Boolean(deps.enableDemoOps && deps.adminSecret),
+        sep24: Boolean(deps.anchorHomeDomain && deps.poolSecret),
+        simSource: deps.simSource,
+      }];
     }
 
     // Fee-sponsored relay. Same request/response shape as the Smart Account Kit relayer proxy.
@@ -336,6 +352,24 @@ export function createGateway(deps: GatewayDeps): Server {
       return [200, { success: true, data: { ...result, card: card.toString(), owner: input.owner } }];
     }
 
+    async function grantOps(owner: string, via: "invite" | "demo") {
+      const wasm = await deps.wasmOf(owner);
+      if (!wasm || !deps.policy.smartAccountWasmHashes.has(wasm)) throw new HttpError(403, "The ops role goes only to KwanPass passkey wallets.", "NOT_A_WALLET");
+      const admin = Keypair.fromSecret(deps.adminSecret!);
+      const call = await prepareSponsoredCall({
+        rpcUrl: deps.rpcUrl,
+        networkPassphrase: deps.networkPassphrase,
+        simSource: deps.simSource,
+        contractId: deps.fareEngine,
+        method: "set_ops",
+        args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(owner, { type: "address" }), nativeToScVal(true)],
+      });
+      const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret!, deps.networkPassphrase) });
+      const result = await deps.submitter.submit(call.func, auth);
+      log(via === "demo" ? "ops_demo_granted" : "ops_enrolled", { owner, hash: result.hash });
+      return result;
+    }
+
     // Ops role by invite: the back office signs FareEngine.set_ops(admin, wallet, true).
     // The role is scoped in the contract (block/unblock cards, switch validators); the
     // admin key never leaves this server.
@@ -346,21 +380,17 @@ export function createGateway(deps: GatewayDeps): Server {
       const want = createHash("sha256").update(deps.opsInviteCode).digest();
       const got = createHash("sha256").update(input.code.trim()).digest();
       if (!timingSafeEqual(want, got)) throw new HttpError(403, "That invite code is not valid.", "BAD_CODE");
-      const wasm = await deps.wasmOf(input.owner);
-      if (!wasm || !deps.policy.smartAccountWasmHashes.has(wasm)) throw new HttpError(403, "The ops role goes only to KwanPass passkey wallets.", "NOT_A_WALLET");
-      const admin = Keypair.fromSecret(deps.adminSecret);
-      const call = await prepareSponsoredCall({
-        rpcUrl: deps.rpcUrl,
-        networkPassphrase: deps.networkPassphrase,
-        simSource: deps.simSource,
-        contractId: deps.fareEngine,
-        method: "set_ops",
-        args: [nativeToScVal(admin.publicKey(), { type: "address" }), nativeToScVal(input.owner, { type: "address" }), nativeToScVal(true)],
-      });
-      const auth = await signSponsoredCall(call, { [admin.publicKey()]: keypairAuthSigner(deps.adminSecret, deps.networkPassphrase) });
-      const result = await deps.submitter.submit(call.func, auth);
-      log("ops_enrolled", { owner: input.owner, hash: result.hash });
+      const result = await grantOps(input.owner, "invite");
       return [200, { success: true, data: { ...result, owner: input.owner } }];
+    }
+
+    // Testnet demo grant (R10-K): labelled gate, no invite paste. Off unless ENABLE_DEMO_OPS.
+    if (req.method === "POST" && url.pathname === "/api/ops/demo-grant") {
+      if (!deps.enableDemoOps || !deps.adminSecret) throw new HttpError(503, "Demo ops grant is off on this network.", "NOT_CONFIGURED");
+      if (issueLimited(`ops-demo:${ip}`)) throw new HttpError(429, "Too many attempts. Try again in an hour.", "RATE_LIMITED");
+      const input = issueSchema.parse(await readJson(req));
+      const result = await grantOps(input.owner, "demo");
+      return [200, { success: true, data: { ...result, owner: input.owner, demo: true } }];
     }
 
     // Validator phones: is this device ready to tap? (registered + active + has a ledger account)
@@ -426,6 +456,17 @@ export function createGateway(deps: GatewayDeps): Server {
       const card = parseCardId(String(input.card));
       const amount = Number(input.amount).toFixed(2);
       parseGhs(amount);
+      let blocked = false;
+      try {
+        blocked = deps.cardBlocked
+          ? await deps.cardBlocked(card)
+          : Boolean(await readFare("card_blocked", [nativeToScVal(card, { type: "u64" })]));
+      } catch (error) {
+        log("card_blocked_read_failed", { card: card.toString(), message: error instanceof Error ? error.message : "read failed" });
+      }
+      if (blocked) {
+        throw new HttpError(409, "This card is frozen. Money can't be added. Report it lost or contact support.", "CARD_FROZEN");
+      }
       const holder = kyc.find({ memo: card.toString(), role: "rider" });
       const review = reviewTopUp(holder, amount, new Date());
       if (!review.ok) throw new HttpError(403, review.message, review.code, { status: review.status, kyc_status: review.kycStatus, upgrade: review.upgrade || undefined });

@@ -30,6 +30,23 @@ export function formatMoneyShort(stroops: bigint): string {
   return `GHS ${formatHero(stroops)}`;
 }
 
+/**
+ * Format settlement legs so the printed 2-decimal parts always sum to the fare.
+ * Floors each leg to pesewas, then adds the leftover pesewas to the first leg (operator/driver).
+ */
+export function formatSplitParts(parts: readonly (readonly [string, bigint])[], fare: bigint): { name: string; text: string }[] {
+  const pe = 100_000n;
+  const farePe = fare / pe;
+  const floors = parts.map(([name, value]) => ({ name, pe: value / pe }));
+  const sum = floors.reduce((total, row) => total + row.pe, 0n);
+  if (floors.length > 0 && sum !== farePe) floors[0].pe += farePe - sum;
+  return floors.map(({ name, pe: value }) => {
+    const whole = value / 100n;
+    const frac = value % 100n;
+    return { name, text: `GHS ${whole.toString()}.${frac.toString().padStart(2, "0")}` };
+  });
+}
+
 /** Ledger time in Ghana, which stays on UTC. */
 export function formatWhen(iso: string): string {
   const date = new Date(iso);

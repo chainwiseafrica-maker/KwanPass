@@ -61,6 +61,8 @@ const gateway = createGateway({
   issuedCardsPath: env.ISSUED_CARDS ?? path.resolve("data/issued-cards.json"),
   issuePerHour: Number(env.ISSUE_PER_HOUR ?? 5),
   opsInviteCode: env.OPS_INVITE_CODE || undefined,
+  // Testnet demo: grant ops to the signed-in passkey without pasting the invite (R10-K).
+  enableDemoOps: env.ENABLE_DEMO_OPS === "1",
   // Demo validator self-enrolment: needs DEMO_VALIDATOR_ENROL=1, DEMO_OPERATOR (G…) and a funder key
   // (FUNDER_SECRET, else the pool key) that pays each device account's 2 XLM base reserve.
   ...(env.DEMO_VALIDATOR_ENROL === "1" && env.DEMO_OPERATOR && (env.FUNDER_SECRET || env.POOL_SECRET)

@@ -69,6 +69,18 @@ export function enrolOps(clients: KwanpassClients, owner: string, code: string) 
   });
 }
 
+/** Testnet demo grant when the gateway has ENABLE_DEMO_OPS=1 (R10-K). */
+export function demoGrantOps(clients: KwanpassClients, owner: string) {
+  return call<{ hash: string; owner: string; demo?: boolean }>(`${base(clients)}/api/ops/demo-grant`, {
+    method: "POST",
+    body: JSON.stringify({ owner }),
+  });
+}
+
+export function gatewayHealth(clients: KwanpassClients) {
+  return call<{ ok?: boolean; demoOps?: boolean; opsEnrol?: boolean }>(`${base(clients)}/api/health`, { method: "GET" });
+}
+
 export interface ValidatorStatus {
   address: string;
   registered: boolean;

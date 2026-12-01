@@ -1,6 +1,6 @@
 import { Component, useEffect, useId, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 
-const NO_CAMERA = "No camera found. Type the card number instead.";
+const NO_CAMERA = "No camera found, or permission was denied. Type the card number instead.";
 
 /** Keeps a camera crash inside the scanner so the page ErrorBoundary never paints. */
 class ScannerBoundary extends Component<

@@ -95,6 +95,8 @@ export function ValidatorPage() {
   /** User explicitly chose Work offline (R5-2). Separate from the browser network flag. */
   const [workOffline, setWorkOffline] = useState(false);
   const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine);
+  /** Latch after a relay/Horizon failure so the next tap queues even if navigator.onLine lies. */
+  const [relayUnreachable, setRelayUnreachable] = useState(false);
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
   const [outbox, setOutbox] = useState<OutboxRecord[]>([]);
   const [lastSeq, setLastSeq] = useState<bigint | null>(null);
@@ -154,7 +156,7 @@ export function ValidatorPage() {
   }, [clients]);
 
   const validatorKey = useDevice ? `device:${device?.address ?? "pending"}` : address ?? "wallet";
-  const effectiveOffline = workOffline || !browserOnline;
+  const effectiveOffline = workOffline || !browserOnline || relayUnreachable;
   const pending = outbox.filter((item) => item.state === "pending");
 
   function snapshotStillFresh(snap: OfflineSnapshot | null): boolean {
@@ -203,7 +205,10 @@ export function ValidatorPage() {
     const latchOff = () => {
       if (!navigator.onLine) setBrowserOnline(false);
     };
-    const on = () => setBrowserOnline(true);
+    const on = () => {
+      setBrowserOnline(true);
+      setRelayUnreachable(false);
+    };
     const off = () => setBrowserOnline(false);
     latchOff();
     window.addEventListener("online", on);
@@ -412,6 +417,13 @@ export function ValidatorPage() {
       }
       if (useDevice) {
         if (!clients?.config.gateway || !device) throw new Error("The KwanPass relay is not configured, or this phone is still getting ready.");
+        // R10-I: paint Approved/settling in the same gesture, even before the local snapshot path.
+        setReceipt({
+          ok: true,
+          charged: (mode === 1 ? busFare : trainFare).toString(),
+          discounted: false,
+          settling: true,
+        });
         // R5-1/R5-4: only trust a fresh snapshot for an accept. Local low-balance falls through to the relay.
         const fresh = snapshotStillFresh(snapshot);
         const cached = fresh ? snapshot?.cards[card.toString()] : undefined;
@@ -541,6 +553,7 @@ export function ValidatorPage() {
       const kilometres = Number(km);
       if (card !== null && Number.isInteger(kilometres) && kilometres >= 0 && looksOffline(error)) {
         setBrowserOnline(false);
+        setRelayUnreachable(true);
         if (snapshot) {
           try {
             await queueTap(card, kilometres);
