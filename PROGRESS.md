@@ -56,6 +56,8 @@ Status lines below carry a date and a `verify with:` command. The lead updates t
 
 ## Current
 
+Lead-gated onto `feat/render-deploy` (1 Dec 2026) for the live demo: merge `6ca37c5` of platform-readiness (docs 03, pitch 05, Playwright 04, wallet/card 09, validator enrol honesty). Push triggers qns7 redeploy.
+
 Working on `codex/platform-readiness` rebased onto `origin/main`. Units 03, 04, and 05 are done on this branch. No further Codex workers: Cursor only after the Plus usage burn. Unit 06 and unit 07 await independent sign-off. Unit 09 is implemented. Unit 08 is lead-gated onto `feat/render-deploy`. No live seed or contract `01` drive was run for unit 05.
 
 The live anchor-biz process still runs the code from before this commit until `feat/render-deploy` contains it. The distribution float is 180 KGHS, so a top-up of that size or less can complete. A `tx_failed` result, including `op_underfunded`, is now a failed deposit with one `notify_transaction_error`, not another envelope.
